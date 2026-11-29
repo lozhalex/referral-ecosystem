@@ -12,7 +12,7 @@ router.post('/mark-registered', async (req: any, res: Response) => {
   try {
     await prisma.user.update({
       where: { id: req.user.userId },
-      data: { isRcbRegisteredFree: true }
+      data: { rcbTariff: 'free' }
     });
     res.json({ success: true, message: 'Отлично! Теперь вы можете перейти к шагу 3.' });
   } catch (err) {
@@ -25,7 +25,7 @@ router.post('/mark-registered', async (req: any, res: Response) => {
 router.post('/request-payment', async (req: any, res: Response) => {
   try {
     const user = await prisma.user.findUnique({ where: { id: req.user.userId } });
-    if (!user?.isRcbRegisteredFree) {
+    if (user?.rcbTariff === 'none') {
       return res.status(400).json({ success: false, message: 'Сначала выполните Шаг 2 (регистрация в РЦБ)' });
     }
     await prisma.user.update({
@@ -45,7 +45,7 @@ router.post('/update-link', async (req: any, res: Response) => {
     const { rcbReferralLink } = req.body;
     const user = await prisma.user.findUnique({ where: { id: req.user.userId } });
     
-    if (!user?.isRcbPaid) {
+    if (user?.rcbTariff !== 'smart') {
       return res.status(403).json({ success: false, message: 'Сначала необходимо подтвердить оплату 1990 ₽ администратором' });
     }
 

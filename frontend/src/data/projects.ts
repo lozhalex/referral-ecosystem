@@ -23,12 +23,12 @@ export const projects: Project[] = [
     stage: 1,
   },
   {
-    id: 'zhkh',
+    id: 'domovoy',
     icon: '🏠',
-    title: 'Счетчики ЖКХ',
-    description: 'Умный учет ресурсов, напоминания и контроль расходов',
+    title: 'Домовой',
+    description: 'Учёт счётчиков и заявки на мелкий ремонт',
     status: 'available',
-    route: '/zhkh',
+    route: '/domovoy',
     stage: 1,
   },
   // === ЭТАП 2: Синергия ===

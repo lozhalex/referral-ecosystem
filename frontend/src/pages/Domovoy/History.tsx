@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { apiClient } from '../../api/client';
+import { PDF_FONT_BASE64 } from '../../utils/pdfFont';
 
 const RESOURCE_NAMES: Record<string, string> = {
   HWS: 'Холодная вода',
@@ -26,10 +27,14 @@ export default function History() {
   const [filterType, setFilterType] = useState('all');
   const [copied, setCopied] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [subscriptionPaid, setSubscriptionPaid] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     loadHistory();
+    apiClient.get('/api/auth/me').then(res => {
+      if (res.data.success) setSubscriptionPaid(!!res.data.user.subscriptionPaid);
+    }).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -55,49 +60,73 @@ export default function History() {
     }
   };
 
+  // Показания за последний месяц (с учётом фильтра ресурса)
+  const getLastMonthReadings = () => {
+    if (history.length === 0) return [];
+    const latestPeriod = history.reduce((max, h) => (h.periodKey > max ? h.periodKey : max), history[0].periodKey);
+    const lastMonth = history.filter(h => h.periodKey === latestPeriod);
+    return filterType === 'all' ? lastMonth : lastMonth.filter(h => h.meter.type === filterType);
+  };
+
+  const formatReadings = (item: { t1: number; t2?: number | null; t3?: number | null; meter: { tariffType: string } }) => {
+    let s = String(item.t1);
+    const multi = item.meter.tariffType === 'TWO_TARIFF' || item.meter.tariffType === 'THREE_TARIFF';
+    if (multi) {
+      if (item.t2 != null) s += ` (Т2: ${item.t2}`;
+      if (item.t3 != null) s += `${item.t2 != null ? ', ' : ' ('}Т3: ${item.t3}`;
+      if (item.t2 != null || item.t3 != null) s += ')';
+    }
+    return s;
+  };
+
+  const entryDate = (item: { createdAt?: string }) =>
+    item.createdAt ? new Date(item.createdAt).toLocaleDateString('ru-RU') : '—';
+
   const copyForUK = () => {
-    const filtered = filterType === 'all' 
-      ? history 
-      : history.filter(h => h.meter.type === filterType);
-
-    const byPeriod = filtered.reduce((acc: any, item: any) => {
-      if (!acc[item.periodKey]) acc[item.periodKey] = [];
-      acc[item.periodKey].push(item);
-      return acc;
-    }, {});
-
+    const readings = getLastMonthReadings();
     const lines: string[] = [];
-    
-    Object.keys(byPeriod)
-      .sort()
-      .reverse()
-      .forEach(period => {
-        lines.push(`📅 Период: ${period}`);
-        lines.push('─'.repeat(15));
-        
-        byPeriod[period].forEach((item: any) => {
-          const meter = item.meter;
-          const resourceName = RESOURCE_NAMES[meter.type] || meter.type;
-          
-          lines.push(`Тип: ${resourceName}`);
-          lines.push(`Номер счетчика: ${meter.serialNumber}`);
-          lines.push(`Текущие показания: ${item.t1}`);
-          
-          if (meter.tariffType === 'TWO_TARIFF' || meter.tariffType === 'THREE_TARIFF') {
-            if (item.t2) lines.push(`  Тариф 2 (ночь): ${item.t2}`);
-            if (item.t3) lines.push(`  Тариф 3 (полупик): ${item.t3}`);
-          }
-          
-          lines.push('');
-        });
-        lines.push('');
-      });
-
-    const text = lines.join('\n');
-    navigator.clipboard.writeText(text);
+    readings.forEach((item) => {
+      const m = item.meter;
+      lines.push(`Дата ввода: ${entryDate(item)}`);
+      lines.push(`Ресурс: ${RESOURCE_NAMES[m.type] || m.type}`);
+      lines.push(`Номер счетчика: ${m.serialNumber}`);
+      lines.push(`Показания: ${formatReadings(item)}`);
+      lines.push('');
+    });
+    navigator.clipboard.writeText(lines.join('\n'));
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
-    
+    apiClient.post('/api/meters/report-exported').catch(() => {});
+  };
+
+  const generatePDF = async () => {
+    const { jsPDF } = await import('jspdf');
+    const { default: autoTable } = await import('jspdf-autotable/es');
+    const readings = getLastMonthReadings();
+    const doc = new jsPDF();
+    doc.addFileToVFS('Arial.ttf', PDF_FONT_BASE64);
+    doc.addFont('Arial.ttf', 'Arial', 'normal');
+    doc.setFont('Arial');
+    doc.setFontSize(14);
+    doc.text('Показания счётчиков за последний месяц', 14, 16);
+    doc.setFontSize(10);
+    const filterLabel = FILTER_OPTIONS.find(o => o.value === filterType)?.label || 'Все ресурсы';
+    doc.text(`Ресурс: ${filterLabel} · Сформировано: ${new Date().toLocaleDateString('ru-RU')}`, 14, 23);
+
+    const rows = readings.map((item) => {
+      const m = item.meter;
+      return [entryDate(item), RESOURCE_NAMES[m.type] || m.type, m.serialNumber, formatReadings(item)];
+    });
+
+    autoTable(doc, {
+      startY: 28,
+      head: [['Дата ввода', 'Ресурс', '№ счётчика', 'Показания']],
+      body: rows,
+      styles: { font: 'Arial', fontSize: 9 },
+      headStyles: { font: 'Arial', fontStyle: 'normal', fillColor: [124, 58, 237] },
+    });
+
+    doc.save(`pokazaniya_${new Date().toISOString().slice(0, 10)}.pdf`);
     apiClient.post('/api/meters/report-exported').catch(() => {});
   };
 
@@ -165,16 +194,28 @@ export default function History() {
         ))
       )}
 
-      <div className="sticky bottom-20 pt-4">
-        <button 
+      <div className="sticky bottom-20 pt-4 flex gap-2">
+        <button
           onClick={copyForUK}
-          className={`w-full py-3 rounded-xl font-medium transition flex items-center justify-center gap-2 ${
-            copied 
-              ? 'bg-green-500/20 text-green-400 border border-green-500/30' 
+          className={`flex-1 py-3 rounded-xl font-medium transition flex items-center justify-center gap-2 ${
+            copied
+              ? 'bg-green-500/20 text-green-400 border border-green-500/30'
               : 'bg-white/10 hover:bg-white/20 text-white'
           }`}
         >
           {copied ? '✅ Скопировано!' : '📥 Скопировать для УК'}
+        </button>
+        <button
+          onClick={subscriptionPaid ? generatePDF : undefined}
+          disabled={!subscriptionPaid}
+          title={subscriptionPaid ? 'Скачать PDF-отчёт' : 'PDF-отчёт доступен по абонплате (100 ₽/мес)'}
+          className={`flex-1 py-3 rounded-xl font-medium transition flex items-center justify-center gap-2 ${
+            subscriptionPaid
+              ? 'bg-neon-purple/20 text-neon-cyan border border-neon-cyan/30 hover:bg-neon-purple/30'
+              : 'bg-white/5 text-slate-600 border border-white/10 cursor-not-allowed'
+          }`}
+        >
+          {subscriptionPaid ? '📄 PDF для УК' : '🔒 PDF для УК'}
         </button>
       </div>
     </div>

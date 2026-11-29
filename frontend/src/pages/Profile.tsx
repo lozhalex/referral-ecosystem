@@ -612,7 +612,7 @@ const Profile: React.FC = () => {
               <span className="text-sm text-slate-300">Регистрация в «Бумеранг» — <span className="font-semibold text-white">Выполнено</span></span>
             </div>
             <div className="flex items-start gap-3">
-              {user.isRcbRegisteredFree ? (
+              {user.rcbTariff !== 'none' ? (
                 <span className="text-neon-green text-xl mt-0.5">✅</span>
               ) : (
                 <span className="text-slate-500 text-xl mt-0.5">⏳</span>
@@ -627,7 +627,7 @@ const Profile: React.FC = () => {
                     Для чего?
                   </button>
                 </div>
-                {!user.isRcbRegisteredFree ? (
+                {user.rcbTariff === 'none' ? (
                   <div className="flex flex-col gap-2">
                     <button
                       onClick={handleMarkRegistered}
@@ -664,7 +664,7 @@ const Profile: React.FC = () => {
                     Для чего?
                   </button>
                 </div>
-                {!user.rcbPaymentRequested && user.isRcbRegisteredFree && (
+                {!user.rcbPaymentRequested && user.rcbTariff !== 'none' && (
                   <>
                     <p className="text-xs text-slate-400 mb-3 leading-relaxed">
                       Для получения статуса партнера и личной реферальной ссылки, внесите оплату тарифа СМАРТ в приложении РЦБ.

@@ -5,6 +5,7 @@ import Profile from './pages/Profile';
 import ChangePassword from './pages/ChangePassword';
 import AdminDashboard from './pages/AdminDashboard';
 import AdminAutoHelper from './pages/AdminAutoHelper';
+import AdminDomovoy from './pages/AdminDomovoy';
 import Home from './pages/Home';
 import HomeGuest from './pages/HomeGuest';
 import ProjectStub from './pages/ProjectStub';
@@ -13,7 +14,7 @@ import Tickets from './pages/Tickets';
 import Scanner from './pages/Scanner';
 import AdminEvents from './pages/AdminEvents';
 import AutoHelper from './pages/AutoHelper';
-import Zhkh from './pages/Zhkh'; // 🆕
+import Domovoy from './pages/Domovoy';
 import SmartBenefits from './pages/SmartBenefits';
 import ProtectedRoute from './components/ProtectedRoute';
 import ReferralCapture from './components/ReferralCapture';
@@ -49,12 +50,13 @@ function App() {
         
         <Route element={<ProtectedRoute />}>
           <Route path="/auto" element={<AutoHelper />} />
-          <Route path="/zhkh" element={<Zhkh />} /> {/* 🆕 Маршрут ЖКХ */}
+          <Route path="/domovoy" element={<Domovoy />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/change-password" element={<ChangePassword />} />
           <Route path="/admin" element={<AdminDashboard />} />
           <Route path="/admin/events" element={<AdminEvents />} />
           <Route path="/admin/auto" element={<AdminAutoHelper />} />
+          <Route path="/admin/domovoy" element={<AdminDomovoy />} />
           <Route path="/events" element={<Events />} />
           <Route path="/tickets" element={<Tickets />} />
           <Route path="/scanner" element={<Scanner />} />

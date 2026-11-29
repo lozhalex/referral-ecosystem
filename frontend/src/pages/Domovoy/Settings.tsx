@@ -45,6 +45,8 @@ export default function Settings({ onBack, onAddMeter }: { onBack: () => void; o
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [rcbTariff, setRcbTariff] = useState('none');
+  const [phoneShareConsent, setPhoneShareConsent] = useState(false);
 
   // Редактирование квартиры
   const [editingAptId, setEditingAptId] = useState<number | null>(null);
@@ -71,10 +73,28 @@ export default function Settings({ onBack, onAddMeter }: { onBack: () => void; o
       ]);
       if (aptRes.data.success) setApartments(aptRes.data.apartments);
       if (meterRes.data.success) setMeters(meterRes.data.meters);
+      const consentRes = await apiClient.get('/api/meters/consent');
+      if (consentRes.data.success) {
+        setRcbTariff(consentRes.data.rcbTariff);
+        setPhoneShareConsent(consentRes.data.phoneShareConsent);
+      }
     } catch (err) {
       console.error('Ошибка загрузки:', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const toggleConsent = async () => {
+    try {
+      const res = await apiClient.put('/api/meters/consent', { consent: !phoneShareConsent });
+      if (res.data.success) {
+        setPhoneShareConsent(res.data.phoneShareConsent);
+        setSuccess(res.data.phoneShareConsent ? 'Согласие включено' : 'Согласие отозвано');
+      }
+    } catch (err) {
+      const e = err as { response?: { data?: { message?: string } } };
+      setError(e.response?.data?.message || 'Ошибка сохранения согласия');
     }
   };
 
@@ -164,6 +184,27 @@ export default function Settings({ onBack, onAddMeter }: { onBack: () => void; o
 
       {error && <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-3 text-red-400 text-sm">{error}</div>}
       {success && <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-3 text-green-400 text-sm">{success}</div>}
+
+      {/* Согласие на передачу телефона мастеру */}
+      <section className="glass rounded-xl p-4 border border-white/5">
+        <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wide mb-2">📞 Передача телефона мастеру</h3>
+        {rcbTariff === 'smart' ? (
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm text-slate-400">
+              Разрешаю передавать мой номер телефона мастеру по поверке счётчиков (в будущем — и другим мастерам обслуживания жилья), чтобы он связался со мной.
+            </p>
+            <button
+              onClick={toggleConsent}
+              className={`shrink-0 w-14 h-8 rounded-full transition relative ${phoneShareConsent ? 'bg-neon-cyan/40' : 'bg-white/10'}`}
+              title={phoneShareConsent ? 'Согласие включено' : 'Согласие выключено'}
+            >
+              <span className={`absolute top-1 w-6 h-6 rounded-full bg-white transition-all ${phoneShareConsent ? 'left-7' : 'left-1'}`} />
+            </button>
+          </div>
+        ) : (
+          <p className="text-sm text-slate-500">Доступно в тарифе СМАРТ. Согласие позволяет мастеру по поверке связаться с вами по телефону.</p>
+        )}
+      </section>
 
       {/* Квартиры */}
       <section>

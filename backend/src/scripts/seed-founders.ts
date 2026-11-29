@@ -59,10 +59,8 @@ async function main() {
         referredById: referredById,
         rcbId: founder.rcbId || undefined,
         rcbReferralLink: founder.rcbReferralLink || undefined,
-        // И СМАРТ, и ФРИ уже зарегистрированы в РЦБ (Шаг 2 выполнен)
-        isRcbRegisteredFree: true, 
-        // Оплату 1990 прошли только СМАРТ
-        isRcbPaid: isSmart, 
+        // И СМАРТ, и ФРИ уже зарегистрированы в РЦБ; оплату 1990 прошли только СМАРТ
+        rcbTariff: isSmart ? 'smart' : 'free',
         rcbPaymentRequested: false // Сбрасываем флаг заявки, так как статус уже известен
       },
       create: {
@@ -73,8 +71,7 @@ async function main() {
         referredById: referredById,
         rcbId: founder.rcbId || undefined,
         rcbReferralLink: founder.rcbReferralLink || undefined,
-        isRcbRegisteredFree: true,
-        isRcbPaid: isSmart,
+        rcbTariff: isSmart ? 'smart' : 'free',
         rcbPaymentRequested: false
       }
     });

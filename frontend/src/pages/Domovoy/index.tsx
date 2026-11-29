@@ -9,7 +9,7 @@ import Settings from './Settings';
 
 type Tab = 'dashboard' | 'history' | 'input' | 'profile' | 'addMeter' | 'settings';
 
-export default function Zhkh() {
+export default function Domovoy() {
   const [activeTab, setActiveTab] = useState<Tab>('dashboard');
   const navigate = useNavigate();
 
@@ -43,7 +43,7 @@ export default function Zhkh() {
         <button onClick={() => navigate('/')} className="p-2 text-slate-300 hover:text-white transition">
           ← Назад
         </button>
-        <h1 className="text-base font-bold font-display text-white">Счетчики ЖКХ</h1>
+        <h1 className="text-base font-bold font-display text-white">Домовой</h1>
         <div className="flex items-center gap-2">
           <button
             onClick={() => setActiveTab('settings')}

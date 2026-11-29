@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { getJournal, createRecord, getCars, generateServiceQR, revokeServiceQR, submitMileageCheck, updateRecord, deleteRecord } from '../../api/auto';
+import { getJournal, createRecord, getCars, generateServiceQR, revokeServiceQR, submitMileageCheck, updateRecord, deleteRecord, uploadRecordPhoto, getRecordPhotos, deleteRecordPhoto } from '../../api/auto';
+import { apiClient } from '../../api/client';
 import { CATEGORIES, getCategoryName } from './categories';
 import { QRCodeSVG } from 'qrcode.react';
 import Skeleton from '../../components/Skeleton';
@@ -7,6 +8,13 @@ import Skeleton from '../../components/Skeleton';
 interface JournalProps {
   selectedCarId: number | null;
   onCarChange: (carId: number | null) => void;
+}
+
+interface ServicePhoto {
+  id: number;
+  filename: string;
+  size: number;
+  createdAt: string;
 }
 
 interface JournalRecord {
@@ -18,6 +26,7 @@ interface JournalRecord {
   cost: number;
   comment: string;
   source?: string;
+  photos?: ServicePhoto[];
 }
 
 interface LastMileageCheck {
@@ -75,6 +84,21 @@ const Journal: React.FC<JournalProps> = ({ selectedCarId, onCarChange }) => {
     cost: '',
     comment: ''
   });
+
+  // 🆕 Д1: фото к записи
+  const [canUsePhotos, setCanUsePhotos] = useState(false);
+  const [editPhotos, setEditPhotos] = useState<ServicePhoto[]>([]);
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [viewingPhoto, setViewingPhoto] = useState<string | null>(null);
+
+  useEffect(() => {
+    apiClient.get('/api/auth/me').then(res => {
+      if (res.data.success) {
+        const u = res.data.user;
+        setCanUsePhotos(u.rcbTariff === 'smart' || !!u.subscriptionPaid);
+      }
+    }).catch(() => {});
+  }, []);
   
   const [formData, setFormData] = useState({
     date: new Date().toISOString().split('T')[0],
@@ -191,6 +215,37 @@ const Journal: React.FC<JournalProps> = ({ selectedCarId, onCarChange }) => {
       cost: String(record.cost),
       comment: record.comment || ''
     });
+    setEditPhotos(record.photos || []);
+    getRecordPhotos(record.id).then(res => setEditPhotos(res.photos || [])).catch(() => {});
+  };
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !editingRecord) return;
+    setPhotoUploading(true);
+    try {
+      await uploadRecordPhoto(editingRecord.id, file);
+      const res = await getRecordPhotos(editingRecord.id);
+      setEditPhotos(res.photos || []);
+      loadData();
+    } catch (err) {
+      const e = err as { response?: { data?: { message?: string } } };
+      alert(e.response?.data?.message || 'Ошибка загрузки фото');
+    } finally {
+      setPhotoUploading(false);
+      e.target.value = '';
+    }
+  };
+
+  const handlePhotoDelete = async (photoId: number) => {
+    if (!editingRecord) return;
+    try {
+      await deleteRecordPhoto(photoId);
+      setEditPhotos(prev => prev.filter(p => p.id !== photoId));
+      loadData();
+    } catch {
+      alert('Ошибка удаления фото');
+    }
   };
 
   const handleEditSave = async (e: React.FormEvent) => {
@@ -397,6 +452,14 @@ const Journal: React.FC<JournalProps> = ({ selectedCarId, onCarChange }) => {
                   </span>
                 </div>
               )}
+              {rec.photos && rec.photos.length > 0 && (
+                <div className="flex gap-2 mt-2">
+                  {rec.photos.map(p => (
+                    <img key={p.id} src={`/uploads/${p.filename}`} alt="Фото записи" onClick={() => setViewingPhoto(p.filename)}
+                      className="w-14 h-14 object-cover rounded-lg border border-white/10 cursor-pointer hover:border-cyan-500/50 transition" />
+                  ))}
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -483,6 +546,27 @@ const Journal: React.FC<JournalProps> = ({ selectedCarId, onCarChange }) => {
                 <label className="text-xs text-gray-400 mb-1 block">Комментарий</label>
                 <input className={inputClass} value={editForm.comment} onChange={e => setEditForm({...editForm, comment: e.target.value})} />
               </div>
+              <div className="pt-3 border-t border-white/5">
+                <label className="text-xs text-gray-400 mb-2 block">
+                  📷 Фото (до 3 шт){!canUsePhotos && ' — доступно в СМАРТ или по абонплате'}
+                </label>
+                <div className="flex gap-2 flex-wrap items-center">
+                  {editPhotos.map(p => (
+                    <div key={p.id} className="relative">
+                      <img src={`/uploads/${p.filename}`} alt="Фото" onClick={() => setViewingPhoto(p.filename)}
+                        className="w-16 h-16 object-cover rounded-lg border border-white/10 cursor-pointer hover:border-cyan-500/50 transition" />
+                      <button type="button" onClick={() => handlePhotoDelete(p.id)}
+                        className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-red-500 text-white rounded-full text-xs flex items-center justify-center hover:bg-red-600">×</button>
+                    </div>
+                  ))}
+                  {canUsePhotos && editPhotos.length < 3 && (
+                    <label className="w-16 h-16 flex items-center justify-center rounded-lg border border-dashed border-white/20 text-2xl cursor-pointer hover:border-cyan-500/50 transition" title="Добавить фото">
+                      {photoUploading ? '…' : '📷'}
+                      <input type="file" accept="image/jpeg,image/png" className="hidden" onChange={handlePhotoUpload} disabled={photoUploading} />
+                    </label>
+                  )}
+                </div>
+              </div>
               <div className="flex gap-2 pt-2">
                 <button type="button" onClick={() => setEditingRecord(null)} className="flex-1 py-2.5 bg-white/5 text-gray-300 rounded-lg font-medium hover:bg-white/10 transition border border-white/10">
                   Отмена
@@ -543,6 +627,13 @@ const Journal: React.FC<JournalProps> = ({ selectedCarId, onCarChange }) => {
               Понятно
             </button>
           </div>
+        </div>
+      )}
+
+      {viewingPhoto && (
+        <div className="fixed inset-0 bg-black/90 backdrop-blur-sm flex items-center justify-center z-[60] p-4" onClick={() => setViewingPhoto(null)}>
+          <button className="absolute top-4 right-4 text-white text-3xl hover:text-gray-300" onClick={() => setViewingPhoto(null)}>&times;</button>
+          <img src={`/uploads/${viewingPhoto}`} alt="Фото записи" className="max-w-full max-h-[90vh] object-contain rounded-lg" onClick={e => e.stopPropagation()} />
         </div>
       )}
     </div>

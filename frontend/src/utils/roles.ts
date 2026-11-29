@@ -14,7 +14,7 @@ export const hasRole = (userRoles: string[] | string | undefined, allowedRoles: 
  * Проверяет бизнес-статус пользователя (платный партнер РЦБ или бесплатный).
  */
 export const isPartner = (user: any): boolean => {
-  return user?.isRcbPaid === true || (Array.isArray(user?.roles) && user.roles.includes('partner'));
+  return user?.rcbTariff === 'smart' || (Array.isArray(user?.roles) && user.roles.includes('partner'));
 };
 
 /**

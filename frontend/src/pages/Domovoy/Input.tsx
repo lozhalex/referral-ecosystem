@@ -16,6 +16,7 @@ interface Meter {
   isSubmittedCurrent: boolean;
   lastReadingDate: string | null;
   lastReadingPeriod: string | null;
+  lastReadingT1: number | null;
 }
 
 const getResourceIcon = (type: string) => {
@@ -47,8 +48,22 @@ export default function Input({ onAddMeter }: { onAddMeter: () => void }) {
   const [newValue, setNewValue] = useState('');
   const [inputError, setInputError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [subscriptionPaid, setSubscriptionPaid] = useState(false);
+  const [ocrModal, setOcrModal] = useState(false);
 
-  useEffect(() => { loadApartments(); }, []);
+  useEffect(() => {
+    loadApartments();
+    loadUser();
+  }, []);
+
+  const loadUser = async () => {
+    try {
+      const res = await apiClient.get('/api/auth/me');
+      if (res.data.success) setSubscriptionPaid(!!res.data.user.subscriptionPaid);
+    } catch (err) {
+      console.error('Ошибка загрузки профиля:', err);
+    }
+  };
 
   useEffect(() => {
     if (apartments.length > 0) {
@@ -107,10 +122,11 @@ export default function Input({ onAddMeter }: { onAddMeter: () => void }) {
     if (selectedIdx === null) return;
     const meter = meters[selectedIdx];
     const val = parseFloat(newValue);
+    const prevValue = meter.lastReadingT1 ?? meter.initialReading;
 
     if (isNaN(val)) { setInputError('Введите корректное число'); return; }
-    if (val < meter.initialReading) {
-      setInputError(`Новое показание не может быть меньше предыдущего (${meter.initialReading})`);
+    if (val < prevValue) {
+      setInputError(`Новое показание не может быть меньше предыдущего (${prevValue})`);
       return;
     }
 
@@ -142,8 +158,9 @@ export default function Input({ onAddMeter }: { onAddMeter: () => void }) {
   };
 
   const selectedMeter = selectedIdx !== null ? meters[selectedIdx] : null;
+  const selectedPrevValue = selectedMeter ? (selectedMeter.lastReadingT1 ?? selectedMeter.initialReading) : 0;
   const consumption = newValue && selectedMeter
-    ? (parseFloat(newValue) - selectedMeter.initialReading).toFixed(1)
+    ? (parseFloat(newValue) - selectedPrevValue).toFixed(1)
     : null;
 
   if (loading) return <div className="text-center text-slate-400 py-10">Загрузка...</div>;
@@ -199,21 +216,34 @@ export default function Input({ onAddMeter }: { onAddMeter: () => void }) {
               <label className="text-sm text-slate-400 block mb-1">
                 Предыдущее показание <span className="text-slate-500">· {selectedMeter.lastReadingDate ? formatDate(selectedMeter.lastReadingDate) : 'начальное'}</span>
               </label>
-              <div className="text-3xl font-mono text-slate-300">{selectedMeter.initialReading}</div>
+              <div className="text-3xl font-mono text-slate-300">{selectedPrevValue}</div>
             </div>
 
             <div>
               <label className="text-sm text-slate-400 block mb-1">
                 Новое показание <span className="text-slate-500">· {todayStr()}</span>
               </label>
-              <input
-                type="number"
-                value={newValue}
-                onChange={(e) => { setNewValue(e.target.value); setInputError(''); }}
-                className={`w-full bg-dark-900 border ${inputError ? 'border-red-500' : 'border-white/20 focus:border-neon-cyan'} rounded-xl px-4 py-3 text-2xl font-mono text-white outline-none transition`}
-                placeholder="00000"
-                autoFocus
-              />
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  value={newValue}
+                  onChange={(e) => { setNewValue(e.target.value); setInputError(''); }}
+                  className={`flex-1 bg-dark-900 border ${inputError ? 'border-red-500' : 'border-white/20 focus:border-neon-cyan'} rounded-xl px-4 py-3 text-2xl font-mono text-white outline-none transition`}
+                  placeholder="00000"
+                  autoFocus
+                />
+                <button
+                  onClick={() => (subscriptionPaid ? alert('OCR будет доступен в следующем обновлении') : setOcrModal(true))}
+                  className={`w-12 h-12 shrink-0 flex items-center justify-center rounded-xl border text-xl transition ${
+                    subscriptionPaid
+                      ? 'bg-neon-cyan/20 border-neon-cyan/30 text-neon-cyan hover:bg-neon-cyan/30'
+                      : 'bg-white/5 border-white/10 text-slate-500 opacity-50'
+                  }`}
+                  title={subscriptionPaid ? 'Распознать по фото (OCR)' : 'OCR доступен по абонплате'}
+                >
+                  {subscriptionPaid ? '📷' : '🔒'}
+                </button>
+              </div>
               {inputError && <p className="text-red-400 text-sm mt-2">{inputError}</p>}
             </div>
 
@@ -238,6 +268,22 @@ export default function Input({ onAddMeter }: { onAddMeter: () => void }) {
             Отмена
           </button>
         </div>
+
+        {ocrModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onClick={() => setOcrModal(false)}>
+            <div className="glass rounded-2xl p-6 border border-white/10 max-w-sm w-full space-y-4 text-center" onClick={e => e.stopPropagation()}>
+              <div className="text-4xl">📷</div>
+              <h3 className="text-lg font-bold text-white">Распознавание по фото (OCR)</h3>
+              <p className="text-sm text-slate-400">OCR-распознавание и PDF-выгрузка доступны после оплаты абонентской платы (100 ₽/мес).</p>
+              <button onClick={() => setOcrModal(false)} className="w-full py-2.5 bg-neon-purple text-white font-bold rounded-xl hover:bg-purple-600 transition">
+                Оплатить через РЦБ (скоро)
+              </button>
+              <button onClick={() => setOcrModal(false)} className="w-full py-2.5 bg-white/10 text-slate-300 rounded-xl hover:bg-white/20 transition">
+                Закрыть
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -290,7 +336,7 @@ export default function Input({ onAddMeter }: { onAddMeter: () => void }) {
                   <span className="text-2xl">{getResourceIcon(meter.type)}</span>
                   <div>
                     <div className="font-bold text-white">{meter.comment}</div>
-                    <div className="text-sm text-slate-400">Пред.: {meter.initialReading}</div>
+                    <div className="text-sm text-slate-400">Пред.: {meter.lastReadingT1 ?? meter.initialReading}</div>
                   </div>
                 </div>
                 <span className={`text-xs px-2 py-1 rounded-full ${

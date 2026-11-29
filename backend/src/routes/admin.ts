@@ -70,7 +70,7 @@ router.get('/users', requireAdmin, async (req: Request, res: Response) => {
       id: u.id,
       phone: u.phone,
       role: u.role,
-      isPaidMember: u.isPaidMember,
+      subscriptionPaid: u.subscriptionPaid,
       isFounder: u.isFounder,
       balance: u.wallet?.balance ?? 0,
       referralCount: u._count.referrals,
@@ -101,7 +101,7 @@ router.get('/users/:id', requireAdmin, async (req: Request, res: Response) => {
         id: user.id,
         phone: user.phone,
         role: user.role,
-        isPaidMember: user.isPaidMember,
+        subscriptionPaid: user.subscriptionPaid,
         isFounder: user.isFounder,
         createdAt: user.createdAt,
         balance: user.wallet?.balance ?? 0,
@@ -427,7 +427,7 @@ router.post('/tree/import', requireAdmin, async (req: Request, res: Response) =>
 router.get('/rcb-requests', requireAdmin, async (req: Request, res: Response) => {
   try {
     const requests = await prisma.user.findMany({
-      where: { rcbPaymentRequested: true, isRcbPaid: false },
+      where: { rcbPaymentRequested: true, rcbTariff: { not: 'smart' } },
       select: { id: true, phone: true, rcbId: true, rcbReferralLink: true, createdAt: true },
       orderBy: { createdAt: 'desc' }
     });
@@ -445,15 +445,15 @@ router.post('/rcb-requests/:id/approve', requireAdmin, async (req: Request, res:
     await prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: userId },
-        data: { isRcbPaid: true, rcbPaymentRequested: false, role: 'partner' }
+        data: { rcbTariff: 'smart', rcbPaymentRequested: false, role: 'partner' }
       });
       await tx.treeAuditLog.create({
         data: {
           adminId,
           targetUserId: userId,
           action: 'RCB_APPROVE',
-          oldData: JSON.stringify({ isRcbPaid: false }),
-          newData: JSON.stringify({ isRcbPaid: true, role: 'partner' })
+          oldData: JSON.stringify({ rcbTariff: 'free' }),
+          newData: JSON.stringify({ rcbTariff: 'smart', role: 'partner' })
         }
       });
     });
@@ -575,7 +575,7 @@ interface TreeNode {
   referralCount: number;
   totalDescendants: number;
   balance: number;
-  isPaidMember: boolean;
+  subscriptionPaid: boolean;
   children: TreeNode[];
   hasMore: boolean;
 }
@@ -616,7 +616,7 @@ const buildTreeNode = async (
     referralCount: children.length,
     totalDescendants,
     balance: user.wallet?.balance || 0,
-    isPaidMember: user.isPaidMember,
+    subscriptionPaid: user.subscriptionPaid,
     children: childNodes,
     hasMore
   };
@@ -657,7 +657,7 @@ router.get('/tree/visual', requireAdmin, async (req: Request, res: Response) => 
         rootNodes.push(rootNode);
       }
       const totalUsers = allUsers.length;
-      const paidMembers = allUsers.filter(u => u.isPaidMember).length;
+      const paidMembers = allUsers.filter(u => u.subscriptionPaid).length;
       const founders = allUsers.filter(u => u.isFounder).length;
       const getMaxDepth = async (uid: number): Promise<number> => {
         const kids = await prisma.user.findMany({ where: { referredById: uid }, select: { id: true } });
@@ -716,7 +716,7 @@ router.get('/export/users', requireAdmin, async (req: Request, res: Response) =>
       id: u.id,
       phone: u.phone,
       role: u.role,
-      isPaidMember: u.isPaidMember,
+      subscriptionPaid: u.subscriptionPaid,
       isFounder: u.isFounder,
       balance: u.wallet?.balance || 0,
       transactions: u.wallet?.transactions || [],
@@ -789,6 +789,74 @@ router.get('/export/events', requireAdmin, async (req: Request, res: Response) =
   }
 });
 
+// 🆕 Экспорт данных модуля Домовой
+router.get('/export/domovoy', requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const [apartments, meters, readings, userAchievements] = await Promise.all([
+      prisma.apartment.findMany({ orderBy: { id: 'asc' } }),
+      prisma.meter.findMany({ orderBy: { id: 'asc' } }),
+      prisma.meterReading.findMany({ orderBy: { id: 'asc' } }),
+      prisma.userAchievement.findMany({ where: { achievement: { module: 'zhkh' } }, include: { achievement: true } }),
+    ]);
+    res.json({
+      success: true,
+      apartments,
+      meters,
+      readings,
+      achievements: userAchievements.map(ua => ({ userId: ua.userId, code: ua.achievement.code, unlockedAt: ua.unlockedAt })),
+    });
+  } catch (err) {
+    console.error('Export domovoy error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+// 🆕 Импорт данных модуля Домовой (только SUPER_ADMIN)
+router.post('/import/domovoy', requireAdmin, async (req: Request, res: Response) => {
+  try {
+    if ((req as any).user!.role !== 'SUPER_ADMIN') {
+      return res.status(403).json({ success: false, message: 'Импорт доступен только SUPER_ADMIN' });
+    }
+    const { apartments, meters, readings, achievements } = req.body;
+    const ACH_META: Record<string, { title: string; description: string; icon: string }> = {
+      FIRST_METER: { title: 'Первый счетчик', description: 'Добавлен первый счетчик', icon: '🥉' },
+      FIRST_READING: { title: 'Первые показания', description: 'Внесены первые показания', icon: '📝' },
+      RESPONSIBLE_3: { title: 'Ответственный', description: 'Показания 3 месяца подряд', icon: '🔥' },
+      REPORT_EXPORTED: { title: 'Аналитик', description: 'Выгружен отчет для УК', icon: '📊' },
+    };
+    const counts = { apartments: 0, meters: 0, readings: 0, achievements: 0 };
+    await prisma.$transaction(async (tx) => {
+      for (const a of apartments || []) {
+        const data = { userId: a.userId, comment: a.comment || '', billingDay: a.billingDay || 20, isActive: a.isActive ?? true };
+        await tx.apartment.upsert({ where: { id: a.id }, update: data, create: { id: a.id, ...data } });
+        counts.apartments++;
+      }
+      for (const m of meters || []) {
+        const data = { apartmentId: m.apartmentId, userId: m.userId, type: m.type, tariffType: m.tariffType || 'SINGLE', comment: m.comment || '', serialNumber: m.serialNumber || '', initialReading: m.initialReading || 0, nextVerificationDate: m.nextVerificationDate ? new Date(m.nextVerificationDate) : null, sortOrder: m.sortOrder || 0, isActive: m.isActive ?? true };
+        await tx.meter.upsert({ where: { id: m.id }, update: data, create: { id: m.id, ...data } });
+        counts.meters++;
+      }
+      for (const r of readings || []) {
+        const data = { meterId: r.meterId, periodKey: r.periodKey, prevT1: r.prevT1 || 0, t1: r.t1, prevT2: r.prevT2 ?? null, t2: r.t2 ?? null, prevT3: r.prevT3 ?? null, t3: r.t3 ?? null, status: r.status || 'submitted', lockedAt: r.lockedAt ? new Date(r.lockedAt) : null };
+        await tx.meterReading.upsert({ where: { id: r.id }, update: data, create: { id: r.id, ...data } });
+        counts.readings++;
+      }
+      for (const ach of achievements || []) {
+        const meta = ACH_META[ach.code];
+        if (!meta) continue;
+        const achievement = await tx.achievement.upsert({ where: { code: ach.code }, update: { ...meta, module: 'zhkh' }, create: { code: ach.code, ...meta, module: 'zhkh' } });
+        await tx.userAchievement.upsert({ where: { userId_achievementId: { userId: ach.userId, achievementId: achievement.id } }, update: {}, create: { userId: ach.userId, achievementId: achievement.id, unlockedAt: ach.unlockedAt ? new Date(ach.unlockedAt) : new Date() } });
+        counts.achievements++;
+      }
+      await tx.domovoyAuditLog.create({ data: { adminId: (req as any).user.userId, action: 'import', entityType: 'module', entityId: 0, targetUserId: null, oldData: null, newData: JSON.stringify(counts), justification: 'Импорт данных модуля Домовой' } });
+    });
+    res.json({ success: true, message: `Импорт Домового: квартир ${counts.apartments}, счётчиков ${counts.meters}, показаний ${counts.readings}, ачивок ${counts.achievements}` });
+  } catch (err) {
+    console.error('Import domovoy error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера (проверьте, что пользователи импортированы)' });
+  }
+});
+
 router.post('/import/users', requireAdmin, async (req: Request, res: Response) => {
   try {
     const adminRole = (req as any).user!.role;
@@ -811,7 +879,7 @@ router.post('/import/users', requireAdmin, async (req: Request, res: Response) =
             where: { id: existingUser.id },
             data: {
               role: userData.role || existingUser.role,
-              isPaidMember: userData.isPaidMember ?? existingUser.isPaidMember,
+              subscriptionPaid: userData.subscriptionPaid ?? existingUser.subscriptionPaid,
               isFounder: userData.isFounder ?? existingUser.isFounder
             }
           });
@@ -840,7 +908,7 @@ router.post('/import/users', requireAdmin, async (req: Request, res: Response) =
               phone: userData.phone,
               passwordHash: await bcrypt.hash('123456', 10),
               role: userData.role || 'user',
-              isPaidMember: userData.isPaidMember || false,
+              subscriptionPaid: userData.subscriptionPaid || false,
               isFounder: userData.isFounder || false
             }
           });

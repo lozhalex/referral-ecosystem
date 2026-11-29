@@ -3,11 +3,31 @@ import { PrismaClient } from '@prisma/client';
 import { authenticateToken } from '../middleware/authenticateToken';
 import { sendPushToUser } from '../utils/pushSender';
 import { v4 as uuidv4 } from 'uuid';
+import multer from 'multer';
+import fs from 'fs';
+import path from 'path';
+import crypto from 'crypto';
 
 const router = Router();
 const prisma = new PrismaClient();
 
 router.use(authenticateToken);
+
+// 🆕 Д1: фото к сервисным записям (СМАРТ / абонплата)
+const UPLOADS_DIR = path.join(__dirname, '../../uploads');
+if (!fs.existsSync(UPLOADS_DIR)) fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 2 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    if (['image/jpeg', 'image/png'].includes(file.mimetype)) cb(null, true);
+    else cb(new Error('Только JPG/PNG'));
+  },
+});
+const PHOTO_MAX_PER_RECORD = 3;
+const PHOTO_MAX_PER_MONTH_SMART = 50;
+const PHOTO_MAX_PER_HOUR = 10;
+const PHOTO_STORAGE_MONTHS = 12;
 
 // ==========================================
 // 1. АВТОМОБИЛИ (Cars)
@@ -93,7 +113,8 @@ router.get('/journal', async (req: any, res: Response) => {
       },
       orderBy: { date: 'desc' },
       include: {
-        author: { select: { phone: true } }
+        author: { select: { phone: true } },
+        photos: true
       }
     });
     res.json({ success: true, records });
@@ -199,6 +220,92 @@ router.delete('/journal/:id', async (req: any, res: Response) => {
     res.json({ success: true, message: 'Запись удалена' });
   } catch (err) {
     console.error('Auto journal delete error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+// 🆕 Д1: загрузка фото к записи (СМАРТ/абонплата, лимиты и анти-спам)
+router.post('/journal/:id/photos', upload.single('photo'), async (req: any, res: Response) => {
+  try {
+    const recordId = Number(req.params.id);
+    const record = await prisma.serviceRecord.findUnique({ where: { id: recordId } });
+    if (!record) return res.status(404).json({ success: false, message: 'Запись не найдена' });
+    if (record.userId !== req.user.userId) return res.status(403).json({ success: false, message: 'Нет доступа к этой записи' });
+
+    const user = await prisma.user.findUnique({ where: { id: req.user.userId }, select: { rcbTariff: true, subscriptionPaid: true } });
+    const isSubscriber = !!user?.subscriptionPaid;
+    if (user?.rcbTariff !== 'smart' && !isSubscriber) {
+      return res.status(403).json({ success: false, message: 'Фото доступны в тарифе СМАРТ или по абонплате', code: 'NEED_SMART' });
+    }
+    if (!req.file) return res.status(400).json({ success: false, message: 'Файл не загружен' });
+
+    const recordPhotos = await prisma.servicePhoto.count({ where: { recordId } });
+    if (recordPhotos >= PHOTO_MAX_PER_RECORD) {
+      return res.status(400).json({ success: false, message: `Максимум ${PHOTO_MAX_PER_RECORD} фото на одну запись` });
+    }
+
+    const hourAgo = new Date(Date.now() - 3600000);
+    const hourCount = await prisma.servicePhoto.count({ where: { record: { userId: req.user.userId }, createdAt: { gte: hourAgo } } });
+    if (hourCount >= PHOTO_MAX_PER_HOUR) {
+      return res.status(429).json({ success: false, message: 'Лимит 10 фото в час. Попробуйте позже' });
+    }
+
+    if (!isSubscriber) {
+      const monthAgo = new Date(Date.now() - 30 * 86400000);
+      const monthCount = await prisma.servicePhoto.count({ where: { record: { userId: req.user.userId }, createdAt: { gte: monthAgo } } });
+      if (monthCount >= PHOTO_MAX_PER_MONTH_SMART) {
+        return res.status(403).json({ success: false, message: 'Превышен лимит. Оформите абонплату для неограниченного хранения', code: 'PHOTO_LIMIT' });
+      }
+    }
+
+    const hash = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
+    const dup = await prisma.servicePhoto.findFirst({ where: { hash, record: { userId: req.user.userId } } });
+    if (dup) return res.status(400).json({ success: false, message: 'Такое фото уже загружено' });
+
+    const sharp = (await import('sharp')).default;
+    let quality = 80;
+    let compressed = await sharp(req.file.buffer).rotate().jpeg({ quality }).toBuffer();
+    while (compressed.length > 500 * 1024 && quality > 20) {
+      quality -= 10;
+      compressed = await sharp(req.file.buffer).rotate().jpeg({ quality }).toBuffer();
+    }
+    const filename = `${uuidv4()}.jpg`;
+    fs.writeFileSync(path.join(UPLOADS_DIR, filename), compressed);
+    const expiresAt = new Date(Date.now() + PHOTO_STORAGE_MONTHS * 30 * 86400000);
+    const photo = await prisma.servicePhoto.create({ data: { recordId, filename, hash, size: compressed.length, expiresAt } });
+    res.json({ success: true, photo });
+  } catch (err) {
+    console.error('Photo upload error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка загрузки фото' });
+  }
+});
+
+// 🆕 Д1: список фото записи
+router.get('/journal/:id/photos', async (req: any, res: Response) => {
+  try {
+    const recordId = Number(req.params.id);
+    const record = await prisma.serviceRecord.findUnique({ where: { id: recordId } });
+    if (!record || record.userId !== req.user.userId) return res.status(403).json({ success: false, message: 'Нет доступа' });
+    const photos = await prisma.servicePhoto.findMany({ where: { recordId }, orderBy: { createdAt: 'asc' } });
+    res.json({ success: true, photos });
+  } catch (err) {
+    console.error('Photo list error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+// 🆕 Д1: удаление фото
+router.delete('/photos/:id', async (req: any, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    const photo = await prisma.servicePhoto.findUnique({ where: { id }, include: { record: true } });
+    if (!photo || photo.record.userId !== req.user.userId) return res.status(403).json({ success: false, message: 'Нет доступа' });
+    await prisma.servicePhoto.delete({ where: { id } });
+    const fp = path.join(UPLOADS_DIR, photo.filename);
+    if (fs.existsSync(fp)) fs.unlinkSync(fp);
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Photo delete error:', err);
     res.status(500).json({ success: false, message: 'Ошибка сервера' });
   }
 });

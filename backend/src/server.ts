@@ -1,4 +1,5 @@
 import express from 'express';
+import path from 'path';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import cron from 'node-cron';
@@ -15,6 +16,7 @@ import rcbRoutes from './routes/rcb';
 import autoRoutes from './routes/auto';
 import apartmentsRoutes from './routes/apartments';
 import metersRoutes from './routes/meters';
+import adminDomovoyRoutes from './routes/adminDomovoy';
 import { sendPushToUser } from './utils/pushSender';
 
 const app = express();
@@ -47,6 +49,8 @@ app.use(cors({
 }));
 
 app.use(express.json());
+// 🆕 Д1: раздача загруженных фото сервисных записей
+app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
 const csrfProtection = (req: express.Request, res: express.Response, next: express.NextFunction) => {
   if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(req.method)) {
@@ -71,6 +75,7 @@ const authLimiter = rateLimit({
 
 app.use('/api/auth', authLimiter, authRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/admin/domovoy', adminDomovoyRoutes);
 app.use('/api/admin/membership', membershipRoutes);
 app.use('/api/events', eventsRoutes);
 app.use('/api/tickets', ticketsRoutes);
@@ -153,6 +158,26 @@ cron.schedule('0 9 * * *', async () => {
   }
 });
 console.log('✅ Cron-задача напоминаний ЖКХ зарегистрирована (ежедневно в 9:00)');
+
+// 🆕 Д1: очистка фото сервисных записей старше 12 месяцев
+cron.schedule('0 4 * * *', async () => {
+  try {
+    const prisma = new (require('@prisma/client').PrismaClient)();
+    const fs = require('fs');
+    const path = require('path');
+    const expired = await prisma.servicePhoto.findMany({ where: { expiresAt: { lt: new Date() } } });
+    for (const p of expired) {
+      const fp = path.join(__dirname, '../uploads', p.filename);
+      if (fs.existsSync(fp)) fs.unlinkSync(fp);
+      await prisma.servicePhoto.delete({ where: { id: p.id } });
+    }
+    if (expired.length) console.log(`[CRON фото] Удалено просроченных фото: ${expired.length}`);
+    await prisma.$disconnect();
+  } catch (error) {
+    console.error('[CRON фото] Ошибка:', error);
+  }
+});
+console.log('✅ Cron-задача очистки фото зарегистрирована (ежедневно в 4:00)');
 
 // =================================================================
 // 🆕 GLOBAL ERROR HANDLER

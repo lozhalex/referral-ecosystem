@@ -22,7 +22,7 @@ export default function ExportImport() {
 
   const isSuperAdmin = userRole === 'SUPER_ADMIN';
 
-  const handleExport = async (type: 'users' | 'cars' | 'events') => {
+  const handleExport = async (type: 'users' | 'cars' | 'events' | 'domovoy') => {
     setLoading(true);
     setError('');
     setSuccess('');
@@ -48,7 +48,7 @@ export default function ExportImport() {
     }
   };
 
-  const handleImport = async (type: 'users' | 'cars' | 'events', file: File) => {
+  const handleImport = async (type: 'users' | 'cars' | 'events' | 'domovoy', file: File) => {
     setLoading(true);
     setError('');
     setSuccess('');
@@ -66,7 +66,7 @@ export default function ExportImport() {
     }
   };
 
-  const ExportButton = ({ type, label }: { type: 'users' | 'cars' | 'events'; label: string }) => (
+  const ExportButton = ({ type, label }: { type: 'users' | 'cars' | 'events' | 'domovoy'; label: string }) => (
     <button
       onClick={() => handleExport(type)}
       disabled={loading}
@@ -76,7 +76,7 @@ export default function ExportImport() {
     </button>
   );
 
-  const ImportButton = ({ type, label }: { type: 'users' | 'cars' | 'events'; label: string }) => (
+  const ImportButton = ({ type, label }: { type: 'users' | 'cars' | 'events' | 'domovoy'; label: string }) => (
     <div className="relative">
       <input
         type="file"
@@ -158,6 +158,22 @@ export default function ExportImport() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <ExportButton type="events" label="мероприятий" />
           <ImportButton type="events" label="мероприятий" />
+        </div>
+        {!isSuperAdmin && (
+          <p className="text-xs text-amber-400 mt-2">
+            ⚠️ Импорт доступен только SUPER_ADMIN
+          </p>
+        )}
+      </div>
+
+      <div className="bg-slate-900 border border-white/10 rounded-xl p-6">
+        <h2 className="text-xl font-bold text-gray-100 mb-4">🏠 Домовой</h2>
+        <p className="text-sm text-gray-400 mb-4">
+          Экспорт: квартиры, счётчики, показания, ачивки. Импорт требует, чтобы пользователи уже были в базе.
+        </p>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <ExportButton type="domovoy" label="Домового" />
+          <ImportButton type="domovoy" label="Домового" />
         </div>
         {!isSuperAdmin && (
           <p className="text-xs text-amber-400 mt-2">

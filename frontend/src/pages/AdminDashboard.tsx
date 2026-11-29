@@ -11,7 +11,7 @@ interface User {
   role: string;
   balance: number;
   referralCount: number;
-  isPaidMember: boolean;
+  subscriptionPaid: boolean;
   createdAt: string;
 }
 
@@ -219,7 +219,7 @@ export default function AdminDashboard() {
 
   const handleToggleMembership = async () => {
     if (!selectedUser) return;
-    const isCurrentlyPaid = selectedUser.isPaidMember;
+    const isCurrentlyPaid = selectedUser.subscriptionPaid;
     const confirmMessage = isCurrentlyPaid
       ? `⚠️ ВНИМАНИЕ! Вы точно хотите изменить статус пользователя ${selectedUser.phone} на БЕСПЛАТНЫЙ?`
       : `Переключить пользователя ${selectedUser.phone} в статус ПЛАТНЫЙ участник?`;
@@ -316,7 +316,7 @@ export default function AdminDashboard() {
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-100">Админ-панель</h1>
           <p className="mt-2 text-gray-400">Центр управления экосистемой</p>
-          <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <button onClick={() => navigate('/admin/auto')} className="flex flex-col items-center justify-center gap-2 p-4 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-xl shadow-md hover:shadow-lg transition font-bold text-base">
               <span className="text-2xl">🚗</span>
               <span>Автохелпер</span>
@@ -324,6 +324,10 @@ export default function AdminDashboard() {
             <button onClick={() => navigate('/admin/events')} className="flex flex-col items-center justify-center gap-2 p-4 bg-indigo-600 text-white rounded-xl shadow-md hover:bg-indigo-700 transition font-bold text-base">
               <span className="text-2xl">🎟️</span>
               <span>Мероприятия</span>
+            </button>
+            <button onClick={() => navigate('/admin/domovoy')} className="flex flex-col items-center justify-center gap-2 p-4 bg-orange-600 text-white rounded-xl shadow-md hover:bg-orange-700 transition font-bold text-base">
+              <span className="text-2xl">🏠</span>
+              <span>Домовой</span>
             </button>
             <button onClick={() => navigate('/profile')} className="flex flex-col items-center justify-center gap-2 p-4 bg-slate-800 border border-white/10 text-gray-300 rounded-xl shadow-sm hover:bg-slate-700 transition font-bold text-base">
               <span className="text-2xl">👤</span>
@@ -377,7 +381,7 @@ export default function AdminDashboard() {
                           </span>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
-                          {user.isPaidMember ? <span className="px-2 py-1 text-xs font-semibold rounded-full bg-green-500/20 text-green-300">✅ Платный</span> : <span className="px-2 py-1 text-xs font-semibold rounded-full bg-gray-500/20 text-gray-400">⚪ Бесплатный</span>}
+                          {user.subscriptionPaid ? <span className="px-2 py-1 text-xs font-semibold rounded-full bg-green-500/20 text-green-300">✅ Платный</span> : <span className="px-2 py-1 text-xs font-semibold rounded-full bg-gray-500/20 text-gray-400">⚪ Бесплатный</span>}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">{user.balance} ₽</td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">{user.referralCount}</td>
@@ -498,7 +502,7 @@ export default function AdminDashboard() {
                       </span>
                     </p>
                   </div>
-                  <div><label className="text-sm font-medium text-gray-400">💳 Статус участия</label><p className="text-gray-100">{selectedUser.isPaidMember ? '✅ Платный участник' : '⚪ Бесплатный участник'}</p></div>
+                  <div><label className="text-sm font-medium text-gray-400">💳 Статус участия</label><p className="text-gray-100">{selectedUser.subscriptionPaid ? '✅ Платный участник' : '⚪ Бесплатный участник'}</p></div>
                   <div><label className="text-sm font-medium text-gray-400">Баланс</label><p className="text-gray-100">{selectedUser.balance} ₽</p></div>
                   <div><label className="text-sm font-medium text-gray-400">Дата регистрации</label><p className="text-gray-100">{formatDate(selectedUser.createdAt)}</p></div>
                   <div className="pt-4 border-t border-white/10 grid grid-cols-2 gap-3">
@@ -506,8 +510,8 @@ export default function AdminDashboard() {
                     <button onClick={() => setShowMoveModal(true)} className="py-2 px-4 bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition font-medium flex items-center justify-center gap-2">🔄 Реферер</button>
                     <button onClick={() => { setRoleForm({ role: selectedUser.role }); setShowRoleModal(true); }} className="py-2 px-4 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition font-medium flex items-center justify-center gap-2">🛡️ Роль</button>
                     <button onClick={handleResetPassword} disabled={resetLoading} className="py-2 px-4 bg-red-600 text-white rounded-lg hover:bg-red-700 transition font-medium flex items-center justify-center gap-2 disabled:opacity-50">{resetLoading ? 'Сброс...' : '🔑 Сброс пароля'}</button>
-                    <button onClick={handleToggleMembership} className={`py-2 px-4 rounded-lg transition font-medium flex items-center justify-center gap-2 col-span-2 ${selectedUser.isPaidMember ? 'bg-slate-700 text-gray-300 hover:bg-slate-600' : 'bg-green-600 text-white hover:bg-green-700'}`}>
-                      {selectedUser.isPaidMember ? '⬇️ Сделать бесплатным' : '⬆️ Сделать платным'}
+                    <button onClick={handleToggleMembership} className={`py-2 px-4 rounded-lg transition font-medium flex items-center justify-center gap-2 col-span-2 ${selectedUser.subscriptionPaid ? 'bg-slate-700 text-gray-300 hover:bg-slate-600' : 'bg-green-600 text-white hover:bg-green-700'}`}>
+                      {selectedUser.subscriptionPaid ? '⬇️ Сделать бесплатным' : '⬆️ Сделать платным'}
                     </button>
                   </div>
                   <div><label className="text-sm font-medium text-gray-400">Текущий пригласитель</label><p className="text-gray-100">{selectedUser.referredBy ? `${selectedUser.referredBy.phone} (ID: ${selectedUser.referredBy.id})` : 'Нет (корневой)'}</p></div>

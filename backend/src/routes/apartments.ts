@@ -40,9 +40,9 @@ router.post('/', async (req: any, res: Response) => {
     if (existingCount >= 1) {
       const user = await prisma.user.findUnique({
         where: { id: req.user.userId },
-        select: { isPaidMember: true }
+        select: { rcbTariff: true }
       });
-      if (!user?.isPaidMember) {
+      if (user?.rcbTariff !== 'smart') {
         return res.status(403).json({
           success: false,
           code: 'NEED_SMART',

@@ -8,7 +8,7 @@ interface TreeNode {
   referralCount: number;
   totalDescendants: number;
   balance: number;
-  isPaidMember: boolean;
+  subscriptionPaid: boolean;
   children: TreeNode[];
   hasMore: boolean;
 }
@@ -73,7 +73,7 @@ function TreeNodeComponent({ node, depth, searchPath }: { node: TreeNode; depth:
         </span>
         <span className="font-mono text-sm text-gray-100">{node.phone}</span>
         <span className="text-xs text-gray-400">({node.referralCount} прямых, {node.totalDescendants} всего)</span>
-        {node.isPaidMember && <span className="text-xs text-cyan-400">💎</span>}
+        {node.subscriptionPaid && <span className="text-xs text-cyan-400">💎</span>}
       </div>
       {expanded && (
         <>

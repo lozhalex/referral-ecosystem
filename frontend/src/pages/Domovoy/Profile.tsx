@@ -1,0 +1,154 @@
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { apiClient } from '../../api/client';
+
+interface Achievement {
+  code: string;
+  title: string;
+  description: string;
+  icon: string;
+  unlocked: boolean;
+  unlockedAt: string | null;
+}
+
+interface Stats {
+  meters: number;
+  readings: number;
+  monthsWithReadings: number;
+}
+
+interface MeUser {
+  phone: string;
+  registeredAt: string;
+  rcbTariff: string;
+  subscriptionPaid: boolean;
+  referrals: { id: number; phone: string; createdAt: string }[];
+}
+
+const formatDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+export default function Profile() {
+  const navigate = useNavigate();
+  const [achievements, setAchievements] = useState<Achievement[]>([]);
+  const [stats, setStats] = useState<Stats>({ meters: 0, readings: 0, monthsWithReadings: 0 });
+  const [me, setMe] = useState<MeUser | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => { load(); }, []);
+
+  const load = async () => {
+    try {
+      const [achRes, meRes] = await Promise.all([
+        apiClient.get('/api/meters/achievements'),
+        apiClient.get('/api/auth/me'),
+      ]);
+      if (achRes.data.success) {
+        setAchievements(achRes.data.achievements);
+        setStats(achRes.data.stats);
+      }
+      if (meRes.data.success) setMe(meRes.data.user);
+    } catch (err) {
+      console.error('Ошибка загрузки профиля:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const unlockedCount = achievements.filter(a => a.unlocked).length;
+  const rcbTariff = me?.rcbTariff || 'none';
+  const referralCount = me?.referrals?.length ?? 0;
+
+  return (
+    <div className="space-y-6">
+      <div className="glass rounded-xl p-6 border border-white/5 text-center">
+        <div className="w-20 h-20 bg-neon-purple/20 rounded-full flex items-center justify-center text-3xl mx-auto mb-3 border border-neon-purple/30">
+          👤
+        </div>
+        <h2 className="text-xl font-bold text-white">{me?.phone || 'Пользователь'}</h2>
+        <p className="text-slate-400 text-sm">В системе с {me?.registeredAt ? formatDate(me.registeredAt) : '—'}</p>
+        <p className="text-slate-500 text-xs mt-1">Достижений открыто: {unlockedCount} из {achievements.length}</p>
+      </div>
+
+      <div className="glass rounded-xl p-6 border border-white/5">
+        <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">🏆 Мои достижения</h3>
+        {loading ? (
+          <div className="text-center text-slate-400 py-6">Загрузка...</div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3">
+            {achievements.map(ach => (
+              <div
+                key={ach.code}
+                className={`p-3 rounded-lg border flex flex-col items-center text-center transition ${
+                  ach.unlocked ? 'bg-neon-cyan/10 border-neon-cyan/30' : 'bg-white/5 border-white/10 opacity-60'
+                }`}
+              >
+                <span className="text-2xl mb-1">{ach.unlocked ? ach.icon : '🔒'}</span>
+                <span className="text-sm font-medium text-white">{ach.title}</span>
+                <span className="text-xs text-slate-400 mt-1">{ach.description}</span>
+                {ach.unlocked && ach.unlockedAt && (
+                  <span className="text-[10px] text-neon-cyan mt-1">{formatDate(ach.unlockedAt)}</span>
+                )}
+                {ach.code === 'RESPONSIBLE_3' && !ach.unlocked && (
+                  <span className="text-[10px] text-slate-500 mt-1">{stats.monthsWithReadings}/3 мес.</span>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="glass rounded-xl p-6 border border-white/5">
+        <h3 className="text-lg font-bold text-white mb-4">📊 Статистика модуля</h3>
+        <div className="space-y-2 text-sm">
+          <div className="flex justify-between">
+            <span className="text-slate-400">Счетчиков добавлено:</span>
+            <span className="text-white font-mono">{stats.meters}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-slate-400">Показаний введено:</span>
+            <span className="text-white font-mono">{stats.readings}</span>
+          </div>
+        </div>
+      </div>
+
+      {rcbTariff !== 'none' && (
+        <div className="glass rounded-xl p-6 border border-white/5">
+          <h3 className="text-lg font-bold text-white mb-4">👥 Реферальная статистика</h3>
+          <div className="flex justify-between text-sm">
+            <span className="text-slate-400">Прямых рефералов:</span>
+            <span className="text-white font-mono">{referralCount}</span>
+          </div>
+          <p className="text-xs text-slate-500 mt-3">
+            Бонус 500 ₽ начисляется в РЦБ за каждого реферала, оплатившего тариф СМАРТ.
+          </p>
+        </div>
+      )}
+
+      <div className="glass rounded-xl p-6 border border-white/5">
+        <h3 className="text-lg font-bold text-white mb-4">🎁 Партнёрские скидки</h3>
+        {rcbTariff === 'smart' ? (
+          <p className="text-sm text-slate-400">
+            Скидки у партнёров за активных рефералов (уровень 2+): СТО +1%, мероприятия +2–4%. Подробные условия появятся в следующем обновлении.
+          </p>
+        ) : (
+          <p className="text-sm text-slate-500">Доступно в тарифе СМАРТ.</p>
+        )}
+      </div>
+
+      <div className="glass rounded-xl p-6 border border-white/5">
+        <h3 className="text-lg font-bold text-white mb-4">🧩 Модули Бумеранга</h3>
+        <div className="grid grid-cols-2 gap-3">
+          <button onClick={() => navigate('/auto')} className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-neon-cyan/30 transition text-center">
+            <div className="text-2xl mb-1">🚗</div>
+            <div className="text-sm text-white font-medium">Автохелпер</div>
+          </button>
+          <button onClick={() => navigate('/events')} className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-neon-cyan/30 transition text-center">
+            <div className="text-2xl mb-1">🎟️</div>
+            <div className="text-sm text-white font-medium">Афиша</div>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

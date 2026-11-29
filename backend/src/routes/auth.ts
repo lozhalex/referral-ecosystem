@@ -228,8 +228,8 @@ router.get('/me', authenticateToken, async (req: any, res: Response) => {
         referralCount: true,
         createdAt: true,
         // 👇 ДОБАВЛЕНО: Поля для Умного мостика РЦБ
-        isRcbPaid: true,
-        isRcbRegisteredFree: true,
+        rcbTariff: true,
+        subscriptionPaid: true,
         rcbPaymentRequested: true,
         rcbReferralLink: true,
         rcbId: true,

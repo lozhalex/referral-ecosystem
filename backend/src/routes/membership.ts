@@ -28,7 +28,7 @@ router.post('/rcb-request', authenticateToken, async (req: any, res: Response) =
     });
     
     if (!user) return res.status(404).json({ success: false, message: 'Пользователь не найден' });
-    if (user.isRcbPaid) {
+    if (user.rcbTariff === 'smart') {
       return res.status(400).json({ success: false, message: 'Вы уже являетесь подтвержденным партнером РЦБ' });
     }
 
@@ -40,7 +40,7 @@ router.post('/rcb-request', authenticateToken, async (req: any, res: Response) =
     // Проходим вверх по дереву (ограничимся 10 уровнями для безопасности)
     let depth = 0;
     while (currentReferrer && depth < 10) {
-      if (!currentReferrer.isRcbPaid) {
+      if (currentReferrer.rcbTariff !== 'smart') {
         targetReferrerId = currentReferrer.id;
         break; // Нашли ближайшего бесплатного, он "под угрозой" потери ветки
       }
@@ -97,7 +97,7 @@ router.post('/:id/rcb-verify', requireAdmin, async (req: Request, res: Response)
       await tx.user.update({
         where: { id: userId },
         data: {
-          isRcbPaid: Boolean(isRcbPaid),
+          rcbTariff: Boolean(isRcbPaid) ? 'smart' : 'free',
           rcbId: rcbId || user.rcbId,
           rcbReferralLink: rcbReferralLink || user.rcbReferralLink
         }
@@ -121,8 +121,8 @@ router.post('/:id/rcb-verify', requireAdmin, async (req: Request, res: Response)
           adminId,
           targetUserId: userId,
           action: 'RCB_VERIFY',
-          oldData: JSON.stringify({ isRcbPaid: user.isRcbPaid, rcbId: user.rcbId }),
-          newData: JSON.stringify({ isRcbPaid, rcbId, rcbReferralLink })
+          oldData: JSON.stringify({ rcbTariff: user.rcbTariff, rcbId: user.rcbId }),
+          newData: JSON.stringify({ rcbTariff: Boolean(isRcbPaid) ? 'smart' : 'free', rcbId, rcbReferralLink })
         }
       });
     });
@@ -151,12 +151,12 @@ router.post('/:id/toggle', requireAdmin, async (req: Request, res: Response) => 
       return res.status(404).json({ success: false, message: 'Пользователь не найден' });
     }
 
-    const newStatus = !user.isPaidMember;
+    const newStatus = !user.subscriptionPaid;
 
     await prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: userId },
-        data: { isPaidMember: newStatus }
+        data: { subscriptionPaid: newStatus }
       });
 
       await tx.treeAuditLog.create({
@@ -164,8 +164,8 @@ router.post('/:id/toggle', requireAdmin, async (req: Request, res: Response) => 
           adminId,
           targetUserId: userId,
           action: 'MEMBERSHIP_TOGGLE',
-          oldData: JSON.stringify({ isPaidMember: user.isPaidMember, phone: user.phone }),
-          newData: JSON.stringify({ isPaidMember: newStatus, phone: user.phone })
+          oldData: JSON.stringify({ subscriptionPaid: user.subscriptionPaid, phone: user.phone }),
+          newData: JSON.stringify({ subscriptionPaid: newStatus, phone: user.phone })
         }
       });
     });

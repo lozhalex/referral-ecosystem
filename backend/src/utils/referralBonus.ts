@@ -22,7 +22,7 @@ export async function distributeReferralBonus(actionUserId: number, amount: numb
 
     if (!user) break;
 
-    if (user.isPaidMember) {
+    if (user.rcbTariff === 'smart') {
       // 🎯 Нашли платного участника! Начисляем ему.
       let walletId = user.wallet?.id;
       if (!walletId) {
@@ -54,8 +54,7 @@ export async function distributeReferralBonus(actionUserId: number, amount: numb
       data: { 
         phone: 'RESERVE_FUND', 
         passwordHash: 'system_internal_hash', 
-        role: 'system', 
-        isPaidMember: false 
+        role: 'system'
       }
     });
   }

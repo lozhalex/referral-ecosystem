@@ -114,3 +114,21 @@ export const revokeServiceQR = async (token: string) => {
   const response = await apiClient.post(`${API_URL}/service-access/qr/revoke`, { token });
   return response.data;
 };
+
+// === Д1: ФОТО К СЕРВИСНЫМ ЗАПИСЯМ ===
+export const uploadRecordPhoto = async (recordId: number, file: File) => {
+  const form = new FormData();
+  form.append('photo', file);
+  const response = await apiClient.post(`${API_URL}/journal/${recordId}/photos`, form);
+  return response.data;
+};
+
+export const getRecordPhotos = async (recordId: number) => {
+  const response = await apiClient.get(`${API_URL}/journal/${recordId}/photos`);
+  return response.data;
+};
+
+export const deleteRecordPhoto = async (photoId: number) => {
+  const response = await apiClient.delete(`${API_URL}/photos/${photoId}`);
+  return response.data;
+};

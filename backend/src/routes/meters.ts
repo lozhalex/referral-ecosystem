@@ -12,6 +12,14 @@ const VALID_TYPES = ['HWS', 'GWS', 'DRINKING_WATER', 'ELECTRICITY', 'GAS', 'HEAT
 const VALID_TARIFFS = ['SINGLE', 'TWO_TARIFF', 'THREE_TARIFF'];
 const LOCK_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 
+// Каталог достижений модуля ЖКХ (отображаются и заблокированные)
+const ZHKH_ACHIEVEMENTS = [
+  { code: 'FIRST_METER', title: 'Первый счетчик', description: 'Добавлен первый счетчик', icon: '🥉' },
+  { code: 'FIRST_READING', title: 'Первые показания', description: 'Внесены первые показания', icon: '📝' },
+  { code: 'RESPONSIBLE_3', title: 'Ответственный', description: 'Показания 3 месяца подряд', icon: '🔥' },
+  { code: 'REPORT_EXPORTED', title: 'Аналитик', description: 'Выгружен отчет для УК', icon: '📊' },
+];
+
 function currentPeriodKey(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -58,17 +66,17 @@ router.get('/', async (req: any, res: Response) => {
     });
     const submittedIds = new Set(currentReadings.map(r => r.meterId));
 
-    // 🆕 Последнее показание по каждому счетчику (для даты)
+    // 🆕 Последнее показание по каждому счетчику (для даты и значения)
     const allReadings = await prisma.meterReading.findMany({
       where: { meterId: { in: meterIds } },
       orderBy: { periodKey: 'desc' },
-      select: { meterId: true, periodKey: true, createdAt: true }
+      select: { meterId: true, periodKey: true, createdAt: true, t1: true }
     });
 
-    const lastByMeter = new Map<number, { periodKey: string; createdAt: Date }>();
+    const lastByMeter = new Map<number, { periodKey: string; createdAt: Date; t1: number }>();
     for (const r of allReadings) {
       if (!lastByMeter.has(r.meterId)) {
-        lastByMeter.set(r.meterId, { periodKey: r.periodKey, createdAt: r.createdAt });
+        lastByMeter.set(r.meterId, { periodKey: r.periodKey, createdAt: r.createdAt, t1: r.t1 });
       }
     }
 
@@ -78,7 +86,8 @@ router.get('/', async (req: any, res: Response) => {
         ...m,
         isSubmittedCurrent: submittedIds.has(m.id),
         lastReadingDate: last ? last.createdAt.toISOString() : null,
-        lastReadingPeriod: last ? last.periodKey : null
+        lastReadingPeriod: last ? last.periodKey : null,
+        lastReadingT1: last ? last.t1 : null
       };
     });
 
@@ -119,6 +128,33 @@ router.post('/', async (req: any, res: Response) => {
     res.json({ success: true, meter });
   } catch (err) {
     console.error('Zhkh meter create error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+// 🆕 GET /consent — статус согласия на передачу телефона мастеру
+router.get('/consent', async (req: any, res: Response) => {
+  try {
+    const user = await prisma.user.findUnique({ where: { id: req.user.userId }, select: { rcbTariff: true, phoneShareConsent: true } });
+    res.json({ success: true, rcbTariff: user?.rcbTariff || 'none', phoneShareConsent: !!user?.phoneShareConsent });
+  } catch (err) {
+    console.error('Get consent error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+// 🆕 PUT /consent — добровольное согласие (только СМАРТ)
+router.put('/consent', async (req: any, res: Response) => {
+  try {
+    const user = await prisma.user.findUnique({ where: { id: req.user.userId }, select: { rcbTariff: true } });
+    if (user?.rcbTariff !== 'smart') {
+      return res.status(403).json({ success: false, message: 'Согласие доступно только в тарифе СМАРТ', code: 'NEED_SMART' });
+    }
+    const consent = !!req.body.consent;
+    await prisma.user.update({ where: { id: req.user.userId }, data: { phoneShareConsent: consent } });
+    res.json({ success: true, phoneShareConsent: consent });
+  } catch (err) {
+    console.error('Update consent error:', err);
     res.status(500).json({ success: false, message: 'Ошибка сервера' });
   }
 });
@@ -248,6 +284,41 @@ router.get('/history', async (req: any, res: Response) => {
     res.json({ success: true, readings });
   } catch (err) {
     console.error('Zhkh history error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+// 🆕 GET /achievements — достижения пользователя + статистика модуля
+router.get('/achievements', async (req: any, res: Response) => {
+  try {
+    const userId = req.user.userId;
+
+    const userAchs = await prisma.userAchievement.findMany({
+      where: { userId, achievement: { module: 'zhkh' } },
+      include: { achievement: true }
+    });
+    const unlockedByCode = new Map(userAchs.map(ua => [ua.achievement.code, ua.unlockedAt]));
+
+    const achievements = ZHKH_ACHIEVEMENTS.map(a => ({
+      ...a,
+      unlocked: unlockedByCode.has(a.code),
+      unlockedAt: unlockedByCode.get(a.code)?.toISOString() ?? null
+    }));
+
+    const meters = await prisma.meter.count({ where: { userId, isActive: true } });
+    const readings = await prisma.meterReading.count({ where: { meter: { userId, isActive: true } } });
+
+    const periodKey = currentPeriodKey();
+    const keys = [periodKey, shiftPeriodKey(periodKey, 1), shiftPeriodKey(periodKey, 2)];
+    const monthsReadings = await prisma.meterReading.findMany({
+      where: { meter: { userId }, periodKey: { in: keys } },
+      select: { periodKey: true }
+    });
+    const monthsWithReadings = new Set(monthsReadings.map(r => r.periodKey)).size;
+
+    res.json({ success: true, achievements, stats: { meters, readings, monthsWithReadings } });
+  } catch (err) {
+    console.error('Zhkh achievements error:', err);
     res.status(500).json({ success: false, message: 'Ошибка сервера' });
   }
 });
