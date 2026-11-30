@@ -3,7 +3,10 @@ import { getDashboard, getCars, submitMileageCheck, getMileageChecks, createReco
 import { getCategoryName, getPredictableCategories } from './categories';
 import Skeleton from '../../components/Skeleton';
 import ShareModal from '../../components/ShareModal';
-import { Share2, Car, Gauge, AlertTriangle, AlertCircle, CheckCircle2, Brain, ChevronUp, ChevronDown } from 'lucide-react';
+import {
+  Share2, Car, Gauge, AlertTriangle, AlertCircle, CheckCircle2, Brain,
+  Bell, ClipboardList, QrCode, ChevronUp, ChevronDown
+} from 'lucide-react';
 
 interface DashboardProps {
   selectedCarId: number | null;
@@ -329,7 +332,6 @@ const Dashboard: React.FC<DashboardProps> = ({ selectedCarId, onCarChange, onTab
       } else {
         alert(err.response?.data?.message || 'Ошибка сохранения пробега');
       }
-    } finally {
     }
   };
 
@@ -401,24 +403,6 @@ const Dashboard: React.FC<DashboardProps> = ({ selectedCarId, onCarChange, onTab
     return `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}.${date.getFullYear()}`;
   };
 
-  const inviteButton = (
-    <button
-      onClick={() => setShowShareModal(true)}
-      className="w-full py-3.5 bg-gradient-to-r from-purple-600/20 to-cyan-600/20 border border-purple-500/30 text-white rounded-xl hover:from-purple-600/30 hover:to-cyan-600/30 transition-all font-medium flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(168,85,247,0.1)]"
-    >
-      <Share2 className="w-5 h-5" />
-      <span>Пригласить друга и получить бонус</span>
-    </button>
-  );
-
-  const shareModal = showShareModal && (
-    <ShareModal
-      moduleId="auto"
-      userPhone={userPhone}
-      onClose={() => setShowShareModal(false)}
-    />
-  );
-
   const mileageModal = showMileageModal && (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
       <div className="bg-slate-900 border border-white/10 rounded-2xl shadow-2xl w-full max-w-sm">
@@ -467,22 +451,78 @@ const Dashboard: React.FC<DashboardProps> = ({ selectedCarId, onCarChange, onTab
     return <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 text-red-400 text-center">{error}</div>;
   }
 
+  // ===== СОСТОЯНИЕ A: новичок (нет авто) =====
   if (cars.length === 0) {
     return (
-      <div className="text-center py-10 bg-slate-900/60 backdrop-blur-md border border-white/10 rounded-2xl p-8">
-        <Car className="w-16 h-16 mx-auto mb-4 text-cyan-400" />
-        <h2 className="text-xl font-bold text-gray-100 mb-2">Добавьте ваш автомобиль</h2>
-        <p className="text-gray-400 mb-6">Чтобы начать вести журнал и получать умные прогнозы, добавьте первое авто.</p>
+      <div className="space-y-5">
+        <div className="text-center pt-2">
+          <h2 className="text-2xl font-bold text-white mb-2 font-display">Зачем вам Помощник автомобилиста</h2>
+          <p className="text-slate-400 text-sm">Умный прогноз ТО, журнал обслуживания и QR-код для мастера — без хлопот</p>
+        </div>
+
+        <div className="space-y-3">
+          {[
+            {
+              icon: Brain,
+              title: 'Умный прогноз ТО',
+              text: 'Приложение само рассчитает, когда менять масло, фильтры и другие жидкости — по пробегу и времени.',
+            },
+            {
+              icon: Bell,
+              title: 'Напоминания',
+              text: 'Не пропустишь ОСАГО, техосмотр и ежемесячный ввод пробега.',
+            },
+            {
+              icon: ClipboardList,
+              title: 'Журнал обслуживания',
+              text: 'Вся история ТО в одном месте — пригодится для мастера, обслуживающего авто, и при продаже автомобиля.',
+            },
+            {
+              icon: QrCode,
+              title: 'QR-код для мастера',
+              text: 'Покажи QR-код на СТО — мастер внесёт данные об обслуживании без ручного ввода.',
+            },
+          ].map((b) => (
+            <div
+              key={b.title}
+              className="glass rounded-xl p-4 border border-white/5 flex gap-3"
+            >
+              <b.icon className="w-6 h-6 text-purple-400 flex-shrink-0 mt-0.5" />
+              <div>
+                <div className="font-bold text-white">{b.title}</div>
+                <div className="text-sm text-slate-400 mt-0.5">{b.text}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="bg-neon-purple/10 border border-neon-purple/30 rounded-xl p-4">
+          <p className="text-sm text-slate-300 flex items-start gap-2">
+            <Car className="w-5 h-5 text-purple-400 flex-shrink-0 mt-0.5" />
+            <span>
+              <strong className="text-white">Тариф СМАРТ — 1990 ₽ разово.</strong> PDF-отчёты для продажи авто или обслуживающего мастера, несколько автомобилей в одном аккаунте, добавление фотографий в журнал обслуживания, дополнительная скидка за друзей с тарифом СМАРТ.
+            </span>
+          </p>
+          <button
+            onClick={() => window.location.href = '/smart-benefits'}
+            className="mt-3 text-sm text-neon-cyan hover:underline"
+          >
+            Подробнее о СМАРТ →
+          </button>
+        </div>
+
         <button
           onClick={() => onTabChange('cars')}
-          className="px-6 py-2.5 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-lg hover:shadow-lg hover:shadow-cyan-500/25 transition-all font-medium"
+          className="w-full py-4 bg-neon-purple text-white font-bold rounded-xl hover:bg-purple-600 transition flex items-center justify-center gap-2"
         >
-          Перейти к добавлению авто
+          <Car className="w-5 h-5" />
+          Добавить автомобиль
         </button>
       </div>
     );
   }
 
+  // ===== СОСТОЯНИЕ B: авто есть, но пробег не введён =====
   if (!isMileageEntered) {
     const currentMonthName = new Date().toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
     return (
@@ -514,13 +554,12 @@ const Dashboard: React.FC<DashboardProps> = ({ selectedCarId, onCarChange, onTab
             Ввести пробег
           </button>
         </div>
-        {inviteButton}
-        {shareModal}
         {mileageModal}
       </div>
     );
   }
 
+  // ===== СОСТОЯНИЕ C: опытный (сводка + прогноз ТО) =====
   return (
     <div className="space-y-4">
       <div className="space-y-2">
@@ -597,7 +636,13 @@ const Dashboard: React.FC<DashboardProps> = ({ selectedCarId, onCarChange, onTab
         </div>
       )}
 
-      {inviteButton}
+      <button
+        onClick={() => setShowShareModal(true)}
+        className="w-full py-3.5 bg-gradient-to-r from-purple-600/20 to-cyan-600/20 border border-purple-500/30 text-white rounded-xl hover:from-purple-600/30 hover:to-cyan-600/30 transition-all font-medium flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(168,85,247,0.1)]"
+      >
+        <Share2 className="w-5 h-5" />
+        <span>Пригласить друга и получить бонус</span>
+      </button>
 
       <div>
         <h2 className="text-lg font-bold text-gray-100 mb-3 flex items-center gap-2">
@@ -771,10 +816,15 @@ const Dashboard: React.FC<DashboardProps> = ({ selectedCarId, onCarChange, onTab
         </div>
       )}
 
-      {shareModal}
+      {showShareModal && (
+        <ShareModal
+          moduleId="auto"
+          userPhone={userPhone}
+          onClose={() => setShowShareModal(false)}
+        />
+      )}
     </div>
   );
 };
 
 export default Dashboard;
-

@@ -126,14 +126,11 @@ export default function Dashboard({
     return <div className="text-center text-slate-400 py-10">Загрузка...</div>;
   }
 
-  // ===== СОСТОЯНИЕ A: новичок (нет квартир) — онбординг =====
+  // ===== СОСТОЯНИЕ A: новичок (нет квартир) =====
   if (apartments.length === 0) {
     return (
       <div className="space-y-5">
         <div className="text-center pt-2">
-          <div className="w-28 h-36 mx-auto mb-3 flex items-center justify-center">
-            <img src="/bumi/pose-2.png" alt="Буми" className="h-full w-auto object-contain" />
-          </div>
           <h2 className="text-2xl font-bold text-white mb-2 font-display">Зачем вам Домовой</h2>
           <p className="text-slate-400 text-sm">Учёт счётчиков и заявки на ремонт — без хлопот</p>
         </div>
@@ -151,14 +148,14 @@ export default function Dashboard({
               text: 'Видно, сколько и куда уходит ресурсов, по месяцам и квартирам.',
             },
             {
-              icon: Wrench,
-              title: 'Контроль поверки',
-              text: 'Напомним о сроке поверки счётчика. В СМАРТ — заявка на поверку через партнёра (скоро).',
-            },
-            {
               icon: ClipboardList,
               title: 'Передача в УК в один клик',
-              text: 'Скопируйте готовые показания для управляющей компании без ручного переписывания.',
+              text: 'Скопируйте для управляющей компании текущие показания счетчиков без ручного переписывания.',
+            },
+            {
+              icon: Wrench,
+              title: 'Контроль поверки',
+              text: 'Напомним о сроке поверки счётчика. В тарифе СМАРТ можно настроить автоматическую заявку на поверку (скоро).',
             },
           ].map((b) => (
             <div

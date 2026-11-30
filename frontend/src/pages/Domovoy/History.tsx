@@ -30,12 +30,16 @@ export default function History() {
   const [copied, setCopied] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [subscriptionPaid, setSubscriptionPaid] = useState(false);
+  const [rcbTariff, setRcbTariff] = useState<string>('none');
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     loadHistory();
     apiClient.get('/api/auth/me').then(res => {
-      if (res.data.success) setSubscriptionPaid(!!res.data.user.subscriptionPaid);
+      if (res.data.success) {
+        setSubscriptionPaid(!!res.data.user.subscriptionPaid);
+        setRcbTariff(res.data.user.rcbTariff || 'none');
+      }
     }).catch(() => {});
   }, []);
 
@@ -128,12 +132,19 @@ export default function History() {
     apiClient.post('/api/meters/report-exported').catch(() => {});
   };
 
+  const generateFullReportPDF = () => {
+    // TODO: полный сводный отчёт за всё время (таблица + QR-код) — в разработке
+    alert('Полный отчёт в PDF — в разработке. Функция будет доступна в ближайшем обновлении.');
+  };
+
   if (loading) return <div className="text-center text-slate-400 py-10">Загрузка...</div>;
 
   const filteredHistory = filterType === 'all'
     ? history
     : history.filter(h => h.meter.type === filterType);
   const currentFilterLabel = FILTER_OPTIONS.find(o => o.value === filterType)?.label || 'Все ресурсы';
+
+  const isFullReportAvailable = subscriptionPaid || rcbTariff === 'smart';
 
   return (
     <div className="space-y-4 pb-20">
@@ -208,6 +219,28 @@ export default function History() {
             <>
               <Download className="w-5 h-5" />
               Скопировать для УК
+            </>
+          )}
+        </button>
+        <button
+          onClick={isFullReportAvailable ? generateFullReportPDF : undefined}
+          disabled={!isFullReportAvailable}
+          title={isFullReportAvailable ? 'Скачать полный отчёт' : 'Полный отчёт доступен в тарифе СМАРТ или по абонплате'}
+          className={`flex-1 py-3 rounded-xl font-medium transition flex items-center justify-center gap-2 ${
+            isFullReportAvailable
+              ? 'bg-neon-purple/20 text-neon-cyan border border-neon-cyan/30 hover:bg-neon-purple/30'
+              : 'bg-white/5 text-slate-600 border border-white/10 cursor-not-allowed'
+          }`}
+        >
+          {isFullReportAvailable ? (
+            <>
+              <FileText className="w-5 h-5" />
+              Полный отчёт в PDF
+            </>
+          ) : (
+            <>
+              <Lock className="w-5 h-5" />
+              Полный отчёт в PDF
             </>
           )}
         </button>

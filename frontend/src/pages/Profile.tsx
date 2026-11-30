@@ -10,7 +10,8 @@ import ShareModal from '../components/ShareModal';
 import {
   Wrench, ChevronDown, ChevronRight, Clock, Camera, Square,
   Save, Trophy, Rocket, Hourglass, Mail, ClipboardList,
-  CheckCircle2, Home, Car
+  CheckCircle2, Home, Car, Building, Ticket,
+  UserPlus, LogOut
 } from 'lucide-react';
 
 const Profile: React.FC = () => {
@@ -335,24 +336,54 @@ const Profile: React.FC = () => {
 
   const isServiceMaster = user.role === 'service_master';
   const userPhoneForShare = user?.phone || '';
+  const isAdmin = hasRole(user.roles, ['admin', 'SUPER_ADMIN']);
 
   return (
     <div className="min-h-screen p-4 pb-24 max-w-md mx-auto">
+      {/* ===== ХЕДЕР ПРОФИЛЯ ===== */}
       <div className="flex items-center justify-between mb-8 mt-2 flex-wrap gap-2">
-        <button onClick={() => navigate('/')} className="flex items-center gap-2 text-sm text-slate-400 hover:text-white transition">
-          <span>←</span> На главную
-        </button>
-        <button
-          onClick={() => setShowShareModal(true)}
-          className="text-sm text-gray-300 hover:text-white transition px-3 py-1.5 rounded-lg border border-white/10 hover:bg-white/5"
-        >
-          Пригласить друга
-        </button>
-        <span className={`text-xs font-bold px-3 py-1.5 rounded-full border ${isPartner(user) ? 'text-neon-green border-neon-green/30 bg-neon-green/10' : 'text-slate-400 border-white/10 bg-white/5'}`}>
+        <div className="flex items-center gap-2">
+          {isAdmin && (
+            <button
+              onClick={() => navigate('/admin')}
+              title="Админ-панель"
+              className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 border border-white/10 text-white hover:bg-white/10 transition"
+            >
+              <span className="text-lg font-bold">А</span>
+            </button>
+          )}
+          <button
+            onClick={() => setShowShareModal(true)}
+            title="Пригласить друга"
+            className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 border border-white/10 text-white hover:bg-white/10 transition"
+          >
+            <UserPlus className="w-5 h-5" />
+          </button>
+          <button
+            onClick={() => navigate('/')}
+            title="На главную"
+            className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 border border-white/10 text-white hover:bg-white/10 transition"
+          >
+            <Home className="w-5 h-5" />
+          </button>
+          <button
+            onClick={() => setShowLogoutModal(true)}
+            title="Выйти"
+            className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 border border-white/10 text-white hover:bg-white/10 transition"
+          >
+            <LogOut className="w-5 h-5" />
+          </button>
+        </div>
+        <span className={`text-xs font-bold px-3 py-1.5 rounded-full border ${
+          isPartner(user)
+            ? 'text-neon-green border-neon-green/30 bg-neon-green/10'
+            : 'text-slate-400 border-white/10 bg-white/5'
+        }`}>
           {isPartner(user) ? 'ПАРТНЕР СМАРТ' : 'БЕСПЛАТНЫЙ УЧАСТНИК'}
         </span>
       </div>
 
+      {/* ===== АВАТАР + ИМЯ ===== */}
       <div className="flex items-center gap-4 mb-8">
         <div className="w-16 h-16 rounded-full bg-gradient-to-br from-neon-purple to-neon-cyan flex items-center justify-center text-white font-bold text-2xl font-display shadow-neon-purple">
           {user.phone.slice(-2)}
@@ -363,11 +394,13 @@ const Profile: React.FC = () => {
         </div>
       </div>
 
+      {/* ===== ТЕЛЕФОН ===== */}
       <div className="glass p-4 mb-4">
         <p className="text-xs text-slate-400 mb-1 uppercase tracking-wider">Номер телефона</p>
         <p className="text-lg font-semibold text-white">{user.phone}</p>
       </div>
 
+      {/* ===== БАЛАНС + ПРИГЛАШЕНО ===== */}
       <div className="grid grid-cols-2 gap-3 mb-6">
         <div className="glass p-4">
           <p className="text-xs text-slate-400 mb-1">Баланс</p>
@@ -379,6 +412,7 @@ const Profile: React.FC = () => {
         </div>
       </div>
 
+      {/* ===== СИСТЕМНАЯ РОЛЬ ===== */}
       {hasRole(user.roles, ['admin', 'SUPER_ADMIN', 'cashier', 'controller', 'service_master', 'event_organizer']) && (
         <div className="glass p-4 mb-6 border border-neon-purple/20">
           <p className="text-xs text-slate-400 mb-1 uppercase tracking-wider">Системная роль</p>
@@ -386,6 +420,7 @@ const Profile: React.FC = () => {
         </div>
       )}
 
+      {/* ===== ПАНЕЛЬ МАСТЕРА ===== */}
       {isServiceMaster && (
         <div className="glass p-5 mb-6 border border-neon-cyan/30 shadow-[0_0_15px_rgba(34,211,238,0.1)]">
           <button
@@ -419,13 +454,9 @@ const Profile: React.FC = () => {
                     className="w-full py-3 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-xl font-medium hover:shadow-lg hover:shadow-cyan-500/25 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                   >
                     {isScanning ? (
-                      <>
-                        <Square className="w-4 h-4" /> Остановить камеру
-                      </>
+                      <><Square className="w-4 h-4" /> Остановить камеру</>
                     ) : (
-                      <>
-                        <Camera className="w-4 h-4" /> Сканировать QR клиента
-                      </>
+                      <><Camera className="w-4 h-4" /> Сканировать QR клиента</>
                     )}
                   </button>
                   {isScanning && (
@@ -587,7 +618,41 @@ const Profile: React.FC = () => {
         </div>
       )}
 
-      <div className={`glass p-5 mb-6 border ${isPartner(user) ? 'border-neon-green/30 shadow-neon-purple' : 'border-neon-purple/30'}`}>
+      {/* ===== ЛИНЯ ИКОНОК МОДУЛЕЙ ===== */}
+      <div className="flex justify-center gap-8 mb-6 py-4">
+        <button
+          onClick={() => navigate('/auto')}
+          title="Помощник автомобилиста"
+          className="flex flex-col items-center gap-2 group"
+        >
+          <div className="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center group-hover:bg-neon-purple/20 group-hover:border-neon-purple/30 transition">
+            <Car className="w-7 h-7 text-cyan-400" />
+          </div>
+        </button>
+        <button
+          onClick={() => navigate('/domovoy')}
+          title="Домовой"
+          className="flex flex-col items-center gap-2 group"
+        >
+          <div className="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center group-hover:bg-neon-purple/20 group-hover:border-neon-purple/30 transition">
+            <Building className="w-7 h-7 text-cyan-400" />
+          </div>
+        </button>
+        <button
+          onClick={() => navigate('/tickets')}
+          title="Билеты"
+          className="flex flex-col items-center gap-2 group"
+        >
+          <div className="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center group-hover:bg-neon-purple/20 group-hover:border-neon-purple/30 transition">
+            <Ticket className="w-7 h-7 text-cyan-400" />
+          </div>
+        </button>
+      </div>
+
+      {/* ===== ПУТЬ ПАРТНЕРА ===== */}
+      <div className={`glass p-5 mb-6 border ${
+        isPartner(user) ? 'border-neon-green/30 shadow-neon-purple' : 'border-neon-purple/30'
+      }`}>
         <h3 className="text-lg font-bold text-white mb-4 font-display flex items-center gap-2">
           {isPartner(user) ? (
             <>
@@ -716,52 +781,30 @@ const Profile: React.FC = () => {
         )}
       </div>
 
-      <div className="mb-6">
-        <h2 className="text-sm font-semibold text-slate-400 mb-3 uppercase tracking-wider px-1">Мои проекты</h2>
-        <div className="space-y-3">
-          <div onClick={() => navigate('/auto')} className="glass glass-hover p-4 flex items-center justify-between cursor-pointer group">
-            <div className="flex items-center gap-3">
-              <Car className="w-6 h-6 text-cyan-400" />
-              <span className="text-sm font-medium text-white group-hover:text-neon-cyan transition">Помощник автомобилиста</span>
-            </div>
-            <span className="text-[10px] bg-neon-green/10 text-neon-green px-2.5 py-1 rounded-full border border-neon-green/20 font-bold">АКТИВЕН</span>
-          </div>
-          <div onClick={() => navigate('/events')} className="glass glass-hover p-4 flex items-center justify-between cursor-pointer group">
-            <div className="flex items-center gap-3">
-              <Home className="w-6 h-6 text-cyan-400" />
-              <span className="text-sm font-medium text-white group-hover:text-neon-cyan transition">Домовой</span>
-            </div>
-            <span className="text-[10px] bg-neon-green/10 text-neon-green px-2.5 py-1 rounded-full border border-neon-green/20 font-bold">АКТИВЕН</span>
-          </div>
-        </div>
-      </div>
-
+      {/* ===== КНОПКИ УПРАВЛЕНИЯ ===== */}
       <div className="space-y-3">
-        <button onClick={() => setShowInviteModal(true)} className="w-full py-3.5 btn-neon flex items-center justify-center gap-2 text-sm">
-          Пригласить друга
-        </button>
-        <button onClick={() => navigate('/change-password')} className="w-full py-3 bg-white/5 text-slate-300 rounded-xl font-medium hover:bg-white/10 transition border border-white/5 text-sm">
+        <button
+          onClick={() => navigate('/change-password')}
+          className="w-full py-3 bg-white/5 text-slate-300 rounded-xl font-medium hover:bg-white/10 transition border border-white/5 text-sm"
+        >
           Сменить пароль
         </button>
-        {hasRole(user.roles, ['admin', 'SUPER_ADMIN']) && (
-          <button
-            onClick={() => navigate('/admin')}
-            className="w-full py-3 bg-neon-purple/10 text-neon-purple rounded-xl font-medium hover:bg-neon-purple/20 transition border border-neon-purple/20 text-sm flex items-center justify-center gap-2"
-          >
-            <Wrench className="w-4 h-4" /> Админ-панель
-          </button>
-        )}
-        <button onClick={() => setShowLogoutModal(true)} className="w-full py-3 bg-red-500/10 text-red-400 rounded-xl font-medium hover:bg-red-500/20 transition border border-red-500/20 text-sm mt-6">
+        <button
+          onClick={() => setShowLogoutModal(true)}
+          className="w-full py-3 bg-red-500/10 text-red-400 rounded-xl font-medium hover:bg-red-500/20 transition border border-red-500/20 text-sm mt-6"
+        >
           Выйти из аккаунта
         </button>
       </div>
 
+      {/* ===== УВЕДОМЛЕНИЕ О КОПИРОВАНИИ ===== */}
       {copied && (
         <div className="fixed bottom-6 left-1/2 transform -translate-x-1/2 bg-neon-green text-dark-900 px-5 py-2.5 rounded-xl shadow-neon-green text-sm font-bold z-50 flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4" /> Ссылка скопирована!
         </div>
       )}
 
+      {/* ===== МОДАЛКА ИНФО ===== */}
       {showInfoModal && (
         <div className="fixed inset-0 bg-dark-900/80 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => setShowInfoModal(null)}>
           <div className="glass p-6 w-full max-w-sm border border-white/10 shadow-2xl" onClick={(e) => e.stopPropagation()}>
@@ -793,6 +836,7 @@ const Profile: React.FC = () => {
         </div>
       )}
 
+      {/* ===== МОДАЛКА ПРИГЛАСИТЬ ДРУГА ===== */}
       {showInviteModal && (
         <div className="fixed inset-0 bg-dark-900/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="glass p-6 w-full max-w-sm border border-white/10 shadow-2xl">
@@ -817,6 +861,7 @@ const Profile: React.FC = () => {
         </div>
       )}
 
+      {/* ===== МОДАЛКА ВЫХОДА ===== */}
       {showLogoutModal && (
         <div className="fixed inset-0 bg-dark-900/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="glass p-6 w-full max-w-sm text-center border border-white/10 shadow-2xl">
@@ -830,6 +875,7 @@ const Profile: React.FC = () => {
         </div>
       )}
 
+      {/* ===== МОДАЛКА SHARE ===== */}
       {showShareModal && (
         <ShareModal moduleId="profile" userPhone={userPhoneForShare} onClose={() => setShowShareModal(false)} />
       )}

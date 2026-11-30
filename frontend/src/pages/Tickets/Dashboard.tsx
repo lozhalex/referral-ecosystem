@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { apiClient } from '../../api/client';
 import ShareModal from '../../components/ShareModal';
 import {
-  Ticket, Theater, Users, Calendar, MapPin, ArrowRight
+  Ticket, Theater, Users, Calendar, MapPin, ArrowRight,
+  Wallet, QrCode, Sparkles
 } from 'lucide-react';
 
 interface DashboardProps {
@@ -47,41 +48,78 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
     return <p className="text-gray-400 py-8 text-center">Загрузка...</p>;
   }
 
-  // Новичок — нет билетов
+  // ===== Новичок — нет билетов =====
   if (tickets.length === 0) {
     return (
-      <div className="text-center py-12">
-        <img src="/bumi/pose-2.png" alt="Буми" className="w-24 h-24 mx-auto mb-6 object-contain" />
-        <h2 className="text-2xl font-bold text-white mb-3" style={{ fontFamily: 'Space Grotesk, sans-serif' }}>
-          Добро пожаловать в Билеты
-        </h2>
-        <p className="text-gray-400 mb-6 max-w-md mx-auto">
-          Покупай билеты на мероприятия, получай кэшбэк и скидки за приглашённых друзей.
-        </p>
-        <div className="flex flex-col gap-3 max-w-xs mx-auto">
+      <div className="space-y-5">
+        <div className="text-center pt-2">
+          <h2 className="text-2xl font-bold text-white mb-2 font-display">Зачем вам Билеты</h2>
+          <p className="text-slate-400 text-sm">Покупка билетов, кэшбек и закрытые события — без хлопот</p>
+        </div>
+
+        <div className="space-y-3">
+          {[
+            {
+              icon: Wallet,
+              title: 'Кэшбек за посещение',
+              text: 'Возврат части стоимости билета на единый кошелёк экосистемы.',
+            },
+            {
+              icon: QrCode,
+              title: 'QR-код в телефоне',
+              text: 'Не нужно печатать билет — покажите QR-код на входе.',
+            },
+            {
+              icon: Sparkles,
+              title: 'Закрытые мероприятия',
+              text: 'Доступ к событиям, которых нет в открытой продаже.',
+            },
+            {
+              icon: Users,
+              title: 'Бонус за друга',
+              text: 'Скидка или бонус за каждого приглашённого друга.',
+            },
+          ].map((b) => (
+            <div
+              key={b.title}
+              className="glass rounded-xl p-4 border border-white/5 flex gap-3"
+            >
+              <b.icon className="w-6 h-6 text-purple-400 flex-shrink-0 mt-0.5" />
+              <div>
+                <div className="font-bold text-white">{b.title}</div>
+                <div className="text-sm text-slate-400 mt-0.5">{b.text}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="bg-neon-purple/10 border border-neon-purple/30 rounded-xl p-4">
+          <p className="text-sm text-slate-300 flex items-start gap-2">
+            <Ticket className="w-5 h-5 text-purple-400 flex-shrink-0 mt-0.5" />
+            <span>
+              <strong className="text-white">Тариф СМАРТ — 1990 ₽ разово.</strong> Доступ к раннему бронированию (на 24 ч раньше) и эксклюзивным мероприятиям; повышенный кэшбек; дополнительные бонусы в некоторых барах и ресторанах; пригласительный билет на мероприятие (на выбор) за каждых пятерых друзей, оформивших СМАРТ.
+            </span>
+          </p>
           <button
-            onClick={() => onNavigate('/tickets/events')}
-            className="px-6 py-3 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-lg font-semibold hover:shadow-lg hover:shadow-purple-500/25 transition flex items-center justify-center gap-2"
+            onClick={() => onNavigate('/smart-benefits')}
+            className="mt-3 text-sm text-neon-cyan hover:underline"
           >
-            <Theater className="w-5 h-5" />
-            Смотреть афишу
-          </button>
-          <button
-            onClick={() => setShowShareModal(true)}
-            className="px-6 py-3 bg-white/5 text-gray-300 rounded-lg border border-white/10 hover:bg-white/10 transition flex items-center justify-center gap-2"
-          >
-            <Users className="w-5 h-5" />
-            Пригласить друга
+            Подробнее о СМАРТ →
           </button>
         </div>
-        {showShareModal && (
-          <ShareModal moduleId="tickets" userPhone={userPhone} onClose={() => setShowShareModal(false)} />
-        )}
+
+        <button
+          onClick={() => onNavigate('/tickets/events')}
+          className="w-full py-4 bg-neon-purple text-white font-bold rounded-xl hover:bg-purple-600 transition flex items-center justify-center gap-2"
+        >
+          <Theater className="w-5 h-5" />
+          Смотреть афишу
+        </button>
       </div>
     );
   }
 
-  // Продвинутый — сводка
+  // ===== Продвинутый — сводка =====
   return (
     <div className="space-y-6">
       <h2 className="text-xl font-bold text-white flex items-center gap-2" style={{ fontFamily: 'Space Grotesk, sans-serif' }}>
