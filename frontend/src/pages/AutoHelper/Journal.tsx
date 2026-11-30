@@ -4,6 +4,10 @@ import { apiClient } from '../../api/client';
 import { CATEGORIES, getCategoryName } from './categories';
 import { QRCodeSVG } from 'qrcode.react';
 import Skeleton from '../../components/Skeleton';
+import {
+  Gauge, Key, BookOpen, Camera, Lock, Pencil, Trash2,
+  Wrench, Clock, AlertTriangle, FileText
+} from 'lucide-react';
 
 interface JournalProps {
   selectedCarId: number | null;
@@ -34,6 +38,11 @@ interface LastMileageCheck {
   km: number;
 }
 
+interface NewPhoto {
+  file: File;
+  preview: string;
+}
+
 const LOCAL_CATEGORY_NAMES: { [key: string]: string } = {
   mileage: 'Ввод пробега',
   oil_engine: 'Масло двигателя + фильтр',
@@ -59,6 +68,8 @@ const getCategoryDisplayName = (key: string): string => {
   return LOCAL_CATEGORY_NAMES[key] || key;
 };
 
+const PHOTO_MAX_PER_RECORD = 3;
+
 const Journal: React.FC<JournalProps> = ({ selectedCarId, onCarChange }) => {
   const [cars, setCars] = useState<any[]>([]);
   const [records, setRecords] = useState<JournalRecord[]>([]);
@@ -68,13 +79,11 @@ const Journal: React.FC<JournalProps> = ({ selectedCarId, onCarChange }) => {
   const [qrToken, setQrToken] = useState('');
   const [qrCarInfo, setQrCarInfo] = useState<any>(null);
   const [qrGenerating, setQrGenerating] = useState(false);
-  
   const [lastMileageCheck, setLastMileageCheck] = useState<LastMileageCheck | null>(null);
   const [mileageInput, setMileageInput] = useState('');
   const [mileageSaving, setMileageSaving] = useState(false);
   const [showMileageError, setShowMileageError] = useState(false);
   const [lastRecordedMileage, setLastRecordedMileage] = useState(0);
-  
   const [editingRecord, setEditingRecord] = useState<JournalRecord | null>(null);
   const [editForm, setEditForm] = useState({
     date: '',
@@ -85,11 +94,12 @@ const Journal: React.FC<JournalProps> = ({ selectedCarId, onCarChange }) => {
     comment: ''
   });
 
-  // 🆕 Д1: фото к записи
   const [canUsePhotos, setCanUsePhotos] = useState(false);
   const [editPhotos, setEditPhotos] = useState<ServicePhoto[]>([]);
   const [photoUploading, setPhotoUploading] = useState(false);
   const [viewingPhoto, setViewingPhoto] = useState<string | null>(null);
+  const [newPhotos, setNewPhotos] = useState<NewPhoto[]>([]);
+  const [savingWithPhotos, setSavingWithPhotos] = useState(false);
 
   useEffect(() => {
     apiClient.get('/api/auth/me').then(res => {
@@ -99,7 +109,7 @@ const Journal: React.FC<JournalProps> = ({ selectedCarId, onCarChange }) => {
       }
     }).catch(() => {});
   }, []);
-  
+
   const [formData, setFormData] = useState({
     date: new Date().toISOString().split('T')[0],
     mileage: '',
@@ -118,11 +128,11 @@ const Journal: React.FC<JournalProps> = ({ selectedCarId, onCarChange }) => {
       setLoading(true);
       const [carsRes, journalRes] = await Promise.all([
         getCars(),
-        selectedCarId ? getJournal(selectedCarId) : { records: [] }
+        selectedCarId ? getJournal(selectedCarId) : Promise.resolve({ records: [] })
       ]);
       setCars(carsRes.cars || []);
       setRecords(journalRes.records || []);
-      
+
       if (selectedCarId) {
         const mileageData = await (await import('../../api/auto')).getMileageChecks(selectedCarId);
         const checks = mileageData.checks || [];
@@ -136,6 +146,7 @@ const Journal: React.FC<JournalProps> = ({ selectedCarId, onCarChange }) => {
           setLastMileageCheck(null);
         }
       }
+
       if (!selectedCarId && carsRes.cars?.length > 0) {
         onCarChange(carsRes.cars[0].id);
       }
@@ -156,23 +167,80 @@ const Journal: React.FC<JournalProps> = ({ selectedCarId, onCarChange }) => {
       cost: '',
       comment: ''
     });
+    newPhotos.forEach(p => URL.revokeObjectURL(p.preview));
+    setNewPhotos([]);
     setIsModalOpen(true);
+  };
+
+  const handleNewPhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!['image/jpeg', 'image/png'].includes(file.type)) {
+      alert('Только JPG или PNG');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      alert('Максимум 2 МБ');
+      e.target.value = '';
+      return;
+    }
+    if (newPhotos.length >= PHOTO_MAX_PER_RECORD) {
+      alert(`Максимум ${PHOTO_MAX_PER_RECORD} фото на запись`);
+      e.target.value = '';
+      return;
+    }
+    const preview = URL.createObjectURL(file);
+    setNewPhotos(prev => [...prev, { file, preview }]);
+    e.target.value = '';
+  };
+
+  const handleNewPhotoRemove = (index: number) => {
+    setNewPhotos(prev => {
+      const target = prev[index];
+      if (target) URL.revokeObjectURL(target.preview);
+      return prev.filter((_, i) => i !== index);
+    });
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCarId) return alert('Выберите автомобиль');
+    setSavingWithPhotos(true);
     try {
-      await createRecord({
+      const res = await createRecord({
         carId: selectedCarId,
         ...formData,
         mileage: Number(formData.mileage),
         cost: Number(formData.cost) || 0
       });
+
+      const newRecordId = res?.record?.id;
+      if (newRecordId && newPhotos.length > 0) {
+        let uploaded = 0;
+        let failed = 0;
+        for (const p of newPhotos) {
+          try {
+            await uploadRecordPhoto(newRecordId, p.file);
+            uploaded++;
+          } catch (err: any) {
+            failed++;
+            console.error('Ошибка загрузки фото:', err);
+          }
+        }
+        if (failed > 0) {
+          alert(`Запись сохранена, но ${failed} фото не загружены: ${uploaded} из ${newPhotos.length} успешно.`);
+        }
+      }
+
+      newPhotos.forEach(p => URL.revokeObjectURL(p.preview));
+      setNewPhotos([]);
       setIsModalOpen(false);
       loadData();
     } catch (err) {
       alert('Ошибка сохранения записи');
+    } finally {
+      setSavingWithPhotos(false);
     }
   };
 
@@ -339,7 +407,8 @@ const Journal: React.FC<JournalProps> = ({ selectedCarId, onCarChange }) => {
       <div className="bg-gradient-to-br from-cyan-500/10 to-purple-500/10 border border-cyan-500/30 rounded-2xl p-5 sticky top-2 z-10 backdrop-blur-md">
         <div className="flex items-center justify-between mb-3">
           <h3 className="font-bold text-gray-100 flex items-center gap-2">
-            📊 Ввод пробега
+            <Gauge className="w-5 h-5 text-cyan-400" />
+            Ввод пробега
           </h3>
           {lastMileageCheck && (
             <span className="text-xs text-gray-400">
@@ -391,10 +460,11 @@ const Journal: React.FC<JournalProps> = ({ selectedCarId, onCarChange }) => {
         <div className="flex items-center justify-between">
           <div>
             <h3 className="font-semibold text-purple-300 flex items-center gap-2">
-              🔑 Показать QR для сервисмена
+              <Key className="w-5 h-5" />
+              Показать QR-код для мастера
             </h3>
             <p className="text-xs text-purple-400/80 mt-1">
-              Действителен 1 час. Сервисмен сможет внести данные о ТО.
+              Действителен 1 час. Мастер на СТО сможет внести данные о ТО.
             </p>
           </div>
           <span className="px-4 py-2 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-lg text-sm font-medium">
@@ -405,10 +475,11 @@ const Journal: React.FC<JournalProps> = ({ selectedCarId, onCarChange }) => {
 
       {records.length === 0 ? (
         <div className="bg-slate-900/60 backdrop-blur-md border border-white/10 rounded-xl p-6 text-center">
-          <div className="text-3xl mb-2">📓</div>
+          <BookOpen className="w-12 h-12 mx-auto mb-2 text-gray-400" />
           <p className="text-gray-100 font-medium mb-2">Записей пока нет</p>
           <p className="text-sm text-gray-400 mb-4">
-            💡 <strong>Совет:</strong> Вы можете добавлять записи задним числом. Просто укажите прошлую дату и пробег, чтобы перенести историю обслуживания из вашего блокнота.
+            <FileText className="w-4 h-4 inline mr-1" />
+            <strong>Совет:</strong> Вы можете добавлять записи задним числом. Просто укажите прошлую дату и пробег, чтобы перенести историю обслуживания из вашего блокнота.
           </p>
           <button
             onClick={handleOpenModal}
@@ -429,14 +500,14 @@ const Journal: React.FC<JournalProps> = ({ selectedCarId, onCarChange }) => {
                     className="p-1.5 text-yellow-400 hover:bg-yellow-500/20 rounded-lg transition"
                     title="Редактировать"
                   >
-                    ✏️
+                    <Pencil className="w-4 h-4" />
                   </button>
                   <button
                     onClick={() => handleDelete(rec.id)}
                     className="p-1.5 text-red-400 hover:bg-red-500/20 rounded-lg transition"
                     title="Удалить"
                   >
-                    🗑
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               </div>
@@ -447,8 +518,9 @@ const Journal: React.FC<JournalProps> = ({ selectedCarId, onCarChange }) => {
               {rec.comment && <div className="text-xs text-gray-500 mt-1 italic">"{rec.comment}"</div>}
               {rec.source === 'service_master' && (
                 <div className="mt-2 pt-2 border-t border-white/5 flex items-center gap-2">
-                  <span className="text-xs bg-purple-500/20 text-purple-300 px-2 py-0.5 rounded-full border border-purple-500/30">
-                    🔧 Внесено мастером
+                  <span className="text-xs bg-purple-500/20 text-purple-300 px-2 py-0.5 rounded-full border border-purple-500/30 flex items-center gap-1">
+                    <Wrench className="w-3 h-3" />
+                    Внесено мастером
                   </span>
                 </div>
               )}
@@ -465,8 +537,9 @@ const Journal: React.FC<JournalProps> = ({ selectedCarId, onCarChange }) => {
         </div>
       )}
 
+      {/* Модалка СОЗДАНИЯ */}
       {isModalOpen && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
           <div className="bg-slate-900 border border-white/10 rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="p-4 border-b border-white/10 flex justify-between items-center sticky top-0 bg-slate-900 z-10">
               <h3 className="font-bold text-gray-100">Новая запись</h3>
@@ -476,42 +549,72 @@ const Journal: React.FC<JournalProps> = ({ selectedCarId, onCarChange }) => {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs text-gray-400 mb-1 block">Дата обслуживания</label>
-                  <input required type="date" className={inputClass} value={formData.date} onChange={e => setFormData({...formData, date: e.target.value})} />
+                  <input required type="date" className={inputClass} value={formData.date} onChange={e => setFormData({ ...formData, date: e.target.value })} />
                 </div>
                 <div>
                   <label className="text-xs text-gray-400 mb-1 block">Пробег (км)</label>
-                  <input required type="number" className={inputClass} value={formData.mileage} onChange={e => setFormData({...formData, mileage: e.target.value})} placeholder="Напр. 195000" />
+                  <input required type="number" className={inputClass} value={formData.mileage} onChange={e => setFormData({ ...formData, mileage: e.target.value })} placeholder="Напр. 195000" />
                   <p className="text-[10px] text-gray-500 mt-1">Укажите пробег из блокнота на эту дату</p>
                 </div>
               </div>
               <div>
                 <label className="text-xs text-gray-400 mb-1 block">Категория</label>
-                <select className={inputClass} value={formData.category} onChange={e => setFormData({...formData, category: e.target.value})}>
+                <select className={inputClass} value={formData.category} onChange={e => setFormData({ ...formData, category: e.target.value })}>
                   {CATEGORIES.map(c => <option key={c.key} value={c.key} className="bg-slate-800">{c.name}</option>)}
                 </select>
               </div>
               <div>
                 <label className="text-xs text-gray-400 mb-1 block">Выполненные работы</label>
-                <textarea required rows={2} className={inputClass} value={formData.work} onChange={e => setFormData({...formData, work: e.target.value})} placeholder="Например: Замена масла и фильтра" />
+                <textarea required rows={2} className={inputClass} value={formData.work} onChange={e => setFormData({ ...formData, work: e.target.value })} placeholder="Например: Замена масла и фильтра" />
               </div>
               <div>
                 <label className="text-xs text-gray-400 mb-1 block">Стоимость (₽)</label>
-                <input type="number" className={inputClass} value={formData.cost} onChange={e => setFormData({...formData, cost: e.target.value})} placeholder="0" />
+                <input type="number" className={inputClass} value={formData.cost} onChange={e => setFormData({ ...formData, cost: e.target.value })} placeholder="0" />
               </div>
               <div>
                 <label className="text-xs text-gray-400 mb-1 block">Комментарий (необязательно)</label>
-                <input className={inputClass} value={formData.comment} onChange={e => setFormData({...formData, comment: e.target.value})} placeholder="Например: Масло Shell 5W-30" />
+                <input className={inputClass} value={formData.comment} onChange={e => setFormData({ ...formData, comment: e.target.value })} placeholder="Например: Масло Shell 5W-30" />
               </div>
-              <button type="submit" className="w-full py-2.5 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-lg font-medium hover:shadow-lg hover:shadow-cyan-500/25 transition-all mt-2">
-                Сохранить запись
+
+              <div className="pt-3 border-t border-white/5">
+                <label className="text-xs text-gray-400 mb-2 block">
+                  <Camera className="w-4 h-4 inline mr-1" />
+                  Фото (до {PHOTO_MAX_PER_RECORD} шт){!canUsePhotos && ' — доступно в СМАРТ или по абонплате'}
+                </label>
+                <div className="flex gap-2 flex-wrap items-center">
+                  {newPhotos.map((p, i) => (
+                    <div key={i} className="relative">
+                      <img src={p.preview} alt="Превью"
+                        className="w-16 h-16 object-cover rounded-lg border border-white/10" />
+                      <button type="button" onClick={() => handleNewPhotoRemove(i)}
+                        className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-red-500 text-white rounded-full text-xs flex items-center justify-center hover:bg-red-600">×</button>
+                    </div>
+                  ))}
+                  {canUsePhotos && newPhotos.length < PHOTO_MAX_PER_RECORD && (
+                    <label className="w-16 h-16 flex items-center justify-center rounded-lg border border-dashed border-white/20 cursor-pointer hover:border-cyan-500/50 transition" title="Добавить фото">
+                      <Camera className="w-6 h-6 text-gray-400" />
+                      <input type="file" accept="image/jpeg,image/png" className="hidden" onChange={handleNewPhotoSelect} />
+                    </label>
+                  )}
+                  {!canUsePhotos && (
+                    <div className="w-16 h-16 flex items-center justify-center rounded-lg border border-dashed border-white/10 opacity-40" title="Требует тарифа">
+                      <Lock className="w-6 h-6 text-gray-400" />
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <button type="submit" disabled={savingWithPhotos} className="w-full py-2.5 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-lg font-medium hover:shadow-lg hover:shadow-cyan-500/25 transition-all mt-2 disabled:opacity-50">
+                {savingWithPhotos ? 'Сохранение...' : 'Сохранить запись'}
               </button>
             </form>
           </div>
         </div>
       )}
 
+      {/* Модалка РЕДАКТИРОВАНИЯ */}
       {editingRecord && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
           <div className="bg-slate-900 border border-white/10 rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="p-4 border-b border-white/10 flex justify-between items-center sticky top-0 bg-slate-900 z-10">
               <h3 className="font-bold text-gray-100">Редактирование записи</h3>
@@ -521,34 +624,35 @@ const Journal: React.FC<JournalProps> = ({ selectedCarId, onCarChange }) => {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-xs text-gray-400 mb-1 block">Дата</label>
-                  <input required type="date" className={inputClass} value={editForm.date} onChange={e => setEditForm({...editForm, date: e.target.value})} />
+                  <input required type="date" className={inputClass} value={editForm.date} onChange={e => setEditForm({ ...editForm, date: e.target.value })} />
                 </div>
                 <div>
                   <label className="text-xs text-gray-400 mb-1 block">Пробег (км)</label>
-                  <input required type="number" className={inputClass} value={editForm.mileage} onChange={e => setEditForm({...editForm, mileage: e.target.value})} />
+                  <input required type="number" className={inputClass} value={editForm.mileage} onChange={e => setEditForm({ ...editForm, mileage: e.target.value })} />
                 </div>
               </div>
               <div>
                 <label className="text-xs text-gray-400 mb-1 block">Категория</label>
-                <select className={inputClass} value={editForm.category} onChange={e => setEditForm({...editForm, category: e.target.value})}>
+                <select className={inputClass} value={editForm.category} onChange={e => setEditForm({ ...editForm, category: e.target.value })}>
                   {CATEGORIES.map(c => <option key={c.key} value={c.key} className="bg-slate-800">{c.name}</option>)}
                 </select>
               </div>
               <div>
                 <label className="text-xs text-gray-400 mb-1 block">Выполненные работы</label>
-                <textarea required rows={2} className={inputClass} value={editForm.work} onChange={e => setEditForm({...editForm, work: e.target.value})} />
+                <textarea required rows={2} className={inputClass} value={editForm.work} onChange={e => setEditForm({ ...editForm, work: e.target.value })} />
               </div>
               <div>
                 <label className="text-xs text-gray-400 mb-1 block">Стоимость (₽)</label>
-                <input type="number" className={inputClass} value={editForm.cost} onChange={e => setEditForm({...editForm, cost: e.target.value})} />
+                <input type="number" className={inputClass} value={editForm.cost} onChange={e => setEditForm({ ...editForm, cost: e.target.value })} />
               </div>
               <div>
                 <label className="text-xs text-gray-400 mb-1 block">Комментарий</label>
-                <input className={inputClass} value={editForm.comment} onChange={e => setEditForm({...editForm, comment: e.target.value})} />
+                <input className={inputClass} value={editForm.comment} onChange={e => setEditForm({ ...editForm, comment: e.target.value })} />
               </div>
               <div className="pt-3 border-t border-white/5">
                 <label className="text-xs text-gray-400 mb-2 block">
-                  📷 Фото (до 3 шт){!canUsePhotos && ' — доступно в СМАРТ или по абонплате'}
+                  <Camera className="w-4 h-4 inline mr-1" />
+                  Фото (до {PHOTO_MAX_PER_RECORD} шт){!canUsePhotos && ' — доступно в СМАРТ или по абонплате'}
                 </label>
                 <div className="flex gap-2 flex-wrap items-center">
                   {editPhotos.map(p => (
@@ -559,9 +663,9 @@ const Journal: React.FC<JournalProps> = ({ selectedCarId, onCarChange }) => {
                         className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-red-500 text-white rounded-full text-xs flex items-center justify-center hover:bg-red-600">×</button>
                     </div>
                   ))}
-                  {canUsePhotos && editPhotos.length < 3 && (
-                    <label className="w-16 h-16 flex items-center justify-center rounded-lg border border-dashed border-white/20 text-2xl cursor-pointer hover:border-cyan-500/50 transition" title="Добавить фото">
-                      {photoUploading ? '…' : '📷'}
+                  {canUsePhotos && editPhotos.length < PHOTO_MAX_PER_RECORD && (
+                    <label className="w-16 h-16 flex items-center justify-center rounded-lg border border-dashed border-white/20 cursor-pointer hover:border-cyan-500/50 transition" title="Добавить фото">
+                      {photoUploading ? <Clock className="w-6 h-6 text-gray-400 animate-pulse" /> : <Camera className="w-6 h-6 text-gray-400" />}
                       <input type="file" accept="image/jpeg,image/png" className="hidden" onChange={handlePhotoUpload} disabled={photoUploading} />
                     </label>
                   )}
@@ -581,9 +685,9 @@ const Journal: React.FC<JournalProps> = ({ selectedCarId, onCarChange }) => {
       )}
 
       {showQRModal && qrToken && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
           <div className="bg-slate-900 border border-white/10 rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center">
-            <h3 className="text-lg font-bold text-gray-100 mb-2">QR-код для сервисмена</h3>
+            <h3 className="text-lg font-bold text-gray-100 mb-2">QR-код для мастера</h3>
             {qrCarInfo && (
               <p className="text-sm text-gray-400 mb-4">
                 {qrCarInfo.marka} {qrCarInfo.model} {qrCarInfo.gosnomer}
@@ -592,8 +696,9 @@ const Journal: React.FC<JournalProps> = ({ selectedCarId, onCarChange }) => {
             <div className="bg-white p-4 rounded-xl inline-block mb-4">
               <QRCodeSVG value={qrToken} size={200} level="H" />
             </div>
-            <p className="text-xs text-yellow-400 mb-6">
-              ⏱️ Действителен 1 час. Не закрывайте это окно до завершения работ.
+            <p className="text-xs text-yellow-400 mb-6 flex items-center justify-center gap-1">
+              <Clock className="w-3 h-3" />
+              Действителен 1 час. Не закрывайте это окно до завершения работ.
             </p>
             <button
               onClick={handleRevokeQR}
@@ -612,12 +717,12 @@ const Journal: React.FC<JournalProps> = ({ selectedCarId, onCarChange }) => {
       )}
 
       {showMileageError && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
           <div className="bg-slate-900 border border-white/10 rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center">
-            <div className="text-4xl mb-4">⚠️</div>
+            <AlertTriangle className="w-12 h-12 mx-auto mb-4 text-yellow-400" />
             <h3 className="text-lg font-bold text-gray-100 mb-2">Пробег уменьшился</h3>
             <p className="text-sm text-gray-400 mb-6">
-              Последний зафиксированный пробег: <span className="text-cyan-400 font-bold">{lastRecordedMileage} км</span>.<br/>
+              Последний зафиксированный пробег: <span className="text-cyan-400 font-bold">{lastRecordedMileage} км</span>.<br />
               Новый пробег не может быть меньше предыдущего.
             </p>
             <button

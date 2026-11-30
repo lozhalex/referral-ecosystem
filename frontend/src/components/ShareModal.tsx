@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { getShareTexts, getReferralLink } from '../data/shareTexts';
 import { useToast } from '../hooks/useToast';
+import { BarChart3, MessageCircle, Zap, Copy, Send } from 'lucide-react';
 
 interface ShareModalProps {
   moduleId: string;
@@ -12,7 +13,6 @@ export default function ShareModal({ moduleId, userPhone, onClose }: ShareModalP
   const { success, error: showError } = useToast();
   const moduleTexts = getShareTexts(moduleId);
   const referralLink = getReferralLink(moduleId, userPhone);
-
   const [selectedTextId, setSelectedTextId] = useState(moduleTexts?.texts[0]?.id || '');
   const [customText, setCustomText] = useState('');
 
@@ -53,7 +53,6 @@ export default function ShareModal({ moduleId, userPhone, onClose }: ShareModalP
             ×
           </button>
         </div>
-
         <div className="p-4 space-y-4">
           {/* Выбор текста */}
           <div>
@@ -74,8 +73,23 @@ export default function ShareModal({ moduleId, userPhone, onClose }: ShareModalP
                       : 'border-white/10 bg-white/5 text-gray-300 hover:bg-white/10'
                   }`}
                 >
-                  <div className="text-xs text-gray-400 mb-1">
-                    {text.tone === 'rational' ? '📊 Рациональный' : text.tone === 'emotional' ? '💬 От друга' : '⚡ Короткий'}
+                  <div className="text-xs text-gray-400 mb-1 flex items-center gap-1.5">
+                    {text.tone === 'rational' ? (
+                      <>
+                        <BarChart3 className="w-3.5 h-3.5" />
+                        Рациональный
+                      </>
+                    ) : text.tone === 'emotional' ? (
+                      <>
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        От друга
+                      </>
+                    ) : (
+                      <>
+                        <Zap className="w-3.5 h-3.5" />
+                        Короткий
+                      </>
+                    )}
                   </div>
                   <div className="text-sm line-clamp-2">{text.text.replace('{link}', '...')}</div>
                 </button>
@@ -101,23 +115,25 @@ export default function ShareModal({ moduleId, userPhone, onClose }: ShareModalP
           <div className="space-y-3">
             <button
               onClick={handleCopy}
-              className="w-full py-3 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-lg font-medium hover:shadow-lg hover:shadow-cyan-500/25 transition-all"
+              className="w-full py-3 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-lg font-medium hover:shadow-lg hover:shadow-cyan-500/25 transition-all flex items-center justify-center gap-2"
             >
-              📋 Скопировать текст и ссылку
+              <Copy className="w-4 h-4" />
+              Скопировать текст и ссылку
             </button>
-
             <div className="grid grid-cols-2 gap-3">
               <button
                 onClick={handleShareTelegram}
-                className="py-3 bg-blue-500/20 text-blue-400 border border-blue-500/30 rounded-lg font-medium hover:bg-blue-500/30 transition-all"
+                className="py-3 bg-blue-500/20 text-blue-400 border border-blue-500/30 rounded-lg font-medium hover:bg-blue-500/30 transition-all flex items-center justify-center gap-2"
               >
-                ✈️ Telegram
+                <Send className="w-4 h-4" />
+                Telegram
               </button>
               <button
                 onClick={handleShareWhatsApp}
-                className="py-3 bg-green-500/20 text-green-400 border border-green-500/30 rounded-lg font-medium hover:bg-green-500/30 transition-all"
+                className="py-3 bg-green-500/20 text-green-400 border border-green-500/30 rounded-lg font-medium hover:bg-green-500/30 transition-all flex items-center justify-center gap-2"
               >
-                💬 WhatsApp
+                <MessageCircle className="w-4 h-4" />
+                WhatsApp
               </button>
             </div>
           </div>

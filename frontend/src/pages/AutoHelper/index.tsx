@@ -1,17 +1,42 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import Dashboard from './Dashboard';
 import Journal from './Journal';
 import Cars from './Cars';
 import Settings from './Settings';
+import Profile from './Profile';
 import OnboardingModal from '../../components/OnboardingModal';
 import ShareModal from '../../components/ShareModal';
 
-type Tab = 'dashboard' | 'journal' | 'cars' | 'settings';
+const autoOnboardingSteps = [
+  {
+    title: 'Добро пожаловать в Помощник автомобилиста!',
+    text: 'Ведите цифровой журнал обслуживания авто. Получайте умные прогнозы по обслуживанию.',
+    bumiPose: 1
+  },
+  {
+    title: 'Вводите пробег раз в месяц',
+    text: 'Система рассчитает средний темп и подскажет, когда потребуется следующее обслуживание.',
+    bumiPose: 2
+  },
+  {
+    title: 'Покажите мастеру QR-код',
+    text: 'Мастер сам внесёт запись в журнал. Вы получите уведомление.',
+    bumiPose: 3
+  },
+  {
+    title: 'Начнём?',
+    text: 'Добавьте данные об автомобиле и введите пробег за 2 минуты.',
+    actionLabel: 'Добавить автомобиль',
+    bumiPose: 4
+  }
+];
 
-const AutoHelper: React.FC = () => {
+export default function AutoHelper() {
+  const location = useLocation();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<Tab>('dashboard');
+  const pathname = location.pathname;
+
   const [selectedCarId, setSelectedCarId] = useState<number | null>(null);
   const [showAutoOnboarding, setShowAutoOnboarding] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
@@ -25,124 +50,67 @@ const AutoHelper: React.FC = () => {
     }
   })();
 
+  const getActiveTab = () => {
+    if (pathname === '/auto' || pathname === '/auto/') return 'dashboard';
+    if (pathname.startsWith('/auto/journal')) return 'journal';
+    if (pathname.startsWith('/auto/cars')) return 'cars';
+    if (pathname.startsWith('/auto/profile')) return 'profile';
+    if (pathname.startsWith('/auto/settings')) return 'settings';
+    return 'dashboard';
+  };
+
+  const activeTab = getActiveTab();
+
   useEffect(() => {
-    const hasSeenOnboarding = localStorage.getItem('onboarding_auto_shown');
-    if (!hasSeenOnboarding) {
+    const hasSeen = localStorage.getItem('onboarding_auto_shown');
+    if (!hasSeen && activeTab === 'dashboard') {
       setTimeout(() => setShowAutoOnboarding(true), 500);
     }
-  }, []);
+  }, [activeTab]);
 
   const handleAutoOnboardingComplete = () => {
     setShowAutoOnboarding(false);
-    setActiveTab('cars');
+    localStorage.setItem('onboarding_auto_shown', 'true');
+    navigate('/auto/cars');
   };
 
   const renderContent = () => {
     switch (activeTab) {
       case 'dashboard':
-        return <Dashboard selectedCarId={selectedCarId} onCarChange={setSelectedCarId} onTabChange={setActiveTab} />;
+        return (
+          <Dashboard
+            selectedCarId={selectedCarId}
+            onCarChange={setSelectedCarId}
+            onTabChange={(tab: string) => navigate(`/auto/${tab}`)}
+          />
+        );
       case 'journal':
-        return <Journal selectedCarId={selectedCarId} onCarChange={setSelectedCarId} />;
+        return (
+          <Journal
+            selectedCarId={selectedCarId}
+            onCarChange={setSelectedCarId}
+          />
+        );
       case 'cars':
         return <Cars onCarChange={setSelectedCarId} />;
+      case 'profile':
+        return <Profile />;
       case 'settings':
         return <Settings />;
       default:
-        return <Dashboard selectedCarId={selectedCarId} onCarChange={setSelectedCarId} onTabChange={setActiveTab} />;
+        return (
+          <Dashboard
+            selectedCarId={selectedCarId}
+            onCarChange={setSelectedCarId}
+            onTabChange={(tab: string) => navigate(`/auto/${tab}`)}
+          />
+        );
     }
   };
 
-  const navItems = [
-    { id: 'dashboard', icon: '🏠', label: 'Главная' },
-    { id: 'journal', icon: '📋', label: 'Журнал' },
-    { id: 'cars', icon: '🚗', label: 'Авто' },
-    { id: 'settings', icon: '⚙️', label: 'Настройки' },
-  ];
-
-  // 🆕 Строгий порядок поз: 1, 2, 3, 4. Убедись, что файлы pose-1.png ... pose-4.png разные!
-  const autoOnboardingSteps = [
-    {
-      title: '🚗 Добро пожаловать в Помощник автомобилиста!',
-      text: 'Ведите цифровой журнал обслуживания авто. Получайте умные прогнозы по обслуживанию, чтобы делать это вовремя.',
-      bumiPose: 1
-    },
-    {
-      title: '📊 Вводите пробег раз в месяц',
-      text: 'Система рассчитает ваш средний темп и подскажет, когда потребуется следующее обслуживание каждой детали.',
-      bumiPose: 2
-    },
-    {
-      title: '🔑 Покажите мастеру на СТО QR-код из приложения',
-      text: 'Мастер сам внесёт запись в Ваш журнал. В приложении Вы получите об этом уведомление, а в истории обслуживания появится пометка «Внесено мастером».',
-      bumiPose: 3
-    },
-    {
-      title: '🚀 Начнём?',
-      text: 'Добавьте данные о Вашем автомобиле в приложение и введите данные о пробеге всего за 2 минуты.',
-      actionLabel: 'Добавить автомобиль',
-      bumiPose: 4
-    }
-  ];
-
   return (
-    <div className="min-h-screen bg-slate-950 text-gray-100 pb-24">
-      <div className="bg-slate-900/80 backdrop-blur-md border-b border-white/10 sticky top-0 z-20">
-        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
-          <button
-            onClick={() => navigate('/')}
-            className="flex items-center gap-1 text-sm text-gray-400 hover:text-cyan-400 transition-colors"
-          >
-            ← На главную
-          </button>
-          <h1 className="text-lg font-bold bg-gradient-to-r from-purple-400 to-cyan-400 bg-clip-text text-transparent">
-            🚗 Помощник автомобилиста
-          </h1>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setShowShareModal(true)}
-              className="text-xs text-gray-300 hover:text-white transition px-2 py-1 rounded-lg border border-white/10 hover:bg-white/5"
-            >
-              Пригласить друга
-            </button>
-            <button
-              onClick={() => navigate('/profile')}
-              className="text-xs text-gray-300 hover:text-white transition px-2 py-1 rounded-lg border border-white/10 hover:bg-white/5"
-            >
-              Профиль
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div className="max-w-2xl mx-auto px-4 py-6">
-        {renderContent()}
-      </div>
-
-      <div className="fixed bottom-0 left-0 right-0 bg-slate-900/90 backdrop-blur-xl border-t border-white/10 shadow-2xl shadow-black/50 z-30">
-        <div className="max-w-2xl mx-auto grid grid-cols-4">
-          {navItems.map((item) => {
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setActiveTab(item.id as Tab)}
-                className={`relative py-3 px-2 text-xs font-medium transition-all duration-300 ${
-                  isActive 
-                    ? 'text-cyan-400 bg-white/5' 
-                    : 'text-gray-400 hover:text-gray-200 hover:bg-white/5'
-                }`}
-              >
-                {isActive && (
-                  <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-purple-500 to-cyan-500 shadow-[0_0_10px_rgba(34,211,238,0.5)]" />
-                )}
-                <div className="text-xl mb-1">{item.icon}</div>
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
+    <>
+      {renderContent()}
       {showAutoOnboarding && (
         <OnboardingModal
           steps={autoOnboardingSteps}
@@ -157,8 +125,6 @@ const AutoHelper: React.FC = () => {
           onClose={() => setShowShareModal(false)}
         />
       )}
-    </div>
+    </>
   );
-};
-
-export default AutoHelper;
+}

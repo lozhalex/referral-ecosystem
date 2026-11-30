@@ -3,6 +3,7 @@ import { getIntervals, saveIntervals, getSettings, saveSettings } from '../../ap
 import { getPredictableCategories } from './categories';
 import { useToast } from '../../hooks/useToast';
 import Skeleton from '../../components/Skeleton';
+import { Clock, BellOff, Settings as SettingsIcon } from 'lucide-react';
 
 const Settings: React.FC = () => {
   const { success, error: showError } = useToast();
@@ -30,7 +31,6 @@ const Settings: React.FC = () => {
       getPredictableCategories().forEach(c => {
         defaultIntervals[c.key] = c.defaultInterval;
       });
-
       setIntervals(intervalsRes.intervals || defaultIntervals);
       setSettings(settingsRes.settings || {
         mileageReminderTime: '09:00',
@@ -86,7 +86,6 @@ const Settings: React.FC = () => {
 
   const inputClass = "w-full px-3 py-2.5 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 focus:border-cyan-500 outline-none transition-all placeholder-gray-500";
 
-  // 🆕 Скелетон загрузки настроек
   if (loading) {
     return (
       <div className="space-y-6">
@@ -114,9 +113,11 @@ const Settings: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {/* Время напоминания о пробеге */}
       <div className="bg-slate-900/60 backdrop-blur-md border border-white/10 rounded-xl p-4">
         <h3 className="font-semibold text-gray-100 mb-3 flex items-center gap-2">
-          ⏰ Время напоминания о пробеге
+          <Clock className="w-5 h-5 text-cyan-400" />
+          Время напоминания о пробеге
         </h3>
         <div className="flex items-center gap-3">
           <input
@@ -131,12 +132,13 @@ const Settings: React.FC = () => {
         </div>
       </div>
 
-      {/* 🆕 Toggle отключения напоминаний об ОСАГО (Раздел 5) */}
+      {/* Toggle отключения напоминаний об ОСАГО */}
       <div className="bg-slate-900/60 backdrop-blur-md border border-white/10 rounded-xl p-4">
         <div className="flex items-center justify-between">
           <div className="flex-1">
             <h3 className="font-semibold text-gray-100 flex items-center gap-2">
-              🔕 Напоминания об ОСАГО
+              <BellOff className="w-5 h-5 text-cyan-400" />
+              Напоминания об ОСАГО
             </h3>
             <p className="text-sm text-gray-400 mt-1">
               Отключить уведомления об истечении срока действия полиса ОСАГО
@@ -159,10 +161,12 @@ const Settings: React.FC = () => {
         </div>
       </div>
 
+      {/* Интервалы обслуживания */}
       <div>
         <div className="flex justify-between items-center mb-3">
           <h3 className="font-semibold text-gray-100 flex items-center gap-2">
-            ⚙️ Интервалы обслуживания
+            <SettingsIcon className="w-5 h-5 text-cyan-400" />
+            Интервалы обслуживания
           </h3>
           <button
             onClick={handleSave}

@@ -1,14 +1,36 @@
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Key, Wallet, Users, Car, Ticket, ShieldCheck } from 'lucide-react';
+import {
+  Key, Wallet, Users, Car, Ticket, ShieldCheck, Building,
+  ArrowDown
+} from 'lucide-react';
+import { apiClient } from '../api/client';
+
+const getUserCountText = (count: number) => {
+  const lastTwo = count % 100;
+  const lastOne = count % 10;
+  if (lastTwo > 10 && lastTwo < 20) return 'человек';
+  if (lastOne > 1 && lastOne < 5) return 'человека';
+  if (lastOne === 1) return 'человек';
+  return 'человек';
+};
 
 export default function HomeGuest() {
   const navigate = useNavigate();
+  const [userCount, setUserCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    apiClient.get('/api/stats/total-users')
+      .then((res) => {
+        if (res.data.success) setUserCount(res.data.count);
+        else setUserCount(0);
+      })
+      .catch(() => setUserCount(0));
+  }, []);
 
   const scrollToHowItWorks = () => {
     const element = document.getElementById('how-it-works');
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-    }
+    if (element) element.scrollIntoView({ behavior: 'smooth' });
   };
 
   return (
@@ -20,16 +42,15 @@ export default function HomeGuest() {
         {/* Анимированные фоновые пятна */}
         <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-purple-600/20 rounded-full mix-blend-screen filter blur-3xl animate-pulse pointer-events-none" />
         <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-cyan-600/20 rounded-full mix-blend-screen filter blur-3xl animate-pulse pointer-events-none" style={{ animationDelay: '1s' }} />
-        
+
         <div className="relative z-10 max-w-4xl mx-auto text-center space-y-8">
           <h1 className="text-4xl md:text-6xl font-bold font-display tracking-tight bg-gradient-to-r from-purple-400 via-white to-cyan-400 bg-clip-text text-transparent">
             Бумеранг — закрытый клуб сервисов для своих.
           </h1>
           <p className="text-lg md:text-xl text-gray-400 max-w-2xl mx-auto leading-relaxed">
-            Помощник автомобилиста с умным прогнозом ТО. Билеты на закрытые мероприятия. 
+            Контроль счётчиков ЖКХ, умный прогноз ТО, билеты на закрытые мероприятия.
             Кэшбек и бонусы за каждого приглашённого друга. Всё — в одном аккаунте.
           </p>
-          
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
             <button
               onClick={() => navigate('/login')}
@@ -44,13 +65,26 @@ export default function HomeGuest() {
               Как получить доступ?
             </button>
           </div>
-
           <div className="pt-8 flex items-center justify-center gap-6 text-sm text-gray-500">
-            <span className="flex items-center gap-2">👥 22 участника</span>
-            <span className="w-1 h-1 bg-gray-600 rounded-full" />
-            <span className="flex items-center gap-2">🚗 3 авто на учёте</span>
+            {userCount !== null ? (
+              <span className="flex items-center gap-2">
+                <Users className="w-4 h-4" />
+                Нас уже {userCount.toLocaleString('ru-RU')} {getUserCountText(userCount)}
+              </span>
+            ) : (
+              <span className="flex items-center gap-2 text-gray-600">Загрузка...</span>
+            )}
           </div>
         </div>
+
+        {/* Анимированная стрелка вниз */}
+        <button
+          onClick={scrollToHowItWorks}
+          className="absolute bottom-8 left-1/2 -translate-x-1/2 animate-bounce text-gray-500 hover:text-cyan-400 transition-colors"
+          aria-label="Прокрутить вниз"
+        >
+          <ArrowDown className="w-6 h-6" />
+        </button>
       </section>
 
       {/* ==========================================
@@ -63,11 +97,10 @@ export default function HomeGuest() {
               Одна экосистема. Один аккаунт. Безлимит возможностей.
             </h2>
             <p className="text-gray-400 max-w-3xl mx-auto text-lg">
-              Бумеранг — это закрытая экосистема сервисов. Вы регистрируетесь один раз 
+              Бумеранг — это закрытая экосистема сервисов. Вы регистрируетесь один раз
               и получаете доступ ко всем модулям с единым балансом и реферальной системой.
             </p>
           </div>
-
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {[
               { icon: Key, title: 'Единый аккаунт', desc: 'Одна регистрация, мгновенный доступ ко всем сервисам экосистемы' },
@@ -95,23 +128,28 @@ export default function HomeGuest() {
             <h2 className="text-3xl md:text-4xl font-bold font-display text-white mb-4">Доступно прямо сейчас</h2>
             <p className="text-gray-400">Начните пользоваться экосистемой уже сегодня</p>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
             {[
-              { 
-                icon: Car, 
-                title: 'Помощник автомобилиста', 
+              {
+                icon: Building,
+                title: 'Домовой',
+                desc: 'Контроль счётчиков ЖКХ, напоминания за 3 дня до дедлайна, отчёты для УК.',
+                redirect: '/domovoy'
+              },
+              {
+                icon: Car,
+                title: 'Помощник автомобилиста',
                 desc: 'Умный прогноз ТО, журнал обслуживания и QR-доступ для сервисменов.',
                 redirect: '/auto'
               },
-              { 
-                icon: Ticket, 
-                title: 'Билеты на мероприятия', 
+              {
+                icon: Ticket,
+                title: 'Билеты на мероприятия',
                 desc: 'Доступ к закрытым событиям. QR-код на входе и кэшбек за участие.',
-                redirect: '/events'
+                redirect: '/tickets'
               }
             ].map((module, idx) => (
-              <div 
+              <div
                 key={idx}
                 onClick={() => navigate(`/login?redirect=${module.redirect}`)}
                 className="group relative p-8 bg-slate-900 border border-white/10 rounded-2xl cursor-pointer hover:border-cyan-500/50 transition-all duration-300 hover:shadow-lg hover:shadow-cyan-500/10"
@@ -141,12 +179,11 @@ export default function HomeGuest() {
           <div className="text-center mb-12">
             <h2 className="text-3xl md:text-4xl font-bold font-display text-white mb-4">Почему выбирают Бумеранг</h2>
           </div>
-
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {[
-              { icon: ShieldCheck, title: 'Умный прогноз ТО', desc: 'Автохелпер сам напомнит, когда менять масло, проверять тормоза и продлевать ОСАГО. Больше никаких забытых ТО и штрафов.' },
+              { icon: ShieldCheck, title: 'Умный прогноз ТО', desc: 'Помощник автомобилиста сам напомнит, когда менять масло, проверять тормоза и продлевать ОСАГО. Больше никаких забытых ТО и штрафов.' },
               { icon: Ticket, title: 'Закрытые мероприятия', desc: 'Доступ к эксклюзивным событиям, которых нет в открытой продаже. Билеты прямо в телефоне, QR-код на входе.' },
-              { icon: Wallet, title: 'Кэшбек в каждом сервисе', desc: 'Возвращаем бонусы за каждый сервис экосистемы. Копите и тратьте внутри Бумеранга.' },
+              { icon: Building, title: 'Контроль ЖКХ', desc: 'Ввод показаний счётчиков, напоминания за 3 дня до дедлайна, отчёты для УК. Больше никаких штрафов и переплат.' },
               { icon: Users, title: 'Приглашай друзей', desc: 'Получайте бонусы за каждого приглашённого друга. Стройте свою сеть внутри закрытого клуба.' }
             ].map((item, idx) => (
               <div key={idx} className="p-6 bg-slate-900/60 backdrop-blur border border-white/10 rounded-2xl hover:border-purple-500/40 transition-all duration-300 group">
@@ -171,11 +208,9 @@ export default function HomeGuest() {
       <section id="how-it-works" className="py-20 px-4 bg-slate-900/30 border-y border-white/5">
         <div className="max-w-4xl mx-auto text-center">
           <h2 className="text-3xl md:text-4xl font-bold font-display text-white mb-12">Как начать пользоваться</h2>
-          
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 relative">
             {/* Соединительная линия для десктопа */}
-            <div className="hidden md:block absolute top-12 left-1/6 right-1/6 h-0.5 bg-gradient-to-r from-purple-500/50 to-cyan-500/50" />
-            
+            <div className="hidden md:block absolute top-12 left-[16%] right-[16%] h-0.5 bg-gradient-to-r from-purple-500/50 to-cyan-500/50" />
             {[
               { step: '01', title: 'Регистрация по приглашению', desc: 'Введите номер телефона и реферальный код друга' },
               { step: '02', title: 'Получите доступ к модулям', desc: 'Выберите, какие сервисы экосистемы нужны вам прямо сейчас' },
@@ -207,7 +242,6 @@ export default function HomeGuest() {
           <p className="text-gray-400 text-lg">
             Получите приглашение от друга или оставьте заявку на доступ к экосистеме.
           </p>
-          
           <div className="flex flex-col items-center gap-4 pt-4">
             <button
               onClick={() => navigate('/register')}
@@ -227,3 +261,6 @@ export default function HomeGuest() {
     </div>
   );
 }
+
+
+

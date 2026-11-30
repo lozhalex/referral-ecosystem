@@ -3,6 +3,7 @@ import { getDashboard, getCars, submitMileageCheck, getMileageChecks, createReco
 import { getCategoryName, getPredictableCategories } from './categories';
 import Skeleton from '../../components/Skeleton';
 import ShareModal from '../../components/ShareModal';
+import { Share2, Car, Gauge, AlertTriangle, AlertCircle, CheckCircle2, Brain, ChevronUp, ChevronDown } from 'lucide-react';
 
 interface DashboardProps {
   selectedCarId: number | null;
@@ -328,6 +329,7 @@ const Dashboard: React.FC<DashboardProps> = ({ selectedCarId, onCarChange, onTab
       } else {
         alert(err.response?.data?.message || 'Ошибка сохранения пробега');
       }
+    } finally {
     }
   };
 
@@ -404,7 +406,7 @@ const Dashboard: React.FC<DashboardProps> = ({ selectedCarId, onCarChange, onTab
       onClick={() => setShowShareModal(true)}
       className="w-full py-3.5 bg-gradient-to-r from-purple-600/20 to-cyan-600/20 border border-purple-500/30 text-white rounded-xl hover:from-purple-600/30 hover:to-cyan-600/30 transition-all font-medium flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(168,85,247,0.1)]"
     >
-      <span className="text-lg">📤</span>
+      <Share2 className="w-5 h-5" />
       <span>Пригласить друга и получить бонус</span>
     </button>
   );
@@ -468,7 +470,7 @@ const Dashboard: React.FC<DashboardProps> = ({ selectedCarId, onCarChange, onTab
   if (cars.length === 0) {
     return (
       <div className="text-center py-10 bg-slate-900/60 backdrop-blur-md border border-white/10 rounded-2xl p-8">
-        <div className="text-6xl mb-4">🚗</div>
+        <Car className="w-16 h-16 mx-auto mb-4 text-cyan-400" />
         <h2 className="text-xl font-bold text-gray-100 mb-2">Добавьте ваш автомобиль</h2>
         <p className="text-gray-400 mb-6">Чтобы начать вести журнал и получать умные прогнозы, добавьте первое авто.</p>
         <button
@@ -500,7 +502,7 @@ const Dashboard: React.FC<DashboardProps> = ({ selectedCarId, onCarChange, onTab
           </select>
         </div>
         <div className="bg-gradient-to-br from-purple-500/20 to-cyan-500/20 border border-purple-500/30 rounded-2xl p-6 text-center">
-          <div className="text-5xl mb-3">📍</div>
+          <Gauge className="w-12 h-12 mx-auto mb-3 text-cyan-400" />
           <h3 className="text-lg font-bold text-gray-100 mb-2">Введите пробег за {currentMonthName}</h3>
           <p className="text-sm text-gray-400 mb-4">
             Для получения точного прогноза необходимо ежемесячно вводить актуальный пробег
@@ -525,7 +527,8 @@ const Dashboard: React.FC<DashboardProps> = ({ selectedCarId, onCarChange, onTab
         {osagoStatus === 'expired' && (
           <div className="bg-red-500/10 border border-red-500/30 rounded-full px-4 py-2.5 flex items-center justify-between shadow-[0_0_15px_rgba(239,68,68,0.15)] animate-pulse">
             <span className="text-sm text-red-400 font-medium flex items-center gap-2">
-              🚨 Срок действия ОСАГО истек!
+              <AlertTriangle className="w-4 h-4" />
+              Срок действия ОСАГО истек!
             </span>
             <button
               onClick={() => setShowOsagoModal(true)}
@@ -538,7 +541,8 @@ const Dashboard: React.FC<DashboardProps> = ({ selectedCarId, onCarChange, onTab
         {osagoStatus === 'warning' && (
           <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-full px-4 py-2.5 flex items-center justify-between shadow-[0_0_15px_rgba(234,179,8,0.15)]">
             <span className="text-sm text-yellow-400 font-medium flex items-center gap-2">
-              ⚠️ ОСАГО истекает в течение месяца
+              <AlertCircle className="w-4 h-4" />
+              ОСАГО истекает в течение месяца
             </span>
             <button
               onClick={() => setShowOsagoModal(true)}
@@ -565,7 +569,8 @@ const Dashboard: React.FC<DashboardProps> = ({ selectedCarId, onCarChange, onTab
         </select>
         {isDefaultTempo && (
           <p className="text-xs text-yellow-400 mt-2 flex items-center gap-1">
-            ⚠️ Используется дефолтный темп (1500 км/мес). Введите пробег за несколько месяцев для точного прогноза
+            <AlertCircle className="w-3 h-3" />
+            Используется дефолтный темп (1500 км/мес). Введите пробег за несколько месяцев для точного прогноза
           </p>
         )}
       </div>
@@ -575,7 +580,8 @@ const Dashboard: React.FC<DashboardProps> = ({ selectedCarId, onCarChange, onTab
           <div className="flex items-center justify-between">
             <div>
               <h3 className="font-semibold text-green-300 flex items-center gap-2">
-                ✅ Последний ввод пробега
+                <CheckCircle2 className="w-4 h-4" />
+                Последний ввод пробега
               </h3>
               <p className="text-sm text-gray-300 mt-1">
                 {formatDate(lastMileageCheck.date)} · <span className="text-cyan-400 font-bold">{lastMileageCheck.km.toLocaleString('ru-RU')} км</span>
@@ -595,14 +601,15 @@ const Dashboard: React.FC<DashboardProps> = ({ selectedCarId, onCarChange, onTab
 
       <div>
         <h2 className="text-lg font-bold text-gray-100 mb-3 flex items-center gap-2">
-          🧠 Умный прогноз ТО
+          <Brain className="w-5 h-5 text-purple-400" />
+          Умный прогноз ТО
           <span className="text-xs font-normal text-gray-400 bg-white/5 border border-white/10 px-2 py-0.5 rounded-full">
             средний темп: {avgPerMonth} км/мес
           </span>
         </h2>
         {tiles.length === 0 ? (
           <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-6 text-center shadow-[0_0_15px_rgba(34,197,94,0.1)]">
-            <div className="text-4xl mb-2">✅</div>
+            <CheckCircle2 className="w-12 h-12 mx-auto mb-2 text-green-400" />
             <p className="text-gray-100 font-medium mb-1">Все системы в норме!</p>
             <p className="text-sm text-gray-400 mb-4">
               Пока нет категорий, приближающихся к сроку обслуживания.
@@ -632,9 +639,10 @@ const Dashboard: React.FC<DashboardProps> = ({ selectedCarId, onCarChange, onTab
             {tiles.length > 6 && (
               <button
                 onClick={() => setShowOthers(!showOthers)}
-                className="w-full mt-3 py-2 text-sm text-cyan-400 hover:bg-white/5 rounded-lg transition-all border border-transparent hover:border-white/10"
+                className="w-full mt-3 py-2 text-sm text-cyan-400 hover:bg-white/5 rounded-lg transition-all border border-transparent hover:border-white/10 flex items-center justify-center gap-1"
               >
-                {showOthers ? '▲ Скрыть' : '▼'} Другие категории ({tiles.length - 6})
+                {showOthers ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                {showOthers ? 'Скрыть' : 'Другие категории'} ({tiles.length - 6})
               </button>
             )}
             {showOthers && tiles.length > 6 && (
@@ -730,7 +738,7 @@ const Dashboard: React.FC<DashboardProps> = ({ selectedCarId, onCarChange, onTab
       {showMileageErrorModal && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-slate-900 border border-white/10 rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center">
-            <div className="text-4xl mb-4">⚠️</div>
+            <AlertTriangle className="w-12 h-12 mx-auto mb-4 text-yellow-400" />
             <h3 className="text-lg font-bold text-gray-100 mb-2">Пробег уменьшился</h3>
             <p className="text-sm text-gray-400 mb-6">
               Последний зафиксированный пробег: <span className="text-cyan-400 font-bold">{lastRecordedMileage} км</span>.<br/>
@@ -769,3 +777,4 @@ const Dashboard: React.FC<DashboardProps> = ({ selectedCarId, onCarChange, onTab
 };
 
 export default Dashboard;
+

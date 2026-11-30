@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { apiClient } from '../../api/client';
 import { PDF_FONT_BASE64 } from '../../utils/pdfFont';
+import {
+  CheckCircle2, Download, FileText, Lock, ChevronDown
+} from 'lucide-react';
 
 const RESOURCE_NAMES: Record<string, string> = {
   HWS: 'Холодная вода',
@@ -10,13 +13,12 @@ const RESOURCE_NAMES: Record<string, string> = {
   GAS: 'Газ',
   HEAT: 'Тепло',
 };
-
 const FILTER_OPTIONS = [
   { value: 'all', label: 'Все ресурсы' },
   { value: 'HWS', label: 'Холодная вода' },
   { value: 'GWS', label: 'Горячая вода' },
   { value: 'DRINKING_WATER', label: 'Питьевая вода' },
-  { value: 'ELECTRICITY', label: 'Электроэнергия' }, // 🆕 Исправлено: добавлено label:
+  { value: 'ELECTRICITY', label: 'Электроэнергия' },
   { value: 'GAS', label: 'Газ' },
   { value: 'HEAT', label: 'Тепло' },
 ];
@@ -60,7 +62,6 @@ export default function History() {
     }
   };
 
-  // Показания за последний месяц (с учётом фильтра ресурса)
   const getLastMonthReadings = () => {
     if (history.length === 0) return [];
     const latestPeriod = history.reduce((max, h) => (h.periodKey > max ? h.periodKey : max), history[0].periodKey);
@@ -72,7 +73,7 @@ export default function History() {
     let s = String(item.t1);
     const multi = item.meter.tariffType === 'TWO_TARIFF' || item.meter.tariffType === 'THREE_TARIFF';
     if (multi) {
-      if (item.t2 != null) s += ` (Т2: ${item.t2}`;
+      if (item.t2 != null) s += `(Т2: ${item.t2}`;
       if (item.t3 != null) s += `${item.t2 != null ? ', ' : ' ('}Т3: ${item.t3}`;
       if (item.t2 != null || item.t3 != null) s += ')';
     }
@@ -112,12 +113,10 @@ export default function History() {
     doc.setFontSize(10);
     const filterLabel = FILTER_OPTIONS.find(o => o.value === filterType)?.label || 'Все ресурсы';
     doc.text(`Ресурс: ${filterLabel} · Сформировано: ${new Date().toLocaleDateString('ru-RU')}`, 14, 23);
-
     const rows = readings.map((item) => {
       const m = item.meter;
       return [entryDate(item), RESOURCE_NAMES[m.type] || m.type, m.serialNumber, formatReadings(item)];
     });
-
     autoTable(doc, {
       startY: 28,
       head: [['Дата ввода', 'Ресурс', '№ счётчика', 'Показания']],
@@ -125,17 +124,15 @@ export default function History() {
       styles: { font: 'Arial', fontSize: 9 },
       headStyles: { font: 'Arial', fontStyle: 'normal', fillColor: [124, 58, 237] },
     });
-
     doc.save(`pokazaniya_${new Date().toISOString().slice(0, 10)}.pdf`);
     apiClient.post('/api/meters/report-exported').catch(() => {});
   };
 
   if (loading) return <div className="text-center text-slate-400 py-10">Загрузка...</div>;
 
-  const filteredHistory = filterType === 'all' 
-    ? history 
+  const filteredHistory = filterType === 'all'
+    ? history
     : history.filter(h => h.meter.type === filterType);
-
   const currentFilterLabel = FILTER_OPTIONS.find(o => o.value === filterType)?.label || 'Все ресурсы';
 
   return (
@@ -146,9 +143,8 @@ export default function History() {
           className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-3 text-white text-left flex items-center justify-between hover:bg-white/10 transition"
         >
           <span>{currentFilterLabel}</span>
-          <span className={`transition-transform ${dropdownOpen ? 'rotate-180' : ''}`}>▼</span>
+          <ChevronDown className={`w-4 h-4 transition-transform ${dropdownOpen ? 'rotate-180' : ''}`} />
         </button>
-
         {dropdownOpen && (
           <div className="absolute left-4 right-4 mt-1 bg-dark-900 border border-white/10 rounded-lg shadow-2xl overflow-hidden z-20">
             {FILTER_OPTIONS.map(opt => (
@@ -203,7 +199,17 @@ export default function History() {
               : 'bg-white/10 hover:bg-white/20 text-white'
           }`}
         >
-          {copied ? '✅ Скопировано!' : '📥 Скопировать для УК'}
+          {copied ? (
+            <>
+              <CheckCircle2 className="w-5 h-5" />
+              Скопировано!
+            </>
+          ) : (
+            <>
+              <Download className="w-5 h-5" />
+              Скопировать для УК
+            </>
+          )}
         </button>
         <button
           onClick={subscriptionPaid ? generatePDF : undefined}
@@ -215,7 +221,17 @@ export default function History() {
               : 'bg-white/5 text-slate-600 border border-white/10 cursor-not-allowed'
           }`}
         >
-          {subscriptionPaid ? '📄 PDF для УК' : '🔒 PDF для УК'}
+          {subscriptionPaid ? (
+            <>
+              <FileText className="w-5 h-5" />
+              PDF для УК
+            </>
+          ) : (
+            <>
+              <Lock className="w-5 h-5" />
+              PDF для УК
+            </>
+          )}
         </button>
       </div>
     </div>

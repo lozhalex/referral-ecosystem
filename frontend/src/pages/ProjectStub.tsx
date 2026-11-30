@@ -1,32 +1,25 @@
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { projects } from '../data/projects';
+import { AlertTriangle } from 'lucide-react';
 
-const statusLabels: Record<string, string> = {
-  available: '🟢 Доступен',
-  development: '🟡 В разработке',
-  planned: '⚪ В планах',
+const STATUS_LABELS: Record<string, { text: string; color: string }> = {
+  available: { text: 'Доступен', color: 'bg-green-500/20 text-green-400 border-green-500/30' },
+  development: { text: 'В разработке', color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30' },
+  planned: { text: 'В планах', color: 'bg-slate-500/20 text-slate-400 border-slate-500/30' },
 };
 
 export default function ProjectStub() {
-  const location = useLocation();
   const navigate = useNavigate();
-
-  // Получаем ID проекта из пути (например, /tickets → "tickets")
-  const projectId = location.pathname.replace(/^\//, '');
+  const { projectId } = useParams();
   const project = projects.find(p => p.id === projectId);
+  const status = project ? STATUS_LABELS[project.status] : null;
 
-  if (!project) {
+  if (!project || !status) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
         <div className="text-center">
-          <h1 className="text-2xl font-bold text-gray-900 mb-4">Проект не найден</h1>
-          <p className="text-gray-600 mb-6">
-            Запрашиваемый проект не существует в системе.
-          </p>
-          <button
-            onClick={() => navigate('/')}
-            className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
-          >
+          <h1 className="text-2xl font-bold text-white mb-4">Проект не найден</h1>
+          <button onClick={() => navigate('/')} className="px-6 py-2 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-lg">
             На главную
           </button>
         </div>
@@ -35,61 +28,23 @@ export default function ProjectStub() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 max-w-md w-full text-center">
-        <div className="text-6xl mb-4">{project.icon}</div>
-        <h1 className="text-2xl font-bold text-gray-900 mb-2">{project.title}</h1>
-        <p className="text-gray-600 mb-4">{project.description}</p>
-        
-        <div className={`inline-block px-3 py-1 rounded-full text-sm font-medium mb-6 ${
-          project.status === 'available' ? 'bg-green-100 text-green-800' :
-          project.status === 'development' ? 'bg-yellow-100 text-yellow-800' :
-          'bg-gray-100 text-gray-600'
-        }`}>
-          {statusLabels[project.status]}
+    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+      <div className="max-w-md w-full bg-slate-900 border border-white/10 rounded-2xl p-8 text-center">
+        <div className="w-16 h-16 mx-auto mb-4 bg-yellow-500/10 rounded-full flex items-center justify-center">
+          <AlertTriangle className="w-8 h-8 text-yellow-400" />
         </div>
-
-        {project.status === 'available' && (
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
-            <p className="text-sm text-blue-800">
-              🚧 Проект в стадии запуска. Скоро здесь появится полный функционал!
-            </p>
-          </div>
-        )}
-
-        {project.status === 'development' && (
-          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-6">
-            <p className="text-sm text-yellow-800 mb-2">Идёт активная разработка</p>
-            {project.progress !== undefined && (
-              <div>
-                <div className="flex justify-between text-xs text-yellow-700 mb-1">
-                  <span>Прогресс</span>
-                  <span>{project.progress}%</span>
-                </div>
-                <div className="w-full bg-yellow-200 rounded-full h-2">
-                  <div
-                    className="bg-yellow-500 h-2 rounded-full"
-                    style={{ width: `${project.progress}%` }}
-                  ></div>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {project.status === 'planned' && (
-          <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 mb-6">
-            <p className="text-sm text-gray-600">
-              Проект запланирован. Мы сообщим о запуске.
-            </p>
-          </div>
-        )}
-
+        <h1 className="text-2xl font-bold text-white mb-2">{project.title}</h1>
+        <div className={`inline-block px-3 py-1 rounded-full text-xs font-medium border mb-4 ${status.color}`}>
+          {status.text}
+        </div>
+        <p className="text-gray-400 mb-6">
+          Проект в стадии запуска. Скоро здесь появится полный функционал!
+        </p>
         <button
           onClick={() => navigate('/')}
-          className="w-full py-2 px-4 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition"
+          className="w-full py-3 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-lg font-medium hover:shadow-lg hover:shadow-purple-500/25 transition"
         >
-          ← Вернуться на главную
+          На главную
         </button>
       </div>
     </div>

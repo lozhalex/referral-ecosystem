@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { apiClient } from '../api/client';
+import { ChevronDown, ChevronRight, Gem, Trophy, TreePine, Search } from 'lucide-react';
 
 interface TreeNode {
   id: number;
@@ -36,7 +37,6 @@ function TreeNodeComponent({ node, depth, searchPath }: { node: TreeNode; depth:
   const [expanded, setExpanded] = useState(depth < 3);
   const [children, setChildren] = useState<TreeNode[]>(node.children);
   const [loading, setLoading] = useState(false);
-
   const isOnSearchPath = searchPath.includes(node.id);
 
   const loadMoreChildren = async () => {
@@ -66,14 +66,14 @@ function TreeNodeComponent({ node, depth, searchPath }: { node: TreeNode; depth:
           onClick={() => setExpanded(!expanded)}
           className="w-6 h-6 flex items-center justify-center text-gray-400 hover:text-white"
         >
-          {expanded ? '▼' : '▶'}
+          {expanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
         </button>
         <span className={`px-2 py-1 rounded border text-xs font-medium ${ROLE_COLORS[node.role] || ROLE_COLORS.user}`}>
           {node.role}
         </span>
         <span className="font-mono text-sm text-gray-100">{node.phone}</span>
         <span className="text-xs text-gray-400">({node.referralCount} прямых, {node.totalDescendants} всего)</span>
-        {node.subscriptionPaid && <span className="text-xs text-cyan-400">💎</span>}
+        {node.subscriptionPaid && <Gem className="w-3.5 h-3.5 text-cyan-400" />}
       </div>
       {expanded && (
         <>
@@ -162,11 +162,13 @@ export default function ReferralTree() {
           </div>
         </div>
       )}
-
       {stats && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="bg-slate-900 p-4 rounded-xl border border-white/10">
-            <h3 className="font-bold text-gray-100 mb-3">🏆 Топ по прямым рефералам</h3>
+            <h3 className="font-bold text-gray-100 mb-3 flex items-center gap-2">
+              <Trophy className="w-4 h-4 text-yellow-400" />
+              Топ по прямым рефералам
+            </h3>
             <ul className="space-y-2">
               {stats.topByDirect.map((item, idx) => (
                 <li key={idx} className="flex justify-between text-sm">
@@ -177,7 +179,10 @@ export default function ReferralTree() {
             </ul>
           </div>
           <div className="bg-slate-900 p-4 rounded-xl border border-white/10">
-            <h3 className="font-bold text-gray-100 mb-3">🌳 Топ по общим потомкам</h3>
+            <h3 className="font-bold text-gray-100 mb-3 flex items-center gap-2">
+              <TreePine className="w-4 h-4 text-green-400" />
+              Топ по общим потомкам
+            </h3>
             <ul className="space-y-2">
               {stats.topByTotal.map((item, idx) => (
                 <li key={idx} className="flex justify-between text-sm">
@@ -189,15 +194,17 @@ export default function ReferralTree() {
           </div>
         </div>
       )}
-
       <form onSubmit={handleSearch} className="flex gap-2">
-        <input
-          type="text"
-          value={searchPhone}
-          onChange={(e) => setSearchPhone(e.target.value)}
-          placeholder="🔍 Поиск по телефону..."
-          className="flex-1 px-4 py-2 bg-slate-900 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 focus:border-cyan-500 outline-none placeholder-gray-500"
-        />
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+          <input
+            type="text"
+            value={searchPhone}
+            onChange={(e) => setSearchPhone(e.target.value)}
+            placeholder="Поиск по телефону..."
+            className="w-full pl-10 pr-4 py-2 bg-slate-900 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 focus:border-cyan-500 outline-none placeholder-gray-500"
+          />
+        </div>
         <button type="submit" className="px-6 py-2 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-lg hover:shadow-lg hover:shadow-purple-500/25 transition">
           Найти
         </button>
@@ -209,7 +216,6 @@ export default function ReferralTree() {
           Сбросить
         </button>
       </form>
-
       <div className="bg-slate-900 p-6 rounded-xl border border-white/10">
         {tree.length === 0 ? (
           <div className="text-center text-gray-400 py-8">Дерево пусто</div>

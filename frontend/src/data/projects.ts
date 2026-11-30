@@ -1,5 +1,4 @@
 export type ProjectStatus = 'available' | 'development' | 'planned';
-
 export interface Project {
   id: string;
   icon: string;
@@ -43,16 +42,6 @@ export const projects: Project[] = [
     stage: 2,
   },
   {
-    id: 'poh',
-    icon: '🔧',
-    title: 'Обслуживание жилья',
-    description: 'Мелкий ремонт и бытовая помощь',
-    status: 'development',
-    progress: 0,
-    route: '/poh',
-    stage: 2,
-  },
-  {
     id: 'gruzchiki',
     icon: '🚚',
     title: 'Грузчики и перевозки',
@@ -65,7 +54,7 @@ export const projects: Project[] = [
   {
     id: 'carpooling',
     icon: '🛣️',
-    title: 'Карпулинг',
+    title: 'Попутчики',
     description: 'Совместные междугородние поездки',
     status: 'development',
     progress: 0,
@@ -79,7 +68,7 @@ export const projects: Project[] = [
     description: 'Кэшбек за посещение + бонус рефереру',
     status: 'available',
     progress: 100,
-    route: '/events',
+    route: '/tickets',
     stage: 2,
   },
   // === ЭТАП 3: Дом и Жильё ===

@@ -7,6 +7,11 @@ import { CATEGORIES, getCategoryName } from './AutoHelper/categories';
 import { Html5Qrcode } from 'html5-qrcode';
 import Skeleton from '../components/Skeleton';
 import ShareModal from '../components/ShareModal';
+import {
+  Wrench, ChevronDown, ChevronRight, Clock, Camera, Square,
+  Save, Trophy, Rocket, Hourglass, Mail, ClipboardList,
+  CheckCircle2, Home, Car
+} from 'lucide-react';
 
 const Profile: React.FC = () => {
   const navigate = useNavigate();
@@ -81,12 +86,11 @@ const Profile: React.FC = () => {
         (_errorMessage) => {}
       ).catch((err) => {
         console.error('Scanner start error:', err);
-        setServiceMessage('❌ Не удалось запустить камеру. Используйте ручной ввод.');
+        setServiceMessage('Не удалось запустить камеру. Используйте ручной ввод.');
         scannerRef.current = null;
         setIsScanning(false);
       });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isScanning]);
 
   useEffect(() => {
@@ -210,7 +214,7 @@ const Profile: React.FC = () => {
       }
     } catch (err: any) {
       const msg = err.response?.data?.message || 'Ошибка валидации QR';
-      setServiceMessage(`❌ ${msg}`);
+      setServiceMessage(msg);
     } finally {
       setServiceLoading(false);
     }
@@ -235,7 +239,7 @@ const Profile: React.FC = () => {
         cost: Number(serviceFormData.cost) || 0
       });
       if (res.data.success) {
-        setServiceMessage('✅ Запись успешно внесена в журнал клиента');
+        setServiceMessage('Запись успешно внесена в журнал клиента');
         setServiceFormData({
           date: new Date().toISOString().split('T')[0],
           category: 'oil_engine',
@@ -247,11 +251,11 @@ const Profile: React.FC = () => {
     } catch (err: any) {
       const msg = err.response?.data?.message || 'Ошибка сохранения';
       if (err.response?.status === 410) {
-        setServiceMessage('⏱️ QR-код истёк. Сессия завершена.');
+        setServiceMessage('QR-код истёк. Сессия завершена.');
         setIsSessionClosed(true);
         setIsFormOpen(false);
       } else {
-        setServiceMessage(`❌ ${msg}`);
+        setServiceMessage(msg);
       }
     } finally {
       setServiceLoading(false);
@@ -280,6 +284,12 @@ const Profile: React.FC = () => {
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
     return `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}.${date.getFullYear()}`;
+  };
+
+  const getMessageType = (msg: string): 'success' | 'warning' | 'error' => {
+    if (msg.includes('успешно') || msg.includes('внесена')) return 'success';
+    if (msg.includes('истёк') || msg.includes('завершена')) return 'warning';
+    return 'error';
   };
 
   if (loading) {
@@ -369,7 +379,7 @@ const Profile: React.FC = () => {
         </div>
       </div>
 
-       {hasRole(user.roles, ['admin', 'SUPER_ADMIN', 'cashier', 'controller', 'service_master', 'event_organizer']) && (
+      {hasRole(user.roles, ['admin', 'SUPER_ADMIN', 'cashier', 'controller', 'service_master', 'event_organizer']) && (
         <div className="glass p-4 mb-6 border border-neon-purple/20">
           <p className="text-xs text-slate-400 mb-1 uppercase tracking-wider">Системная роль</p>
           <p className="text-lg font-semibold text-neon-purple font-display capitalize">{user.role}</p>
@@ -383,17 +393,18 @@ const Profile: React.FC = () => {
             className="w-full flex items-center justify-between"
           >
             <h3 className="text-lg font-bold text-white font-display flex items-center gap-2">
-              🔧 Панель сервисмена
+              <Wrench className="w-5 h-5 text-cyan-400" />
+              Панель мастера
             </h3>
-            <span className="text-slate-400 text-xl">{showServicePanel ? '▼' : '▶'}</span>
+            {showServicePanel ? <ChevronDown className="w-5 h-5 text-slate-400" /> : <ChevronRight className="w-5 h-5 text-slate-400" />}
           </button>
           {showServicePanel && (
             <div className="mt-4 space-y-4">
               {serviceMessage && (
                 <div className={`p-3 text-sm rounded-xl border ${
-                  serviceMessage.includes('✅')
+                  getMessageType(serviceMessage) === 'success'
                     ? 'bg-neon-green/10 text-neon-green border-neon-green/20'
-                    : serviceMessage.includes('⏱️')
+                    : getMessageType(serviceMessage) === 'warning'
                     ? 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20'
                     : 'bg-red-500/10 text-red-400 border-red-500/20'
                 }`}>
@@ -405,9 +416,17 @@ const Profile: React.FC = () => {
                   <button
                     onClick={isScanning ? stopScanner : () => setIsScanning(true)}
                     disabled={serviceLoading}
-                    className="w-full py-3 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-xl font-medium hover:shadow-lg hover:shadow-cyan-500/25 transition-all disabled:opacity-50"
+                    className="w-full py-3 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-xl font-medium hover:shadow-lg hover:shadow-cyan-500/25 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                   >
-                    {isScanning ? '⏹ Остановить камеру' : '📷 Сканировать QR клиента'}
+                    {isScanning ? (
+                      <>
+                        <Square className="w-4 h-4" /> Остановить камеру
+                      </>
+                    ) : (
+                      <>
+                        <Camera className="w-4 h-4" /> Сканировать QR клиента
+                      </>
+                    )}
                   </button>
                   {isScanning && (
                     <div className="bg-black rounded-xl overflow-hidden border border-white/10">
@@ -549,9 +568,10 @@ const Profile: React.FC = () => {
                     <button
                       type="submit"
                       disabled={serviceLoading}
-                      className="w-full py-2.5 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-lg font-medium hover:shadow-lg hover:shadow-cyan-500/25 transition-all disabled:opacity-50"
+                      className="w-full py-2.5 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-lg font-medium hover:shadow-lg hover:shadow-cyan-500/25 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                     >
-                      {serviceLoading ? 'Сохранение...' : '💾 Сохранить запись'}
+                      <Save className="w-4 h-4" />
+                      {serviceLoading ? 'Сохранение...' : 'Сохранить запись'}
                     </button>
                   </form>
                   <button
@@ -570,9 +590,15 @@ const Profile: React.FC = () => {
       <div className={`glass p-5 mb-6 border ${isPartner(user) ? 'border-neon-green/30 shadow-neon-purple' : 'border-neon-purple/30'}`}>
         <h3 className="text-lg font-bold text-white mb-4 font-display flex items-center gap-2">
           {isPartner(user) ? (
-            <span className="text-neon-green">🏆 Статус: Партнер СМАРТ</span>
+            <>
+              <Trophy className="w-5 h-5 text-neon-green" />
+              <span className="text-neon-green">Статус: Партнер СМАРТ</span>
+            </>
           ) : (
-            <span className="text-neon-gradient">🚀 Путь партнера</span>
+            <>
+              <Rocket className="w-5 h-5 text-neon-gradient" />
+              <span className="text-neon-gradient">Путь партнера</span>
+            </>
           )}
         </h3>
         {rcbMessage && (
@@ -608,14 +634,14 @@ const Profile: React.FC = () => {
         ) : (
           <div className="space-y-5">
             <div className="flex items-center gap-3">
-              <span className="text-neon-green text-xl">✅</span>
+              <CheckCircle2 className="w-5 h-5 text-neon-green" />
               <span className="text-sm text-slate-300">Регистрация в «Бумеранг» — <span className="font-semibold text-white">Выполнено</span></span>
             </div>
             <div className="flex items-start gap-3">
               {user.rcbTariff !== 'none' ? (
-                <span className="text-neon-green text-xl mt-0.5">✅</span>
+                <CheckCircle2 className="w-5 h-5 text-neon-green mt-0.5" />
               ) : (
-                <span className="text-slate-500 text-xl mt-0.5">⏳</span>
+                <Hourglass className="w-5 h-5 text-slate-500 mt-0.5" />
               )}
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-2">
@@ -634,7 +660,7 @@ const Profile: React.FC = () => {
                       disabled={rcbActionLoading}
                       className="text-sm bg-gradient-to-r from-purple-600 to-cyan-600 text-white px-4 py-2.5 rounded-lg hover:shadow-lg hover:shadow-cyan-500/25 transition disabled:opacity-50 font-medium"
                     >
-                      {rcbActionLoading ? 'Обработка...' : '✅ Я зарегистрирован в РЦБ'}
+                      {rcbActionLoading ? 'Обработка...' : 'Я зарегистрирован в РЦБ'}
                     </button>
                     <button
                       onClick={handleGoToRcb}
@@ -650,9 +676,9 @@ const Profile: React.FC = () => {
             </div>
             <div className="flex items-start gap-3">
               {user.rcbPaymentRequested ? (
-                <span className="text-neon-cyan text-xl mt-0.5 animate-pulse">⏳</span>
+                <Hourglass className="w-5 h-5 text-neon-cyan mt-0.5 animate-pulse" />
               ) : (
-                <span className="text-slate-500 text-xl mt-0.5">🔒</span>
+                <Clock className="w-5 h-5 text-slate-500 mt-0.5" />
               )}
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-2">
@@ -679,8 +705,9 @@ const Profile: React.FC = () => {
                   </>
                 )}
                 {user.rcbPaymentRequested && (
-                  <p className="text-xs text-neon-cyan bg-neon-cyan/10 p-3 rounded-xl border border-neon-cyan/20">
-                    📨 Заявка на проверку оплаты отправлена администратору.
+                  <p className="text-xs text-neon-cyan bg-neon-cyan/10 p-3 rounded-xl border border-neon-cyan/20 flex items-center gap-2">
+                    <Mail className="w-4 h-4" />
+                    Заявка на проверку оплаты отправлена администратору.
                   </p>
                 )}
               </div>
@@ -694,15 +721,15 @@ const Profile: React.FC = () => {
         <div className="space-y-3">
           <div onClick={() => navigate('/auto')} className="glass glass-hover p-4 flex items-center justify-between cursor-pointer group">
             <div className="flex items-center gap-3">
-              <span className="text-2xl">🚗</span>
+              <Car className="w-6 h-6 text-cyan-400" />
               <span className="text-sm font-medium text-white group-hover:text-neon-cyan transition">Помощник автомобилиста</span>
             </div>
             <span className="text-[10px] bg-neon-green/10 text-neon-green px-2.5 py-1 rounded-full border border-neon-green/20 font-bold">АКТИВЕН</span>
           </div>
           <div onClick={() => navigate('/events')} className="glass glass-hover p-4 flex items-center justify-between cursor-pointer group">
             <div className="flex items-center gap-3">
-              <span className="text-2xl">🎟️</span>
-              <span className="text-sm font-medium text-white group-hover:text-neon-cyan transition">Билеты на мероприятия</span>
+              <Home className="w-6 h-6 text-cyan-400" />
+              <span className="text-sm font-medium text-white group-hover:text-neon-cyan transition">Домовой</span>
             </div>
             <span className="text-[10px] bg-neon-green/10 text-neon-green px-2.5 py-1 rounded-full border border-neon-green/20 font-bold">АКТИВЕН</span>
           </div>
@@ -710,7 +737,6 @@ const Profile: React.FC = () => {
       </div>
 
       <div className="space-y-3">
-        {/* 🔧 ИСПРАВЛЕНО: убран эмодзи 🔗 */}
         <button onClick={() => setShowInviteModal(true)} className="w-full py-3.5 btn-neon flex items-center justify-center gap-2 text-sm">
           Пригласить друга
         </button>
@@ -720,9 +746,9 @@ const Profile: React.FC = () => {
         {hasRole(user.roles, ['admin', 'SUPER_ADMIN']) && (
           <button
             onClick={() => navigate('/admin')}
-            className="w-full py-3 bg-neon-purple/10 text-neon-purple rounded-xl font-medium hover:bg-neon-purple/20 transition border border-neon-purple/20 text-sm"
+            className="w-full py-3 bg-neon-purple/10 text-neon-purple rounded-xl font-medium hover:bg-neon-purple/20 transition border border-neon-purple/20 text-sm flex items-center justify-center gap-2"
           >
-            🔧 Админ-панель
+            <Wrench className="w-4 h-4" /> Админ-панель
           </button>
         )}
         <button onClick={() => setShowLogoutModal(true)} className="w-full py-3 bg-red-500/10 text-red-400 rounded-xl font-medium hover:bg-red-500/20 transition border border-red-500/20 text-sm mt-6">
@@ -731,8 +757,8 @@ const Profile: React.FC = () => {
       </div>
 
       {copied && (
-        <div className="fixed bottom-6 left-1/2 transform -translate-x-1/2 bg-neon-green text-dark-900 px-5 py-2.5 rounded-xl shadow-neon-green text-sm font-bold z-50">
-          ✅ Ссылка скопирована!
+        <div className="fixed bottom-6 left-1/2 transform -translate-x-1/2 bg-neon-green text-dark-900 px-5 py-2.5 rounded-xl shadow-neon-green text-sm font-bold z-50 flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4" /> Ссылка скопирована!
         </div>
       )}
 
@@ -745,39 +771,24 @@ const Profile: React.FC = () => {
             <div className="text-sm text-slate-300 leading-relaxed space-y-3 mb-5">
               {showInfoModal === 'rcb' ? (
                 <>
-                  <p>
-                    РЦБ — это внешняя партнёрская система, через которую в Бумеранге проходят оплаты и реферальные начисления.
-                  </p>
-                  <p>
-                    Бесплатная регистрация создаёт ваш личный аккаунт в РЦБ. Это <strong className="text-white">обязательный шаг</strong> перед активацией партнёрского статуса.
-                  </p>
-                  <p className="text-slate-400 text-xs">
-                    Без аккаунта в РЦБ вы не сможете оплатить тариф СМАРТ и получать бонусы за приглашённых.
-                  </p>
+                  <p>РЦБ — это внешняя партнёрская система, через которую в Бумеранге проходят оплаты и реферальные начисления.</p>
+                  <p>Бесплатная регистрация создаёт ваш личный аккаунт в РЦБ. Это <strong className="text-white">обязательный шаг</strong> перед активацией партнёрского статуса.</p>
+                  <p className="text-slate-400 text-xs">Без аккаунта в РЦБ вы не сможете оплатить тариф СМАРТ и получать бонусы за приглашённых.</p>
                 </>
               ) : (
                 <>
-                  <p>
-                    Тариф <strong className="text-white">СМАРТ</strong> — это партнёрский статус участника закрытого клуба Бумеранг.
-                  </p>
+                  <p>Тариф <strong className="text-white">СМАРТ</strong> — это партнёрский статус участника закрытого клуба Бумеранг.</p>
                   <p className="text-slate-400 text-xs">Что он даёт:</p>
                   <ul className="space-y-1.5 text-sm">
-                    <li className="flex gap-2"><span className="text-neon-green">✓</span> Доступ ко всем модулям экосистемы</li>
-                    <li className="flex gap-2"><span className="text-neon-green">✓</span> Личную реферальную ссылку</li>
-                    <li className="flex gap-2"><span className="text-neon-green">✓</span> Бонусы за каждого приглашённого участника</li>
+                    <li className="flex gap-2"><CheckCircle2 className="w-4 h-4 text-neon-green flex-shrink-0 mt-0.5" /> Доступ ко всем модулям экосистемы</li>
+                    <li className="flex gap-2"><CheckCircle2 className="w-4 h-4 text-neon-green flex-shrink-0 mt-0.5" /> Личную реферальную ссылку</li>
+                    <li className="flex gap-2"><CheckCircle2 className="w-4 h-4 text-neon-green flex-shrink-0 mt-0.5" /> Бонусы за каждого приглашённого участника</li>
                   </ul>
-                  <p className="text-slate-400 text-xs">
-                    Оплата 1990 ₽ проходит внутри РЦБ. После подтверждения оплаты администратором статус активируется автоматически.
-                  </p>
+                  <p className="text-slate-400 text-xs">Оплата 1990 ₽ проходит внутри РЦБ. После подтверждения оплаты администратором статус активируется автоматически.</p>
                 </>
               )}
             </div>
-            <button
-              onClick={() => setShowInfoModal(null)}
-              className="w-full py-3 btn-neon font-medium text-sm"
-            >
-              Понятно
-            </button>
+            <button onClick={() => setShowInfoModal(null)} className="w-full py-3 btn-neon font-medium text-sm">Понятно</button>
           </div>
         </div>
       )}
@@ -793,14 +804,12 @@ const Profile: React.FC = () => {
             <div className="space-y-2">
               <button
                 onClick={handleCopyLink}
-                className={`w-full py-3 rounded-xl font-bold transition ${copied ? 'bg-neon-green text-dark-900' : 'btn-neon'}`}
+                className={`w-full py-3 rounded-xl font-bold transition flex items-center justify-center gap-2 ${copied ? 'bg-neon-green text-dark-900' : 'btn-neon'}`}
               >
-                {copied ? '✅ Скопировано!' : '📋 Скопировать ссылку'}
+                <ClipboardList className="w-4 h-4" />
+                {copied ? 'Скопировано!' : 'Скопировать ссылку'}
               </button>
-              <button
-                onClick={() => { setShowInviteModal(false); setCopied(false); }}
-                className="w-full py-3 text-slate-400 text-sm hover:text-white transition"
-              >
+              <button onClick={() => { setShowInviteModal(false); setCopied(false); }} className="w-full py-3 text-slate-400 text-sm hover:text-white transition">
                 Закрыть
               </button>
             </div>
@@ -814,23 +823,15 @@ const Profile: React.FC = () => {
             <h3 className="text-xl font-bold text-white mb-2 font-display">Вы уверены?</h3>
             <p className="text-sm text-slate-400 mb-6">Вы хотите выйти из аккаунта?</p>
             <div className="flex flex-col gap-3">
-              <button onClick={handleLogout} className="w-full py-3 bg-red-500 text-white rounded-xl font-bold hover:bg-red-600 transition">
-                Да, выйти
-              </button>
-              <button onClick={() => setShowLogoutModal(false)} className="w-full py-3 bg-white/5 text-slate-300 rounded-xl font-medium hover:bg-white/10 transition border border-white/5">
-                Отмена
-              </button>
+              <button onClick={handleLogout} className="w-full py-3 bg-red-500 text-white rounded-xl font-bold hover:bg-red-600 transition">Да, выйти</button>
+              <button onClick={() => setShowLogoutModal(false)} className="w-full py-3 bg-white/5 text-slate-300 rounded-xl font-medium hover:bg-white/10 transition border border-white/5">Отмена</button>
             </div>
           </div>
         </div>
       )}
 
       {showShareModal && (
-        <ShareModal
-          moduleId="profile"
-          userPhone={userPhoneForShare}
-          onClose={() => setShowShareModal(false)}
-        />
+        <ShareModal moduleId="profile" userPhone={userPhoneForShare} onClose={() => setShowShareModal(false)} />
       )}
     </div>
   );

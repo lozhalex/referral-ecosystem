@@ -1,6 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../api/client';
+import {
+  User, Trophy, Lock, BarChart3, Users, Gift, Puzzle,
+  Car, Ticket
+} from 'lucide-react';
 
 interface Achievement {
   code: string;
@@ -59,19 +63,32 @@ export default function Profile() {
   const rcbTariff = me?.rcbTariff || 'none';
   const referralCount = me?.referrals?.length ?? 0;
 
+  if (loading) {
+    return <div className="text-center text-slate-400 py-8">Загрузка...</div>;
+  }
+
   return (
     <div className="space-y-6">
+      {/* Шапка профиля */}
       <div className="glass rounded-xl p-6 border border-white/5 text-center">
-        <div className="w-20 h-20 bg-neon-purple/20 rounded-full flex items-center justify-center text-3xl mx-auto mb-3 border border-neon-purple/30">
-          👤
+        <div className="w-20 h-20 bg-neon-purple/20 rounded-full flex items-center justify-center mx-auto mb-3 border border-neon-purple/30">
+          <User className="w-8 h-8 text-purple-400" />
         </div>
         <h2 className="text-xl font-bold text-white">{me?.phone || 'Пользователь'}</h2>
-        <p className="text-slate-400 text-sm">В системе с {me?.registeredAt ? formatDate(me.registeredAt) : '—'}</p>
-        <p className="text-slate-500 text-xs mt-1">Достижений открыто: {unlockedCount} из {achievements.length}</p>
+        <p className="text-slate-400 text-sm">
+          В системе с {me?.registeredAt ? formatDate(me.registeredAt) : '—'}
+        </p>
+        <p className="text-slate-500 text-xs mt-1">
+          Достижений открыто: {unlockedCount} из {achievements.length}
+        </p>
       </div>
 
+      {/* Ачивки */}
       <div className="glass rounded-xl p-6 border border-white/5">
-        <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">🏆 Мои достижения</h3>
+        <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
+          <Trophy className="w-5 h-5 text-yellow-400" />
+          Мои достижения
+        </h3>
         {loading ? (
           <div className="text-center text-slate-400 py-6">Загрузка...</div>
         ) : (
@@ -83,7 +100,7 @@ export default function Profile() {
                   ach.unlocked ? 'bg-neon-cyan/10 border-neon-cyan/30' : 'bg-white/5 border-white/10 opacity-60'
                 }`}
               >
-                <span className="text-2xl mb-1">{ach.unlocked ? ach.icon : '🔒'}</span>
+                <span className="text-2xl mb-1">{ach.unlocked ? ach.icon : <Lock className="w-6 h-6 text-slate-500" />}</span>
                 <span className="text-sm font-medium text-white">{ach.title}</span>
                 <span className="text-xs text-slate-400 mt-1">{ach.description}</span>
                 {ach.unlocked && ach.unlockedAt && (
@@ -98,8 +115,12 @@ export default function Profile() {
         )}
       </div>
 
+      {/* Статистика модуля */}
       <div className="glass rounded-xl p-6 border border-white/5">
-        <h3 className="text-lg font-bold text-white mb-4">📊 Статистика модуля</h3>
+        <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
+          <BarChart3 className="w-5 h-5 text-cyan-400" />
+          Статистика модуля
+        </h3>
         <div className="space-y-2 text-sm">
           <div className="flex justify-between">
             <span className="text-slate-400">Счетчиков добавлено:</span>
@@ -112,9 +133,13 @@ export default function Profile() {
         </div>
       </div>
 
+      {/* Реферальная статистика */}
       {rcbTariff !== 'none' && (
         <div className="glass rounded-xl p-6 border border-white/5">
-          <h3 className="text-lg font-bold text-white mb-4">👥 Реферальная статистика</h3>
+          <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
+            <Users className="w-5 h-5 text-purple-400" />
+            Реферальная статистика
+          </h3>
           <div className="flex justify-between text-sm">
             <span className="text-slate-400">Прямых рефералов:</span>
             <span className="text-white font-mono">{referralCount}</span>
@@ -125,8 +150,12 @@ export default function Profile() {
         </div>
       )}
 
+      {/* Партнёрские скидки */}
       <div className="glass rounded-xl p-6 border border-white/5">
-        <h3 className="text-lg font-bold text-white mb-4">🎁 Партнёрские скидки</h3>
+        <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
+          <Gift className="w-5 h-5 text-pink-400" />
+          Партнёрские скидки
+        </h3>
         {rcbTariff === 'smart' ? (
           <p className="text-sm text-slate-400">
             Скидки у партнёров за активных рефералов (уровень 2+): СТО +1%, мероприятия +2–4%. Подробные условия появятся в следующем обновлении.
@@ -136,15 +165,25 @@ export default function Profile() {
         )}
       </div>
 
+      {/* Модули Бумеранга */}
       <div className="glass rounded-xl p-6 border border-white/5">
-        <h3 className="text-lg font-bold text-white mb-4">🧩 Модули Бумеранга</h3>
+        <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
+          <Puzzle className="w-5 h-5 text-cyan-400" />
+          Модули Бумеранга
+        </h3>
         <div className="grid grid-cols-2 gap-3">
-          <button onClick={() => navigate('/auto')} className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-neon-cyan/30 transition text-center">
-            <div className="text-2xl mb-1">🚗</div>
-            <div className="text-sm text-white font-medium">Автохелпер</div>
+          <button
+            onClick={() => navigate('/auto')}
+            className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-neon-cyan/30 transition text-center"
+          >
+            <Car className="w-6 h-6 text-cyan-400 mx-auto mb-1" />
+            <div className="text-sm text-white font-medium">Помощник автомобилиста</div>
           </button>
-          <button onClick={() => navigate('/events')} className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-neon-cyan/30 transition text-center">
-            <div className="text-2xl mb-1">🎟️</div>
+          <button
+            onClick={() => navigate('/events')}
+            className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-neon-cyan/30 transition text-center"
+          >
+            <Ticket className="w-6 h-6 text-cyan-400 mx-auto mb-1" />
             <div className="text-sm text-white font-medium">Афиша</div>
           </button>
         </div>

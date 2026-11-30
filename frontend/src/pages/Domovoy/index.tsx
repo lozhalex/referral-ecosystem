@@ -1,103 +1,131 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import Dashboard from './Dashboard';
 import History from './History';
 import Input from './Input';
 import Profile from './Profile';
 import AddMeter from './AddMeter';
 import Settings from './Settings';
+import OnboardingModal from '../../components/OnboardingModal';
+import ShareModal from '../../components/ShareModal';
 
-type Tab = 'dashboard' | 'history' | 'input' | 'profile' | 'addMeter' | 'settings';
+const domovoyOnboardingSteps = [
+  {
+    title: 'Добро пожаловать в Домовой!',
+    text: 'Контролируй счётчики без штрафов и вызывай мастеров для мелкого ремонта.',
+    bumiPose: 1
+  },
+  {
+    title: 'Вводи показания каждый месяц',
+    text: 'Получай напоминания за 3 дня до дедлайна и отслеживай расход ресурсов.',
+    bumiPose: 2
+  },
+  {
+    title: 'Выгружай отчёты для УК',
+    text: 'Копируй данные или скачивай PDF для управляющей компании.',
+    bumiPose: 3
+  },
+  {
+    title: 'Начнём?',
+    text: 'Добавь свою квартиру и первый счётчик всего за 2 минуты.',
+    actionLabel: 'Добавить счётчик',
+    bumiPose: 4
+  }
+];
 
 export default function Domovoy() {
-  const [activeTab, setActiveTab] = useState<Tab>('dashboard');
+  const location = useLocation();
   const navigate = useNavigate();
+  const pathname = location.pathname;
+
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
+
+  const userPhone = (() => {
+    try {
+      const user = JSON.parse(localStorage.getItem('user') || '{}');
+      return user.phone || '';
+    } catch {
+      return '';
+    }
+  })();
+
+  // Определяем активную вкладку по URL
+  const getActiveTab = () => {
+    if (pathname === '/domovoy' || pathname === '/domovoy/') return 'dashboard';
+    if (pathname.startsWith('/domovoy/history')) return 'history';
+    if (pathname.startsWith('/domovoy/input')) return 'input';
+    if (pathname.startsWith('/domovoy/profile')) return 'profile';
+    if (pathname.startsWith('/domovoy/add-meter')) return 'addMeter';
+    if (pathname.startsWith('/domovoy/settings')) return 'settings';
+    return 'dashboard';
+  };
+
+  const activeTab = getActiveTab();
+
+  useEffect(() => {
+    const hasSeen = localStorage.getItem('onboarding_domovoy_shown');
+    if (!hasSeen && activeTab === 'dashboard') {
+      setTimeout(() => setShowOnboarding(true), 500);
+    }
+  }, [activeTab]);
+
+  const handleOnboardingComplete = () => {
+    setShowOnboarding(false);
+    localStorage.setItem('onboarding_domovoy_shown', 'true');
+  };
 
   const renderContent = () => {
     switch (activeTab) {
-      case 'dashboard': return <Dashboard onNavigateToInput={() => setActiveTab('input')} onAddMeter={() => setActiveTab('addMeter')} />;
-      case 'history': return <History />;
-      case 'input': return <Input onAddMeter={() => setActiveTab('addMeter')} />;
-      case 'profile': return <Profile />;
-      case 'addMeter': return <AddMeter onBack={() => setActiveTab('input')} />;
-      case 'settings': return <Settings onBack={() => setActiveTab('dashboard')} onAddMeter={() => setActiveTab('addMeter')} />;
-      default: return <Dashboard onNavigateToInput={() => setActiveTab('input')} onAddMeter={() => setActiveTab('addMeter')} />;
+      case 'dashboard':
+        return (
+          <Dashboard
+            onNavigateToInput={() => navigate('/domovoy/input')}
+            onAddMeter={() => navigate('/domovoy/add-meter')}
+          />
+        );
+      case 'history':
+        return <History />;
+      case 'input':
+        return <Input onAddMeter={() => navigate('/domovoy/add-meter')} />;
+      case 'profile':
+        return <Profile />;
+      case 'addMeter':
+        return <AddMeter onBack={() => navigate('/domovoy/input')} />;
+      case 'settings':
+        return (
+          <Settings
+            onBack={() => navigate('/domovoy')}
+            onAddMeter={() => navigate('/domovoy/add-meter')}
+          />
+        );
+      default:
+        return (
+          <Dashboard
+            onNavigateToInput={() => navigate('/domovoy/input')}
+            onAddMeter={() => navigate('/domovoy/add-meter')}
+          />
+        );
     }
   };
 
-  const tabs: { key: Tab; icon: string; label: string }[] = [
-    { key: 'dashboard', icon: '🏠', label: 'Главная' },
-    { key: 'history', icon: '📊', label: 'История' },
-    { key: 'input', icon: '➕', label: 'Ввод' },
-    { key: 'profile', icon: '👤', label: 'Профиль' },
-  ];
-
-  // Таб-бар скрываем ТОЛЬКО на полноэкранных формах (добавление, настройки)
-  // Вкладка 'input' — это теперь список счётчиков, таб-бар там НУЖЕН
-  const showTabBar = activeTab !== 'addMeter' && activeTab !== 'settings';
-
   return (
-    <div className="min-h-screen bg-dark-900 text-white pb-24 relative">
-      {/* Верхний бар */}
-      <div className="sticky top-0 z-20 bg-dark-900/90 backdrop-blur-md border-b border-white/5 px-4 py-3 flex items-center justify-between">
-        <button onClick={() => navigate('/')} className="p-2 text-slate-300 hover:text-white transition">
-          ← Назад
-        </button>
-        <h1 className="text-base font-bold font-display text-white">Домовой</h1>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setActiveTab('settings')}
-            className="p-2 text-slate-300 hover:text-white transition"
-            title="Настройки"
-          >
-            ⚙️
-          </button>
-          <div className="w-8 h-12 flex items-center justify-center">
-            <img src="/bumi/pose-1.png" alt="Буми" className="h-full w-auto object-contain" />
-          </div>
-        </div>
-      </div>
-
-      {/* Контент */}
-      <main className="px-4 py-4">
-        {renderContent()}
-      </main>
-
-      {/* Нижний таб-бар */}
-      {showTabBar && (
-        <div className="fixed bottom-0 left-0 right-0 bg-dark-900/95 backdrop-blur-md border-t border-white/10 pb-[env(safe-area-inset-bottom)] z-30">
-          <div className="grid grid-cols-4 h-16">
-            {tabs.map((tab) => {
-              const isActive = activeTab === tab.key;
-              const isInput = tab.key === 'input';
-              return (
-                <button
-                  key={tab.key}
-                  onClick={() => setActiveTab(tab.key)}
-                  className={`flex flex-col items-center justify-center gap-1 transition ${
-                    isActive ? 'text-neon-cyan' : 'text-slate-500'
-                  }`}
-                >
-                  {isInput ? (
-                    <span
-                      className={`w-8 h-8 rounded-full flex items-center justify-center text-base font-bold ${
-                        isActive
-                          ? 'bg-gradient-to-r from-neon-purple to-neon-cyan text-white'
-                          : 'bg-white/10 text-slate-300'
-                      }`}
-                    >
-                      ➕
-                    </span>
-                  ) : (
-                    <span className="text-xl leading-none">{tab.icon}</span>
-                  )}
-                  <span className="text-[10px]">{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+    <>
+      {renderContent()}
+      {showOnboarding && (
+        <OnboardingModal
+          steps={domovoyOnboardingSteps}
+          storageKey="onboarding_domovoy_shown"
+          onComplete={handleOnboardingComplete}
+        />
       )}
-    </div>
+      {showShareModal && (
+        <ShareModal
+          moduleId="domovoy"
+          userPhone={userPhone}
+          onClose={() => setShowShareModal(false)}
+        />
+      )}
+    </>
   );
 }

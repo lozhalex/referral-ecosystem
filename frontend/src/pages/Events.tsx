@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { apiClient } from '../api/client';
 import ShareModal from '../components/ShareModal';
+import {
+  Ticket, MapPin, Calendar, XCircle, Coins, Gift, X, Users
+} from 'lucide-react';
 
 interface Event {
   id: number;
@@ -66,7 +69,7 @@ export default function Events() {
     try {
       const response = await apiClient.post('/api/tickets', { eventId });
       if (response.data.success) {
-        alert('✅ Билет успешно получен!');
+        alert('Билет успешно получен!');
         setSelectedEvent(null);
         navigate('/tickets');
       }
@@ -97,7 +100,7 @@ export default function Events() {
 
   return (
     <div className="min-h-screen bg-slate-950">
-      {/* 🔧 ИСПРАВЛЕНО: Header как в Tickets.tsx */}
+      {/* Header */}
       <div className="bg-slate-900/60 border-b border-white/10">
         <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
           <button onClick={() => navigate('/')} className="text-sm text-gray-400 hover:text-white transition">
@@ -106,30 +109,33 @@ export default function Events() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => navigate('/events')}
-              className={`px-3 py-1.5 text-sm rounded-lg transition border ${
+              className={`px-3 py-1.5 text-sm rounded-lg transition border flex items-center gap-1.5 ${
                 isEventsPage
                   ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'
                   : 'text-gray-400 hover:text-white border-white/10 hover:bg-white/5'
               }`}
             >
-              🎟️ Мероприятия
+              <Ticket className="w-4 h-4" />
+              Мероприятия
             </button>
             <button
               onClick={() => navigate('/tickets')}
-              className={`px-3 py-1.5 text-sm rounded-lg transition border ${
+              className={`px-3 py-1.5 text-sm rounded-lg transition border flex items-center gap-1.5 ${
                 !isEventsPage
                   ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'
                   : 'text-gray-400 hover:text-white border-white/10 hover:bg-white/5'
               }`}
             >
-              🎫 Мои билеты
+              <Ticket className="w-4 h-4" />
+              Мои билеты
             </button>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={() => setShowShareModal(true)}
-              className="text-sm text-gray-300 hover:text-white transition px-3 py-1.5 rounded-lg border border-white/10 hover:bg-white/5"
+              className="text-sm text-gray-300 hover:text-white transition px-3 py-1.5 rounded-lg border border-white/10 hover:bg-white/5 flex items-center gap-1.5"
             >
+              <Users className="w-4 h-4" />
               Пригласить друга
             </button>
             <button
@@ -146,7 +152,9 @@ export default function Events() {
         {error && (
           <div className="bg-red-500/10 border border-red-500/30 text-red-400 px-4 py-3 rounded-lg mb-6 flex justify-between">
             <span>{error}</span>
-            <button onClick={() => setError('')} className="text-red-400 hover:text-red-300">✕</button>
+            <button onClick={() => setError('')} className="text-red-400 hover:text-red-300">
+              <X className="w-4 h-4" />
+            </button>
           </div>
         )}
 
@@ -202,15 +210,34 @@ export default function Events() {
                   </div>
                   <div className="p-3 flex-1 flex flex-col">
                     <h3 className="font-bold text-gray-100 text-sm mb-1 line-clamp-2">{event.title}</h3>
-                    <p className="text-xs text-gray-400 mb-1">📍 {event.location || 'Не указано'}</p>
-                    <p className="text-xs text-cyan-400 mb-2">📅 {formatDate(event.eventDate)}</p>
+                    <p className="text-xs text-gray-400 mb-1 flex items-center gap-1">
+                      <MapPin className="w-3 h-3" />
+                      {event.location || 'Не указано'}
+                    </p>
+                    <p className="text-xs text-cyan-400 mb-2 flex items-center gap-1">
+                      <Calendar className="w-3 h-3" />
+                      {formatDate(event.eventDate)}
+                    </p>
                     {remaining !== null && (
-                      <p className={`text-xs font-medium ${isSoldOut ? 'text-red-400' : 'text-green-400'}`}>
-                        {isSoldOut ? '❌ Мест нет' : `🎫 Осталось: ${remaining}`}
+                      <p className={`text-xs font-medium flex items-center gap-1 ${isSoldOut ? 'text-red-400' : 'text-green-400'}`}>
+                        {isSoldOut ? (
+                          <>
+                            <XCircle className="w-3 h-3" />
+                            Мест нет
+                          </>
+                        ) : (
+                          <>
+                            <Ticket className="w-3 h-3" />
+                            Осталось: {remaining}
+                          </>
+                        )}
                       </p>
                     )}
                     {event.isFree && (
-                      <p className="text-xs text-green-400">🆓 Бесплатно</p>
+                      <p className="text-xs text-green-400 flex items-center gap-1">
+                        <Gift className="w-3 h-3" />
+                        Бесплатно
+                      </p>
                     )}
                   </div>
                 </div>
@@ -252,40 +279,54 @@ export default function Events() {
                 onClick={() => setSelectedEvent(null)}
                 className="absolute top-3 right-3 p-2 bg-black/50 text-white rounded-full hover:bg-black/70 transition"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
-
             <div className="p-6 space-y-4">
               <h2 className="text-2xl font-bold text-gray-100">{selectedEvent.title}</h2>
-
               <div className="space-y-2 text-sm">
-                {selectedEvent.location && <p className="text-gray-300">📍 {selectedEvent.location}</p>}
-                <p className="text-gray-300">📅 {formatDate(selectedEvent.eventDate)}</p>
+                {selectedEvent.location && (
+                  <p className="text-gray-300 flex items-center gap-2">
+                    <MapPin className="w-4 h-4 text-cyan-400" />
+                    {selectedEvent.location}
+                  </p>
+                )}
+                <p className="text-gray-300 flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-cyan-400" />
+                  {formatDate(selectedEvent.eventDate)}
+                </p>
               </div>
-
               {selectedEvent.maxTickets !== null && selectedEvent.maxTickets !== undefined && selectedEvent.maxTickets > 0 && (
                 <div className={`p-3 rounded-lg border ${
                   selectedEvent.ticketsCount >= selectedEvent.maxTickets
                     ? 'bg-red-500/10 border-red-500/30'
                     : 'bg-cyan-500/10 border-cyan-500/30'
                 }`}>
-                  <p className={`text-sm font-medium ${
+                  <p className={`text-sm font-medium flex items-center gap-2 ${
                     selectedEvent.ticketsCount >= selectedEvent.maxTickets ? 'text-red-400' : 'text-cyan-400'
                   }`}>
-                    {selectedEvent.ticketsCount >= selectedEvent.maxTickets
-                      ? '❌ Места закончились'
-                      : `🎫 Осталось мест: ${selectedEvent.maxTickets - selectedEvent.ticketsCount}`}
+                    {selectedEvent.ticketsCount >= selectedEvent.maxTickets ? (
+                      <>
+                        <XCircle className="w-4 h-4" />
+                        Места закончились
+                      </>
+                    ) : (
+                      <>
+                        <Ticket className="w-4 h-4" />
+                        Осталось мест: {selectedEvent.maxTickets - selectedEvent.ticketsCount}
+                      </>
+                    )}
                   </p>
                 </div>
               )}
-
               {selectedEvent.isFree && (
                 <div className="p-3 rounded-lg bg-green-500/10 border border-green-500/30">
-                  <p className="text-sm font-medium text-green-400">🆓 Бесплатное мероприятие</p>
+                  <p className="text-sm font-medium text-green-400 flex items-center gap-2">
+                    <Gift className="w-4 h-4" />
+                    Бесплатное мероприятие
+                  </p>
                 </div>
               )}
-
               {selectedEvent.description && (
                 <div className="bg-slate-800/50 border border-white/10 rounded-lg p-4">
                   <p className="text-gray-300 text-sm leading-relaxed whitespace-pre-wrap">
@@ -293,30 +334,35 @@ export default function Events() {
                   </p>
                 </div>
               )}
-
               <div className="bg-slate-800/50 border border-white/10 rounded-lg p-4 space-y-2">
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-400">💰 Кэшбек участнику:</span>
+                <div className="flex justify-between text-sm items-center">
+                  <span className="text-gray-400 flex items-center gap-2">
+                    <Coins className="w-4 h-4 text-green-400" />
+                    Кэшбек участнику:
+                  </span>
                   <span className="font-bold text-green-400">{selectedEvent.cashbackAmount} ₽</span>
                 </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-400">🎁 Бонус рефереру:</span>
+                <div className="flex justify-between text-sm items-center">
+                  <span className="text-gray-400 flex items-center gap-2">
+                    <Gift className="w-4 h-4 text-cyan-400" />
+                    Бонус рефереру:
+                  </span>
                   <span className="font-bold text-cyan-400">{selectedEvent.referrerBonus} ₽</span>
                 </div>
               </div>
-
               {selectedEvent.maxTickets !== null && selectedEvent.maxTickets !== undefined && selectedEvent.maxTickets > 0 && selectedEvent.ticketsCount >= selectedEvent.maxTickets ? (
                 <button
                   disabled
-                  className="w-full py-3 bg-slate-700 text-gray-500 rounded-lg font-semibold cursor-not-allowed border border-white/10"
+                  className="w-full py-3 bg-slate-700 text-gray-500 rounded-lg font-semibold cursor-not-allowed border border-white/10 flex items-center justify-center gap-2"
                 >
-                  ❌ Места закончились
+                  <XCircle className="w-4 h-4" />
+                  Места закончились
                 </button>
               ) : (
                 <button
                   onClick={() => handleGetTicket(selectedEvent.id)}
                   disabled={gettingTicket === selectedEvent.id}
-                  className={`w-full py-3 rounded-lg font-semibold transition ${
+                  className={`w-full py-3 rounded-lg font-semibold transition flex items-center justify-center gap-2 ${
                     gettingTicket === selectedEvent.id
                       ? 'bg-slate-700 text-gray-500 cursor-not-allowed border border-white/10'
                       : 'bg-gradient-to-r from-purple-600 to-cyan-600 text-white hover:shadow-lg hover:shadow-purple-500/25'

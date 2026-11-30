@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { apiClient } from '../api/client';
+import { CheckCircle2, Download, Upload, AlertTriangle, Users, Car, Ticket, Home } from 'lucide-react';
 
 export default function ExportImport() {
   const [loading, setLoading] = useState(false);
@@ -7,7 +8,6 @@ export default function ExportImport() {
   const [error, setError] = useState('');
   const [userRole, setUserRole] = useState<string>('');
 
-  // 🆕 ИСПРАВЛЕНО: useState заменен на useEffect для сайд-эффектов
   useEffect(() => {
     const token = localStorage.getItem('token');
     if (token) {
@@ -39,7 +39,7 @@ export default function ExportImport() {
         link.click();
         document.body.removeChild(link);
         window.URL.revokeObjectURL(url);
-        setSuccess(`✅ Экспорт ${type} завершён!`);
+        setSuccess(`Экспорт ${type} завершён!`);
       }
     } catch (err: any) {
       setError(err.response?.data?.message || 'Ошибка экспорта');
@@ -57,7 +57,7 @@ export default function ExportImport() {
       const jsonData = JSON.parse(text);
       const response = await apiClient.post(`/api/admin/import/${type}`, jsonData);
       if (response.data.success) {
-        setSuccess(`✅ ${response.data.message}`);
+        setSuccess(`${response.data.message}`);
       }
     } catch (err: any) {
       setError(err.response?.data?.message || 'Ошибка импорта');
@@ -70,9 +70,10 @@ export default function ExportImport() {
     <button
       onClick={() => handleExport(type)}
       disabled={loading}
-      className="w-full py-3 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-lg font-medium hover:shadow-lg hover:shadow-purple-500/25 transition disabled:opacity-50"
+      className="w-full py-3 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-lg font-medium hover:shadow-lg hover:shadow-purple-500/25 transition disabled:opacity-50 flex items-center justify-center gap-2"
     >
-      {loading ? 'Загрузка...' : `📥 Экспорт ${label}`}
+      <Download className="w-4 h-4" />
+      {loading ? 'Загрузка...' : `Экспорт ${label}`}
     </button>
   );
 
@@ -84,7 +85,7 @@ export default function ExportImport() {
         onChange={(e) => {
           const file = e.target.files?.[0];
           if (file) {
-            if (window.confirm(`⚠️ ВНИМАНИЕ! Импорт ${label} перезапишет существующие данные. Продолжить?`)) {
+            if (window.confirm(`ВНИМАНИЕ! Импорт ${label} перезапишет существующие данные. Продолжить?`)) {
               handleImport(type, file);
             }
           }
@@ -94,13 +95,14 @@ export default function ExportImport() {
       />
       <button
         disabled={!isSuperAdmin || loading}
-        className={`w-full py-3 rounded-lg font-medium transition ${
+        className={`w-full py-3 rounded-lg font-medium transition flex items-center justify-center gap-2 ${
           isSuperAdmin
             ? 'bg-gradient-to-r from-amber-600 to-orange-600 text-white hover:shadow-lg hover:shadow-amber-500/25'
             : 'bg-slate-800 text-gray-500 cursor-not-allowed border border-white/10'
         }`}
       >
-        {loading ? 'Загрузка...' : `📤 Импорт ${label}`}
+        <Upload className="w-4 h-4" />
+        {loading ? 'Загрузка...' : `Импорт ${label}`}
       </button>
     </div>
   );
@@ -108,18 +110,23 @@ export default function ExportImport() {
   return (
     <div className="space-y-6">
       {error && (
-        <div className="bg-red-500/10 border border-red-500/30 text-red-400 px-4 py-3 rounded-lg">
+        <div className="bg-red-500/10 border border-red-500/30 text-red-400 px-4 py-3 rounded-lg flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4" />
           {error}
         </div>
       )}
       {success && (
-        <div className="bg-green-500/10 border border-green-500/30 text-green-400 px-4 py-3 rounded-lg">
+        <div className="bg-green-500/10 border border-green-500/30 text-green-400 px-4 py-3 rounded-lg flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4" />
           {success}
         </div>
       )}
 
       <div className="bg-slate-900 border border-white/10 rounded-xl p-6">
-        <h2 className="text-xl font-bold text-gray-100 mb-4">👥 Пользователи</h2>
+        <h2 className="text-xl font-bold text-gray-100 mb-4 flex items-center gap-2">
+          <Users className="w-5 h-5 text-purple-400" />
+          Пользователи
+        </h2>
         <p className="text-sm text-gray-400 mb-4">
           Экспорт: балансы, транзакции, роли, реферальные связи
         </p>
@@ -128,14 +135,18 @@ export default function ExportImport() {
           <ImportButton type="users" label="пользователей" />
         </div>
         {!isSuperAdmin && (
-          <p className="text-xs text-amber-400 mt-2">
-            ⚠️ Импорт доступен только SUPER_ADMIN
+          <p className="text-xs text-amber-400 mt-2 flex items-center gap-1">
+            <AlertTriangle className="w-3 h-3" />
+            Импорт доступен только SUPER_ADMIN
           </p>
         )}
       </div>
 
       <div className="bg-slate-900 border border-white/10 rounded-xl p-6">
-        <h2 className="text-xl font-bold text-gray-100 mb-4">🚗 Автомобили</h2>
+        <h2 className="text-xl font-bold text-gray-100 mb-4 flex items-center gap-2">
+          <Car className="w-5 h-5 text-cyan-400" />
+          Автомобили
+        </h2>
         <p className="text-sm text-gray-400 mb-4">
           Экспорт: данные авто + журнал обслуживания
         </p>
@@ -144,14 +155,18 @@ export default function ExportImport() {
           <ImportButton type="cars" label="автомобилей" />
         </div>
         {!isSuperAdmin && (
-          <p className="text-xs text-amber-400 mt-2">
-            ⚠️ Импорт доступен только SUPER_ADMIN
+          <p className="text-xs text-amber-400 mt-2 flex items-center gap-1">
+            <AlertTriangle className="w-3 h-3" />
+            Импорт доступен только SUPER_ADMIN
           </p>
         )}
       </div>
 
       <div className="bg-slate-900 border border-white/10 rounded-xl p-6">
-        <h2 className="text-xl font-bold text-gray-100 mb-4">🎟️ Мероприятия</h2>
+        <h2 className="text-xl font-bold text-gray-100 mb-4 flex items-center gap-2">
+          <Ticket className="w-5 h-5 text-cyan-400" />
+          Мероприятия
+        </h2>
         <p className="text-sm text-gray-400 mb-4">
           Экспорт: мероприятия + билеты + контролёры
         </p>
@@ -160,14 +175,18 @@ export default function ExportImport() {
           <ImportButton type="events" label="мероприятий" />
         </div>
         {!isSuperAdmin && (
-          <p className="text-xs text-amber-400 mt-2">
-            ⚠️ Импорт доступен только SUPER_ADMIN
+          <p className="text-xs text-amber-400 mt-2 flex items-center gap-1">
+            <AlertTriangle className="w-3 h-3" />
+            Импорт доступен только SUPER_ADMIN
           </p>
         )}
       </div>
 
       <div className="bg-slate-900 border border-white/10 rounded-xl p-6">
-        <h2 className="text-xl font-bold text-gray-100 mb-4">🏠 Домовой</h2>
+        <h2 className="text-xl font-bold text-gray-100 mb-4 flex items-center gap-2">
+          <Home className="w-5 h-5 text-cyan-400" />
+          Домовой
+        </h2>
         <p className="text-sm text-gray-400 mb-4">
           Экспорт: квартиры, счётчики, показания, ачивки. Импорт требует, чтобы пользователи уже были в базе.
         </p>
@@ -176,8 +195,9 @@ export default function ExportImport() {
           <ImportButton type="domovoy" label="Домового" />
         </div>
         {!isSuperAdmin && (
-          <p className="text-xs text-amber-400 mt-2">
-            ⚠️ Импорт доступен только SUPER_ADMIN
+          <p className="text-xs text-amber-400 mt-2 flex items-center gap-1">
+            <AlertTriangle className="w-3 h-3" />
+            Импорт доступен только SUPER_ADMIN
           </p>
         )}
       </div>

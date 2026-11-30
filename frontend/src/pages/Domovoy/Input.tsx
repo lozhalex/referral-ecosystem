@@ -1,12 +1,15 @@
 import { useState, useEffect } from 'react';
 import { apiClient } from '../../api/client';
+import {
+  Droplets, Zap, Flame, Ruler, Camera, Lock,
+  CheckCircle2, Clock, Plus, AlertCircle
+} from 'lucide-react';
 
 interface Apartment {
   id: number;
   comment: string;
   billingDay: number;
 }
-
 interface Meter {
   id: number;
   type: string;
@@ -19,23 +22,22 @@ interface Meter {
   lastReadingT1: number | null;
 }
 
-const getResourceIcon = (type: string) => {
-  switch (type) {
-    case 'HWS': return '💧';
-    case 'GWS': return '🔴';
-    case 'DRINKING_WATER': return '💧';
-    case 'ELECTRICITY': return '⚡';
-    case 'GAS': return '🔥';
-    case 'HEAT': return '🔥';
-    default: return '📏';
-  }
+const RESOURCE_META: Record<string, { icon: React.ComponentType<{ className?: string }>; color: string }> = {
+  HWS: { icon: Droplets, color: 'text-cyan-400' },
+  GWS: { icon: Droplets, color: 'text-red-400' },
+  DRINKING_WATER: { icon: Droplets, color: 'text-blue-400' },
+  ELECTRICITY: { icon: Zap, color: 'text-yellow-400' },
+  GAS: { icon: Flame, color: 'text-orange-400' },
+  HEAT: { icon: Flame, color: 'text-red-500' },
 };
+
+const getResourceIcon = (type: string) =>
+  RESOURCE_META[type] ?? { icon: Ruler, color: 'text-slate-400' };
 
 const formatDate = (iso: string | null) => {
   if (!iso) return '—';
   return new Date(iso).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
 };
-
 const todayStr = () => new Date().toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 export default function Input({ onAddMeter }: { onAddMeter: () => void }) {
@@ -43,7 +45,6 @@ export default function Input({ onAddMeter }: { onAddMeter: () => void }) {
   const [currentAptIndex, setCurrentAptIndex] = useState(0);
   const [meters, setMeters] = useState<Meter[]>([]);
   const [loading, setLoading] = useState(true);
-
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
   const [newValue, setNewValue] = useState('');
   const [inputError, setInputError] = useState('');
@@ -103,17 +104,14 @@ export default function Input({ onAddMeter }: { onAddMeter: () => void }) {
     setNewValue('');
     setInputError('');
   };
-
   const closeForm = () => {
     setSelectedIdx(null);
     setNewValue('');
     setInputError('');
   };
-
   const goToPrevMeter = () => {
     if (selectedIdx !== null && selectedIdx > 0) openMeterForm(selectedIdx - 1);
   };
-
   const goToNextMeter = () => {
     if (selectedIdx !== null && selectedIdx < meters.length - 1) openMeterForm(selectedIdx + 1);
   };
@@ -123,13 +121,11 @@ export default function Input({ onAddMeter }: { onAddMeter: () => void }) {
     const meter = meters[selectedIdx];
     const val = parseFloat(newValue);
     const prevValue = meter.lastReadingT1 ?? meter.initialReading;
-
     if (isNaN(val)) { setInputError('Введите корректное число'); return; }
     if (val < prevValue) {
       setInputError(`Новое показание не может быть меньше предыдущего (${prevValue})`);
       return;
     }
-
     setSubmitting(true);
     try {
       const res = await apiClient.post(`/api/meters/${meter.id}/readings`, {
@@ -139,7 +135,6 @@ export default function Input({ onAddMeter }: { onAddMeter: () => void }) {
         await loadMeters(apartments[currentAptIndex].id);
         setInputError('');
         setNewValue('');
-
         if (selectedIdx < meters.length - 1) {
           setSelectedIdx(selectedIdx + 1);
         } else {
@@ -185,6 +180,8 @@ export default function Input({ onAddMeter }: { onAddMeter: () => void }) {
 
   // ===== ФОРМА ВВОДА =====
   if (selectedMeter && selectedIdx !== null) {
+    const m = getResourceIcon(selectedMeter.type);
+    const Icon = m.icon;
     return (
       <div className="flex flex-col h-[calc(100vh-80px)]">
         <div className="flex items-center justify-between mb-6">
@@ -203,14 +200,12 @@ export default function Input({ onAddMeter }: { onAddMeter: () => void }) {
             >›</button>
           </div>
         </div>
-
         <div className="flex-1 flex flex-col items-center justify-center space-y-6 px-4">
           <div className="text-center">
-            <div className="text-5xl mb-3">{getResourceIcon(selectedMeter.type)}</div>
+            <Icon className={`w-14 h-14 mx-auto mb-3 ${m.color}`} />
             <h2 className="text-2xl font-bold text-white">{selectedMeter.comment}</h2>
             <div className="text-sm text-slate-400 mt-1">№ {selectedMeter.serialNumber}</div>
           </div>
-
           <div className="w-full max-w-xs space-y-5">
             <div>
               <label className="text-sm text-slate-400 block mb-1">
@@ -218,7 +213,6 @@ export default function Input({ onAddMeter }: { onAddMeter: () => void }) {
               </label>
               <div className="text-3xl font-mono text-slate-300">{selectedPrevValue}</div>
             </div>
-
             <div>
               <label className="text-sm text-slate-400 block mb-1">
                 Новое показание <span className="text-slate-500">· {todayStr()}</span>
@@ -234,19 +228,18 @@ export default function Input({ onAddMeter }: { onAddMeter: () => void }) {
                 />
                 <button
                   onClick={() => (subscriptionPaid ? alert('OCR будет доступен в следующем обновлении') : setOcrModal(true))}
-                  className={`w-12 h-12 shrink-0 flex items-center justify-center rounded-xl border text-xl transition ${
+                  className={`w-12 h-12 shrink-0 flex items-center justify-center rounded-xl border transition ${
                     subscriptionPaid
                       ? 'bg-neon-cyan/20 border-neon-cyan/30 text-neon-cyan hover:bg-neon-cyan/30'
                       : 'bg-white/5 border-white/10 text-slate-500 opacity-50'
                   }`}
                   title={subscriptionPaid ? 'Распознать по фото (OCR)' : 'OCR доступен по абонплате'}
                 >
-                  {subscriptionPaid ? '📷' : '🔒'}
+                  {subscriptionPaid ? <Camera className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
                 </button>
               </div>
               {inputError && <p className="text-red-400 text-sm mt-2">{inputError}</p>}
             </div>
-
             {consumption !== null && parseFloat(consumption) >= 0 && (
               <div className="bg-neon-cyan/10 border border-neon-cyan/30 rounded-lg p-3 text-center">
                 <div className="text-xs text-slate-400 mb-1">Расход за период</div>
@@ -255,7 +248,6 @@ export default function Input({ onAddMeter }: { onAddMeter: () => void }) {
             )}
           </div>
         </div>
-
         <div className="space-y-3 mt-auto mb-4 px-4">
           <button
             onClick={handleConfirm}
@@ -268,11 +260,10 @@ export default function Input({ onAddMeter }: { onAddMeter: () => void }) {
             Отмена
           </button>
         </div>
-
         {ocrModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onClick={() => setOcrModal(false)}>
             <div className="glass rounded-2xl p-6 border border-white/10 max-w-sm w-full space-y-4 text-center" onClick={e => e.stopPropagation()}>
-              <div className="text-4xl">📷</div>
+              <Camera className="w-12 h-12 mx-auto text-cyan-400" />
               <h3 className="text-lg font-bold text-white">Распознавание по фото (OCR)</h3>
               <p className="text-sm text-slate-400">OCR-распознавание и PDF-выгрузка доступны после оплаты абонентской платы (100 ₽/мес).</p>
               <button onClick={() => setOcrModal(false)} className="w-full py-2.5 bg-neon-purple text-white font-bold rounded-xl hover:bg-purple-600 transition">
@@ -311,7 +302,8 @@ export default function Input({ onAddMeter }: { onAddMeter: () => void }) {
       {needsSubmission.length > 0 && (
         <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-4">
           <p className="text-yellow-400 font-medium flex items-center gap-2">
-            ⚠️ Пора подать показания ({needsSubmission.length} шт.)
+            <AlertCircle className="w-4 h-4" />
+            Пора подать показания ({needsSubmission.length} шт.)
           </p>
         </div>
       )}
@@ -325,33 +317,48 @@ export default function Input({ onAddMeter }: { onAddMeter: () => void }) {
         </div>
       ) : (
         <div className="space-y-3">
-          {meters.map((meter, idx) => (
-            <div
-              key={meter.id}
-              onClick={() => openMeterForm(idx)}
-              className="glass rounded-xl p-4 border border-white/5 relative overflow-hidden cursor-pointer hover:border-neon-cyan/30 transition"
-            >
-              <div className="flex items-start justify-between mb-3">
-                <div className="flex items-center gap-3">
-                  <span className="text-2xl">{getResourceIcon(meter.type)}</span>
-                  <div>
-                    <div className="font-bold text-white">{meter.comment}</div>
-                    <div className="text-sm text-slate-400">Пред.: {meter.lastReadingT1 ?? meter.initialReading}</div>
+          {meters.map((meter, idx) => {
+            const m = getResourceIcon(meter.type);
+            const Icon = m.icon;
+            return (
+              <div
+                key={meter.id}
+                onClick={() => openMeterForm(idx)}
+                className="glass rounded-xl p-4 border border-white/5 relative overflow-hidden cursor-pointer hover:border-neon-cyan/30 transition"
+              >
+                <div className="flex items-start justify-between mb-3">
+                  <div className="flex items-center gap-3">
+                    <Icon className={`w-6 h-6 flex-shrink-0 ${m.color}`} />
+                    <div>
+                      <div className="font-bold text-white">{meter.comment}</div>
+                      <div className="text-sm text-slate-400">Пред.: {meter.lastReadingT1 ?? meter.initialReading}</div>
+                    </div>
                   </div>
+                  <span className={`text-xs px-2 py-1 rounded-full flex items-center gap-1 ${
+                    meter.isSubmittedCurrent ? 'bg-green-500/20 text-green-400' : 'bg-yellow-500/20 text-yellow-400'
+                  }`}>
+                    {meter.isSubmittedCurrent ? (
+                      <>
+                        <CheckCircle2 className="w-3 h-3" />
+                        Передано
+                      </>
+                    ) : (
+                      <>
+                        <Clock className="w-3 h-3" />
+                        Ожидает
+                      </>
+                    )}
+                  </span>
                 </div>
-                <span className={`text-xs px-2 py-1 rounded-full ${
-                  meter.isSubmittedCurrent ? 'bg-green-500/20 text-green-400' : 'bg-yellow-500/20 text-yellow-400'
-                }`}>
-                  {meter.isSubmittedCurrent ? '✅ Передано' : '⏳ Ожидает'}
-                </span>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
       <button onClick={onAddMeter} className="w-full mt-6 py-3 border border-dashed border-white/20 text-slate-400 rounded-xl hover:bg-white/5 hover:text-white transition flex items-center justify-center gap-2">
-        ➕ Добавить новый счётчик
+        <Plus className="w-5 h-5" />
+        Добавить новый счётчик
       </button>
     </div>
   );

@@ -319,7 +319,7 @@ export default function AdminDashboard() {
           <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <button onClick={() => navigate('/admin/auto')} className="flex flex-col items-center justify-center gap-2 p-4 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-xl shadow-md hover:shadow-lg transition font-bold text-base">
               <span className="text-2xl">🚗</span>
-              <span>Автохелпер</span>
+              <span>Помощник автомобилиста</span>
             </button>
             <button onClick={() => navigate('/admin/events')} className="flex flex-col items-center justify-center gap-2 p-4 bg-indigo-600 text-white rounded-xl shadow-md hover:bg-indigo-700 transition font-bold text-base">
               <span className="text-2xl">🎟️</span>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiClient } from '../api/client';
+import { Lock, Send, MessageCircle, Smartphone } from 'lucide-react';
 
 const Login: React.FC = () => {
   const [phone, setPhone] = useState('');
@@ -13,24 +14,20 @@ const Login: React.FC = () => {
     e.preventDefault();
     setLoading(true);
     setError('');
-
     try {
       const response = await apiClient.post('/api/auth/login', {
         phone,
         password,
       });
-
       if (response.data.success) {
         localStorage.setItem('token', response.data.token);
         localStorage.setItem('user', JSON.stringify(response.data.user));
-
-        // 🎯 ЛОГИКА РЕДИРЕКТА ПОСЛЕ ВХОДА
         const redirectPath = localStorage.getItem('redirectAfterLogin');
         if (redirectPath) {
-          localStorage.removeItem('redirectAfterLogin'); // Очищаем после использования
+          localStorage.removeItem('redirectAfterLogin');
           navigate(redirectPath);
         } else {
-          navigate('/profile'); // Стандартный переход, если редирект не был запрошен
+          navigate('/profile');
         }
       }
     } catch (err: any) {
@@ -43,10 +40,8 @@ const Login: React.FC = () => {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 relative">
-      {/* Декоративные фоновые пятна для глубины */}
-      <div className="absolute top-1/4 left-1/4 w-64 h-64 bg-neon-purple/10 rounded-full mix-blend-screen filter blur-3xl pointer-events-none"></div>
-      <div className="absolute bottom-1/4 right-1/4 w-64 h-64 bg-neon-cyan/10 rounded-full mix-blend-screen filter blur-3xl pointer-events-none"></div>
-
+      <div className="absolute top-1/4 left-1/4 w-64 h-64 bg-neon-purple/10 rounded-full mix-blend-screen filter blur-3xl pointer-events-none" />
+      <div className="absolute bottom-1/4 right-1/4 w-64 h-64 bg-neon-cyan/10 rounded-full mix-blend-screen filter blur-3xl pointer-events-none" />
       <div className="glass w-full max-w-md p-8 border border-white/10 shadow-2xl relative z-10">
         <h1 className="text-3xl font-bold text-center text-white mb-2 font-display tracking-tight">
           С возвращением!
@@ -54,7 +49,6 @@ const Login: React.FC = () => {
         <p className="text-center text-slate-400 mb-8 text-sm">
           Войдите в экосистему Бумеранг
         </p>
-
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-1.5">
@@ -70,7 +64,6 @@ const Login: React.FC = () => {
               required
             />
           </div>
-
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-1.5">
               Пароль
@@ -85,7 +78,6 @@ const Login: React.FC = () => {
               required
             />
           </div>
-
           {error && (
             <div className="bg-red-500/10 text-red-400 text-sm p-4 rounded-xl border border-red-500/20 space-y-3">
               <p>{error}</p>
@@ -109,7 +101,6 @@ const Login: React.FC = () => {
               </div>
             </div>
           )}
-
           <button
             type="submit"
             disabled={loading}
@@ -125,18 +116,16 @@ const Login: React.FC = () => {
             )}
           </button>
         </form>
-
-        {/* 🔒 БЛОК ВОССТАНОВЛЕНИЯ ПАРОЛЯ */}
+        {/* БЛОК ВОССТАНОВЛЕНИЯ ПАРОЛЯ */}
         <div className="mt-8 pt-6 border-t border-white/10">
           <div className="flex items-center gap-2 mb-3">
-            <span className="text-xl">🔒</span>
+            <Lock className="w-5 h-5 text-slate-300" />
             <h3 className="text-sm font-semibold text-slate-200 font-display">Забыли пароль?</h3>
           </div>
           <p className="text-xs text-slate-400 mb-4 leading-relaxed">
             Пароль будет выслан в ручном режиме администратором. 
-            Пожалуйста, напишите нам <strong className="text-slate-200">с того номера</strong>, на который зарегистрирован акка®,nt.
+            Пожалуйста, напишите нам <strong className="text-slate-200">с того номера</strong>, на который зарегистрирован аккаунт.
           </p>
-          
           <div className="grid grid-cols-3 gap-2">
             <a 
               href="https://t.me/your_admin_telegram" 
@@ -144,7 +133,7 @@ const Login: React.FC = () => {
               rel="noopener noreferrer"
               className="flex items-center justify-center gap-1 py-2.5 px-1 bg-blue-500/10 text-blue-400 rounded-lg hover:bg-blue-500/20 transition text-xs font-medium border border-blue-500/20"
             >
-              <span>✈️</span> Telegram
+              <Send className="w-3.5 h-3.5" /> Telegram
             </a>
             <a 
               href="https://wa.me/79000000000" 
@@ -152,7 +141,7 @@ const Login: React.FC = () => {
               rel="noopener noreferrer"
               className="flex items-center justify-center gap-1 py-2.5 px-1 bg-green-500/10 text-green-400 rounded-lg hover:bg-green-500/20 transition text-xs font-medium border border-green-500/20"
             >
-              <span>💬</span> WhatsApp
+              <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
             </a>
             <a 
               href="https://max.me/your_admin_max" 
@@ -160,11 +149,10 @@ const Login: React.FC = () => {
               rel="noopener noreferrer"
               className="flex items-center justify-center gap-1 py-2.5 px-1 bg-purple-500/10 text-purple-400 rounded-lg hover:bg-purple-500/20 transition text-xs font-medium border border-purple-500/20"
             >
-              <span>📱</span> Max
+              <Smartphone className="w-3.5 h-3.5" /> Max
             </a>
           </div>
         </div>
-
         <div className="mt-8 text-center">
           <p className="text-sm text-slate-400">
             Нет аккаунта?{' '}
