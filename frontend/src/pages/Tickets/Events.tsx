@@ -29,6 +29,7 @@ export default function Events() {
   const [gettingTicket, setGettingTicket] = useState<number | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
   const [showShareModal, setShowShareModal] = useState(false);
+
   const userPhone = (() => {
     try {
       const user = JSON.parse(localStorage.getItem('user') || '{}');
@@ -99,7 +100,7 @@ export default function Events() {
 
   return (
     <div className="min-h-screen bg-slate-950">
-      {/* Header */}
+      {/* Header — mobile-first: на мобильном только иконки, на десктопе текст */}
       <div className="bg-slate-900/60 border-b border-white/10">
         <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
           <button onClick={() => navigate('/')} className="text-sm text-gray-400 hover:text-white transition">
@@ -109,20 +110,24 @@ export default function Events() {
             <button
               onClick={() => navigate('/events')}
               className={`px-3 py-1.5 text-sm rounded-lg transition border flex items-center gap-1.5 ${
-                isEventsPage ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30' : 'text-gray-400 hover:text-white border-white/10 hover:bg-white/5'
+                isEventsPage
+                  ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'
+                  : 'text-gray-400 hover:text-white border-white/10 hover:bg-white/5'
               }`}
             >
               <Ticket className="w-4 h-4" />
-              Мероприятия
+              <span className="hidden sm:inline">Мероприятия</span>
             </button>
             <button
               onClick={() => navigate('/tickets')}
               className={`px-3 py-1.5 text-sm rounded-lg transition border flex items-center gap-1.5 ${
-                !isEventsPage ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30' : 'text-gray-400 hover:text-white border-white/10 hover:bg-white/5'
+                !isEventsPage
+                  ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'
+                  : 'text-gray-400 hover:text-white border-white/10 hover:bg-white/5'
               }`}
             >
               <Ticket className="w-4 h-4" />
-              Мои билеты
+              <span className="hidden sm:inline">Мои билеты</span>
             </button>
           </div>
           <div className="flex items-center gap-2">
@@ -131,13 +136,14 @@ export default function Events() {
               className="text-sm text-gray-300 hover:text-white transition px-3 py-1.5 rounded-lg border border-white/10 hover:bg-white/5 flex items-center gap-1.5"
             >
               <Users className="w-4 h-4" />
-              Пригласить друга
+              <span className="hidden sm:inline">Пригласить друга</span>
             </button>
             <button
               onClick={() => navigate('/profile')}
               className="text-sm text-gray-300 hover:text-white transition px-3 py-1.5 rounded-lg border border-white/10 hover:bg-white/5"
             >
-              Профиль
+              <span className="hidden sm:inline">Профиль</span>
+              <Users className="w-4 h-4 sm:hidden" />
             </button>
           </div>
         </div>
@@ -152,6 +158,7 @@ export default function Events() {
             </button>
           </div>
         )}
+
         {events.length === 0 ? (
           <div className="text-center py-12">
             <p className="text-gray-400 text-lg mb-4">Пока нет доступных мероприятий</p>
@@ -163,7 +170,8 @@ export default function Events() {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          // 🆕 Mobile-first сетка: 1 колонка на мобильном, 2 на планшете, 3-4 на десктопе
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {events.map(event => {
               const isSoldOut = event.maxTickets !== null && event.maxTickets !== undefined && event.maxTickets > 0 && event.ticketsCount >= event.maxTickets;
               const remaining = event.maxTickets !== null && event.maxTickets !== undefined && event.maxTickets > 0
@@ -182,12 +190,13 @@ export default function Events() {
                       SOLD OUT
                     </div>
                   )}
-                  <div className="w-full relative bg-slate-800">
-  {event.posterUrl ? (
-    <img
-      src={event.posterUrl}
-      alt={event.title}
-      className="w-full h-auto max-h-[400px] object-contain"
+                  {/* 🆕 Афиша: aspect-[3/4] для вертикальных афиш, object-cover */}
+                  <div className="aspect-[3/4] w-full relative bg-slate-800">
+                    {event.posterUrl ? (
+                      <img
+                        src={event.posterUrl}
+                        alt={event.title}
+                        className="w-full h-full object-cover"
                         onError={(e) => {
                           e.currentTarget.style.display = 'none';
                           e.currentTarget.nextElementSibling?.classList.remove('hidden');
@@ -241,21 +250,24 @@ export default function Events() {
         )}
       </div>
 
+      {/* Модалка детального просмотра — mobile-first */}
       {selectedEvent && (
         <div
           className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4"
           onClick={() => setSelectedEvent(null)}
         >
+          {/* 🆕 max-w-lg + w-full + overflow-x-hidden */}
           <div
-            className="bg-slate-900 border border-white/10 rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto"
+            className="bg-slate-900 border border-white/10 rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto overflow-x-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-full relative bg-slate-800 max-h-[60vh] flex items-center justify-center">
+            {/* 🆕 Афиша в модалке: aspect-[3/4] для вертикальных, object-cover */}
+            <div className="aspect-[3/4] w-full relative bg-slate-800">
               {selectedEvent.posterUrl ? (
                 <img
                   src={selectedEvent.posterUrl}
                   alt={selectedEvent.title}
-                  className="w-full max-h-[60vh] object-contain"
+                  className="w-full h-full object-cover"
                   onError={(e) => {
                     e.currentTarget.style.display = 'none';
                     e.currentTarget.nextElementSibling?.classList.remove('hidden');

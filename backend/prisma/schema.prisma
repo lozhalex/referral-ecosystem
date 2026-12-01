@@ -33,6 +33,8 @@ model User {
   
   pushSubscriptions PushSubscription[]
   
+  supportTickets SupportTicket[]
+
   wallet         Wallet?
   auditLogsAsAdmin   TreeAuditLog[] @relation("AuditAdmin")
   auditLogsAsTarget  TreeAuditLog[] @relation("AuditTarget")
@@ -430,4 +432,20 @@ model DomovoyAuditLog {
   createdAt     DateTime @default(now())
 
   admin User @relation("DomovoyAuditAdmin", fields: [adminId], references: [id])
+}
+
+model SupportTicket {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  subject    String   // "rcb_registration" | "smart_payment" | "tech" | "other"
+  message    String   // текст обращения
+  status     String   @default("open") // "open" | "answered" | "closed"
+  adminReply String?  // ответ админа
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
 }

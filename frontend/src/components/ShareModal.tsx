@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { getShareTexts, getReferralLink } from '../data/shareTexts';
 import { useToast } from '../hooks/useToast';
-import { BarChart3, MessageCircle, Zap, Copy, Send } from 'lucide-react';
+import { BarChart3, MessageCircle, Zap, Copy, Send, X } from 'lucide-react';
 
 interface ShareModalProps {
   moduleId: string;
@@ -42,17 +43,29 @@ export default function ShareModal({ moduleId, userPhone, onClose }: ShareModalP
     window.open(`https://wa.me/?text=${encodedText}`, '_blank');
   };
 
-  return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-slate-900 border border-white/10 rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
-        <div className="p-4 border-b border-white/10 flex justify-between items-center sticky top-0 bg-slate-900 z-10">
+  // 🆕 Рендерим модалку через Portal в document.body — поверх всего сайта
+  return createPortal(
+    <div
+      className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-[100] p-4"
+      onClick={onClose}
+    >
+      <div
+        className="bg-slate-900 border border-white/10 rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Sticky header — кнопка X всегда видна */}
+        <div className="sticky top-0 bg-slate-900 p-4 border-b border-white/10 flex justify-between items-center z-10">
           <h3 className="font-bold text-gray-100 text-lg">
             Поделиться: {moduleTexts.moduleName}
           </h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-white text-xl transition-colors">
-            ×
+          <button
+            onClick={onClose}
+            className="w-8 h-8 flex items-center justify-center rounded-lg bg-white/5 border border-white/10 text-gray-400 hover:text-white hover:bg-white/10 transition"
+          >
+            <X className="w-4 h-4" />
           </button>
         </div>
+
         <div className="p-4 space-y-4">
           {/* Выбор текста */}
           <div>
@@ -145,6 +158,7 @@ export default function ShareModal({ moduleId, userPhone, onClose }: ShareModalP
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

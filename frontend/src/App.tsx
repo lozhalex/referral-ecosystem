@@ -20,6 +20,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import ReferralCapture from './components/ReferralCapture';
 import { ModuleLayout } from './components/layout/ModuleLayout';
 import EventsManager from './pages/EventsManager';
+import Support from './pages/Support';
 
 const HomeRouter = () => {
   const token = localStorage.getItem('token');
@@ -81,6 +82,7 @@ function App() {
           />
           <Route path="/events" element={<Navigate to="/tickets/events" replace />} />
           <Route path="/profile" element={<Profile />} />
+          <Route path="/support" element={<Support />} />
           <Route path="/change-password" element={<ChangePassword />} />
           <Route path="/admin" element={<AdminDashboard />} />
           <Route path="/admin/events" element={<AdminEvents />} />

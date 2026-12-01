@@ -1,0 +1,93 @@
+import { Router, Request, Response } from 'express';
+import { PrismaClient } from '@prisma/client';
+import { authenticateToken } from '../middleware/authenticateToken';
+import { requireAdmin } from '../middleware/requireAdmin';
+
+const prisma = new PrismaClient();
+const router = Router();
+
+const VALID_SUBJECTS = ['rcb_registration', 'smart_payment', 'tech', 'other'];
+const VALID_STATUSES = ['open', 'answered', 'closed'];
+
+// POST /api/support/ticket — создать обращение (любой авторизованный)
+router.post('/ticket', authenticateToken, async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).user.id;
+    const { subject, message } = req.body;
+
+    if (!subject || !message) {
+      return res.status(400).json({ success: false, message: 'Укажите тему и сообщение' });
+    }
+    if (!VALID_SUBJECTS.includes(subject)) {
+      return res.status(400).json({ success: false, message: 'Недопустимая тема' });
+    }
+    if (message.trim().length < 10) {
+      return res.status(400).json({ success: false, message: 'Сообщение слишком короткое (мин. 10 символов)' });
+    }
+
+    const ticket = await prisma.supportTicket.create({
+      data: { userId, subject, message: message.trim(), status: 'open' }
+    });
+
+    res.json({ success: true, ticket });
+  } catch (err) {
+    console.error('Create ticket error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+// GET /api/support/tickets — мои обращения
+router.get('/tickets', authenticateToken, async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).user.id;
+    const tickets = await prisma.supportTicket.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' }
+    });
+    res.json({ success: true, tickets });
+  } catch (err) {
+    console.error('List tickets error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+// GET /api/support/admin/tickets — все обращения (админ)
+router.get('/admin/tickets', requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const tickets = await prisma.supportTicket.findMany({
+      include: { user: { select: { id: true, phone: true, role: true } } },
+      orderBy: [{ status: 'asc' }, { createdAt: 'desc' }]
+    });
+    res.json({ success: true, tickets });
+  } catch (err) {
+    console.error('Admin list tickets error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+// PUT /api/support/admin/tickets/:id — ответить / закрыть (админ)
+router.put('/admin/tickets/:id', requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { adminReply, status } = req.body;
+
+    if (status !== undefined && !VALID_STATUSES.includes(status)) {
+      return res.status(400).json({ success: false, message: 'Недопустимый статус' });
+    }
+
+    const ticket = await prisma.supportTicket.update({
+      where: { id: Number(id) },
+      data: {
+        ...(adminReply !== undefined && { adminReply }),
+        ...(status !== undefined && { status })
+      }
+    });
+
+    res.json({ success: true, ticket });
+  } catch (err) {
+    console.error('Update ticket error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+export default router;

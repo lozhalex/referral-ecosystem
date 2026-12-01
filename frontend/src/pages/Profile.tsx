@@ -11,7 +11,7 @@ import {
   Wrench, ChevronDown, ChevronRight, Clock, Camera, Square,
   Save, Trophy, Rocket, Hourglass, Mail, ClipboardList,
   CheckCircle2, Home, Car, Building, Ticket,
-  UserPlus, LogOut, HelpCircle, CreditCard
+  UserPlus, LogOut, HelpCircle, Headset, CreditCard
 } from 'lucide-react';
 
 const Profile: React.FC = () => {
@@ -377,6 +377,13 @@ const Profile: React.FC = () => {
           >
             <HelpCircle className="w-5 h-5" />
           </button>
+          <button
+  onClick={() => navigate('/support')}
+  title="Написать в поддержку"
+  className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 border border-white/10 text-white hover:bg-white/10 transition"
+>
+  <Headset className="w-5 h-5" />
+</button>
           <button
             onClick={() => setShowLogoutModal(true)}
             title="Выйти"
@@ -808,20 +815,34 @@ const Profile: React.FC = () => {
       </div>
 
       {/* ===== КНОПКИ УПРАВЛЕНИЯ ===== */}
-      <div className="space-y-3">
-        <button
-          onClick={() => navigate('/change-password')}
-          className="w-full py-3 bg-white/5 text-slate-300 rounded-xl font-medium hover:bg-white/10 transition border border-white/5 text-sm"
-        >
-          Сменить пароль
-        </button>
-        <button
-          onClick={() => setShowLogoutModal(true)}
-          className="w-full py-3 bg-red-500/10 text-red-400 rounded-xl font-medium hover:bg-red-500/20 transition border border-red-500/20 text-sm mt-6"
-        >
-          Выйти из аккаунта
-        </button>
-      </div>
+<div className="space-y-3">
+  <button
+    onClick={() => setShowShareModal(true)}
+    className="w-full py-3 bg-white/5 text-slate-300 rounded-xl font-medium hover:bg-white/10 transition border border-white/5 text-sm flex items-center justify-center gap-2"
+  >
+    <UserPlus className="w-4 h-4" />
+    Поделиться с другом
+  </button>
+  <button
+  onClick={() => navigate('/support')}
+  className="w-full py-3 bg-white/5 text-slate-300 rounded-xl font-medium hover:bg-white/10 transition border border-white/5 text-sm flex items-center justify-center gap-2"
+>
+  <Headset className="w-4 h-4" />
+  Написать в поддержку
+</button>
+  <button
+    onClick={() => navigate('/change-password')}
+    className="w-full py-3 bg-white/5 text-slate-300 rounded-xl font-medium hover:bg-white/10 transition border border-white/5 text-sm"
+  >
+    Сменить пароль
+  </button>
+  <button
+    onClick={() => setShowLogoutModal(true)}
+    className="w-full py-3 bg-red-500/10 text-red-400 rounded-xl font-medium hover:bg-red-500/20 transition border border-red-500/20 text-sm mt-6"
+  >
+    Выйти из аккаунта
+  </button>
+</div>
 
       {/* ===== УВЕДОМЛЕНИЕ О КОПИРОВАНИИ ===== */}
       {copied && (

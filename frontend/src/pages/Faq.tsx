@@ -292,11 +292,11 @@ export default function Faq() {
         <div className="mt-10 text-center">
           <p className="text-sm text-slate-500 mb-3">Не нашли ответ на свой вопрос?</p>
           <button
-            onClick={() => navigate('/profile')}
-            className="px-6 py-3 bg-white/5 text-slate-300 rounded-xl font-medium hover:bg-white/10 transition border border-white/10 text-sm"
-          >
-            Написать в поддержку через профиль
-          </button>
+  onClick={() => navigate('/support')}
+  className="px-6 py-3 bg-white/5 text-slate-300 rounded-xl font-medium hover:bg-white/10 transition border border-white/10 text-sm flex items-center gap-2 mx-auto"
+>
+  Написать в поддержку
+</button>
         </div>
       </div>
     </div>

@@ -11,6 +11,48 @@ export interface ModuleShareTexts {
 }
 
 export const SHARE_TEXTS: Record<string, ModuleShareTexts> = {
+  home: {
+    moduleId: 'home',
+    moduleName: 'Бумеранг',
+    texts: [
+      {
+        id: 'home-rational',
+        tone: 'rational',
+        text: 'Пользуюсь экосистемой «Бумеранг» — кэшбек за ЖКХ, авто и мероприятия. Реферальная система возвращает часть денег. Попробуй, регистрация бесплатная: {link}'
+      },
+      {
+        id: 'home-emotional',
+        tone: 'emotional',
+        text: 'Нашёл крутую штуку — Бумеранг 🎯 Всё в одном: ЖКХ, авто, билеты на события, и кэшбек возвращается. Реально удобно, рекомендую: {link}'
+      },
+      {
+        id: 'home-short',
+        tone: 'short',
+        text: 'Бумеранг — экосистема с кэшбеком. Заходи: {link}'
+      }
+    ]
+  },
+  profile: {
+    moduleId: 'profile',
+    moduleName: 'Бумеранг',
+    texts: [
+      {
+        id: 'profile-rational',
+        tone: 'rational',
+        text: 'Пользуюсь экосистемой «Бумеранг» — кэшбек за ЖКХ, авто и мероприятия. Реферальная система возвращает часть денег. Попробуй, регистрация бесплатная: {link}'
+      },
+      {
+        id: 'profile-emotional',
+        tone: 'emotional',
+        text: 'Нашёл крутую штуку — Бумеранг 🎯 Всё в одном: ЖКХ, авто, билеты на события, и кэшбек возвращается. Реально удобно, рекомендую: {link}'
+      },
+      {
+        id: 'profile-short',
+        tone: 'short',
+        text: 'Бумеранг — экосистема с кэшбеком. Заходи: {link}'
+      }
+    ]
+  },
   auto: {
     moduleId: 'auto',
     moduleName: 'Помощник автомобилиста',
@@ -29,6 +71,27 @@ export const SHARE_TEXTS: Record<string, ModuleShareTexts> = {
         id: 'auto-short',
         tone: 'short',
         text: 'Перестал забывать про ТО — приложение само напоминает 🛠 Попробуй: {link}'
+      }
+    ]
+  },
+  domovoy: {
+    moduleId: 'domovoy',
+    moduleName: 'Домовой',
+    texts: [
+      {
+        id: 'domovoy-rational',
+        tone: 'rational',
+        text: 'Передаю показания счётчиков через «Домовой» в Бумеранге — удобно, и кэшбек капает. Попробуй: {link}'
+      },
+      {
+        id: 'domovoy-emotional',
+        tone: 'emotional',
+        text: 'Забудь про бумажки для ЖКХ! Всё в приложении Бумеранг. Заходи: {link}'
+      },
+      {
+        id: 'domovoy-short',
+        tone: 'short',
+        text: 'Домовой в Бумеранге — ЖКХ без головной боли: {link}'
       }
     ]
   },
@@ -61,5 +124,5 @@ export const getShareTexts = (moduleId: string): ModuleShareTexts | undefined =>
 
 export const getReferralLink = (moduleId: string, phone: string): string => {
   const baseUrl = window.location.origin;
-  return `${baseUrl}/${moduleId}?ref=${encodeURIComponent(phone)}`;
+  return `${baseUrl}/register?ref=${encodeURIComponent(phone)}&from=${moduleId}`;
 };
