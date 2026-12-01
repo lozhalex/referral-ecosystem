@@ -182,12 +182,12 @@ export default function Events() {
                       SOLD OUT
                     </div>
                   )}
-                  <div className="aspect-[2/3] w-full relative bg-slate-800">
-                    {event.posterUrl ? (
-                      <img
-                        src={event.posterUrl}
-                        alt={event.title}
-                        className="w-full h-full object-cover"
+                  <div className="w-full relative bg-slate-800">
+  {event.posterUrl ? (
+    <img
+      src={event.posterUrl}
+      alt={event.title}
+      className="w-full h-auto max-h-[400px] object-contain"
                         onError={(e) => {
                           e.currentTarget.style.display = 'none';
                           e.currentTarget.nextElementSibling?.classList.remove('hidden');
