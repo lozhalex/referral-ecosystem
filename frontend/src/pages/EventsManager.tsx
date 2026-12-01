@@ -459,7 +459,7 @@ export default function EventsManager() {
                     )}
                   </div>
                   <input
-                    type="url"
+                    type="text"
                     value={formData.posterUrl}
                     onChange={(e) => setFormData({ ...formData, posterUrl: e.target.value })}
                     placeholder="Или вставьте URL картинки: https://..."
