@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ShareModal from './ShareModal';
-import { UserPlus, User, LogOut } from 'lucide-react';
+import { UserPlus, User, LogOut, HelpCircle } from 'lucide-react';
 
 interface HeaderProps {
   user: { phone: string; role: string } | null;
@@ -34,29 +34,36 @@ export default function Header({ user, onLogout }: HeaderProps) {
                   <button
                     onClick={() => navigate('/admin')}
                     title="Админ-панель"
-                    className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 hover:bg-white/10 text-white border border-white/10 transition font-bold text-sm"
+                    className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 border border-white/10 text-white hover:bg-white/10 transition"
                   >
-                    А
+                    <span className="text-lg font-bold">А</span>
                   </button>
                 )}
                 <button
                   onClick={() => setShowShareModal(true)}
                   title="Пригласить друга"
-                  className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition"
+                  className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 border border-white/10 text-white hover:bg-white/10 transition"
                 >
                   <UserPlus className="w-5 h-5" />
                 </button>
                 <button
                   onClick={() => navigate('/profile')}
                   title="Профиль"
-                  className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition"
+                  className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 border border-white/10 text-white hover:bg-white/10 transition"
                 >
                   <User className="w-5 h-5" />
                 </button>
                 <button
+                  onClick={() => navigate('/faq')}
+                  title="Частые вопросы"
+                  className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 border border-white/10 text-white hover:bg-white/10 transition"
+                >
+                  <HelpCircle className="w-5 h-5" />
+                </button>
+                <button
                   onClick={onLogout}
                   title="Выйти"
-                  className="w-10 h-10 flex items-center justify-center rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 transition"
+                  className="w-10 h-10 flex items-center justify-center rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 transition"
                 >
                   <LogOut className="w-5 h-5" />
                 </button>

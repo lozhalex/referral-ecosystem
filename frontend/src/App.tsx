@@ -15,6 +15,7 @@ import AutoHelper from './pages/AutoHelper';
 import Domovoy from './pages/Domovoy';
 import Tickets from './pages/Tickets';
 import SmartBenefits from './pages/SmartBenefits';
+import Faq from './pages/Faq';
 import ProtectedRoute from './components/ProtectedRoute';
 import ReferralCapture from './components/ReferralCapture';
 import { ModuleLayout } from './components/layout/ModuleLayout';
@@ -47,7 +48,7 @@ function App() {
         <Route path="/eco" element={<ProjectStub />} />
         <Route path="/dating" element={<ProjectStub />} />
         <Route path="/smart-benefits" element={<SmartBenefits />} />
-
+        <Route path="/faq" element={<Faq />} />
         <Route element={<ProtectedRoute />}>
           <Route
             path="/domovoy/*"

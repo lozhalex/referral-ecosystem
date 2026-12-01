@@ -4,6 +4,7 @@ import { requireAdmin } from '../middleware/requireAdmin';
 import { protectFounder } from '../middleware/protectFounder';
 import { authenticateToken } from '../middleware/authenticateToken'; // 🆕 ДОБАВЛЕНО
 import bcrypt from 'bcryptjs';
+import { protectSelf } from '../middleware/auth';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -1039,6 +1040,62 @@ router.post('/import/events', requireAdmin, async (req: Request, res: Response) 
     res.json({ success: true, message: `Импорт завершён: создано ${created}, обновлено ${updated}` });
   } catch (err) {
     console.error('Import events error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+// ==========================================
+// УПРАВЛЕНИЕ ТАРИФОМ РЦБ (только SUPER_ADMIN)
+// ==========================================
+router.put('/users/:id/rcb-tariff', requireAdmin, protectSelf, async (req: Request, res: Response) => {
+  try {
+    if ((req as any).user!.role !== 'SUPER_ADMIN') {
+      return res.status(403).json({ success: false, message: 'Доступно только супер-администратору' });
+    }
+    const userId = Number(req.params.id);
+    const { rcbTariff } = req.body;
+    const validTariffs = ['none', 'free', 'smart'];
+    if (!validTariffs.includes(rcbTariff)) {
+      return res.status(400).json({ success: false, message: 'Недопустимое значение тарифа' });
+    }
+    const targetUser = await prisma.user.findUnique({ where: { id: userId } });
+    if (!targetUser) return res.status(404).json({ success: false, message: 'Пользователь не найден' });
+    const oldTariff = targetUser.rcbTariff || 'none';
+    await prisma.user.update({
+      where: { id: userId },
+      data: { rcbTariff }
+    });
+    console.log(`[ADMIN ACTION] Super-admin changed rcbTariff of user ${userId} from ${oldTariff} to ${rcbTariff}`);
+    res.json({ success: true, message: `Тариф РЦБ изменён на ${rcbTariff}` });
+  } catch (err) {
+    console.error('Admin rcb-tariff change error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+// ==========================================
+// УПРАВЛЕНИЕ АБОНПЛАТОЙ (только SUPER_ADMIN)
+// ==========================================
+router.put('/users/:id/subscription', requireAdmin, protectSelf, async (req: Request, res: Response) => {
+  try {
+    if ((req as any).user!.role !== 'SUPER_ADMIN') {
+      return res.status(403).json({ success: false, message: 'Доступно только супер-администратору' });
+    }
+    const userId = Number(req.params.id);
+    const { subscriptionPaid } = req.body;
+    if (typeof subscriptionPaid !== 'boolean') {
+      return res.status(400).json({ success: false, message: 'subscriptionPaid должен быть boolean' });
+    }
+    const targetUser = await prisma.user.findUnique({ where: { id: userId } });
+    if (!targetUser) return res.status(404).json({ success: false, message: 'Пользователь не найден' });
+    await prisma.user.update({
+      where: { id: userId },
+      data: { subscriptionPaid }
+    });
+    console.log(`[ADMIN ACTION] Super-admin changed subscriptionPaid of user ${userId} to ${subscriptionPaid}`);
+    res.json({ success: true, message: `Абонплата ${subscriptionPaid ? 'включена' : 'отключена'}` });
+  } catch (err) {
+    console.error('Admin subscription change error:', err);
     res.status(500).json({ success: false, message: 'Ошибка сервера' });
   }
 });

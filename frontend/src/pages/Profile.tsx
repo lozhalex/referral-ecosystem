@@ -11,7 +11,7 @@ import {
   Wrench, ChevronDown, ChevronRight, Clock, Camera, Square,
   Save, Trophy, Rocket, Hourglass, Mail, ClipboardList,
   CheckCircle2, Home, Car, Building, Ticket,
-  UserPlus, LogOut
+  UserPlus, LogOut, HelpCircle, CreditCard
 } from 'lucide-react';
 
 const Profile: React.FC = () => {
@@ -338,6 +338,10 @@ const Profile: React.FC = () => {
   const userPhoneForShare = user?.phone || '';
   const isAdmin = hasRole(user.roles, ['admin', 'SUPER_ADMIN']);
 
+  const rcbTariff = user.rcbTariff || 'none';
+  const rcbTariffLabel = rcbTariff === 'smart' ? 'СМАРТ' : rcbTariff === 'free' ? 'ФРИ' : 'Не активен';
+  const rcbTariffColor = rcbTariff === 'smart' ? 'bg-green-500/20 text-green-300 border-green-500/30' : rcbTariff === 'free' ? 'bg-blue-500/20 text-blue-300 border-blue-500/30' : 'bg-gray-500/20 text-gray-400 border-gray-500/30';
+
   return (
     <div className="min-h-screen p-4 pb-24 max-w-md mx-auto">
       {/* ===== ХЕДЕР ПРОФИЛЯ ===== */}
@@ -367,6 +371,13 @@ const Profile: React.FC = () => {
             <Home className="w-5 h-5" />
           </button>
           <button
+            onClick={() => navigate('/faq')}
+            title="Частые вопросы"
+            className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 border border-white/10 text-white hover:bg-white/10 transition"
+          >
+            <HelpCircle className="w-5 h-5" />
+          </button>
+          <button
             onClick={() => setShowLogoutModal(true)}
             title="Выйти"
             className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 border border-white/10 text-white hover:bg-white/10 transition"
@@ -374,24 +385,39 @@ const Profile: React.FC = () => {
             <LogOut className="w-5 h-5" />
           </button>
         </div>
-        <span className={`text-xs font-bold px-3 py-1.5 rounded-full border ${
-          isPartner(user)
-            ? 'text-neon-green border-neon-green/30 bg-neon-green/10'
-            : 'text-slate-400 border-white/10 bg-white/5'
-        }`}>
-          {isPartner(user) ? 'ПАРТНЕР СМАРТ' : 'БЕСПЛАТНЫЙ УЧАСТНИК'}
-        </span>
       </div>
 
-      {/* ===== АВАТАР + ИМЯ ===== */}
-      <div className="flex items-center gap-4 mb-8">
-        <div className="w-16 h-16 rounded-full bg-gradient-to-br from-neon-purple to-neon-cyan flex items-center justify-center text-white font-bold text-2xl font-display shadow-neon-purple">
-          {user.phone.slice(-2)}
+      {/* ===== АВАТАР + ИМЯ + ТАРИФ ===== */}
+      <div className="flex items-center justify-between mb-8 flex-wrap gap-4">
+        <div className="flex items-center gap-4">
+          <div className="w-16 h-16 rounded-full bg-gradient-to-br from-neon-purple to-neon-cyan flex items-center justify-center text-white font-bold text-2xl font-display shadow-neon-purple">
+            {user.phone.slice(-2)}
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-white font-display">Мой профиль</h1>
+            <p className="text-sm text-slate-400">В системе с {formatDate(user.registeredAt || user.createdAt)}</p>
+          </div>
         </div>
-        <div>
-          <h1 className="text-2xl font-bold text-white font-display">Мой профиль</h1>
-          <p className="text-sm text-slate-400">В системе с {formatDate(user.registeredAt || user.createdAt)}</p>
-        </div>
+        <div className="flex flex-col gap-2">
+  <div className="flex items-center gap-2">
+    <CreditCard className="w-4 h-4 text-cyan-400" />
+    <span className="text-sm text-slate-400">Тариф РЦБ:</span>
+    <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${rcbTariffColor}`}>
+      {rcbTariffLabel}
+    </span>
+  </div>
+  <div className="flex items-center gap-2">
+    <CreditCard className="w-4 h-4 text-cyan-400" />
+    <span className="text-sm text-slate-400">Абонплата:</span>
+    <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${
+      user.subscriptionPaid
+        ? 'bg-green-500/20 text-green-300 border-green-500/30'
+        : 'bg-gray-500/20 text-gray-400 border-gray-500/30'
+    }`}>
+      {user.subscriptionPaid ? 'Включена' : 'Выключена'}
+    </span>
+  </div>
+</div>
       </div>
 
       {/* ===== ТЕЛЕФОН ===== */}

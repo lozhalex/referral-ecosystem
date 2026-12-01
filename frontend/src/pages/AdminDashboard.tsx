@@ -12,6 +12,7 @@ interface User {
   balance: number;
   referralCount: number;
   subscriptionPaid: boolean;
+  rcbTariff?: string;
   createdAt: string;
 }
 
@@ -39,6 +40,12 @@ interface RcbRequest {
   createdAt: string;
 }
 
+interface CurrentUser {
+  userId: number;
+  role: string;
+  phone?: string;
+}
+
 const ROLE_LABELS: { [key: string]: string } = {
   user: 'Пользователь',
   admin: 'Администратор',
@@ -55,6 +62,18 @@ const ROLE_BADGE_CLASS: { [key: string]: string } = {
   cashier: 'bg-blue-500/20 text-blue-300',
   controller: 'bg-indigo-500/20 text-indigo-300',
   service_master: 'bg-cyan-500/20 text-cyan-300'
+};
+
+const RCB_TARIFF_LABELS: { [key: string]: string } = {
+  none: 'Не активен',
+  free: 'Free',
+  smart: 'СМАРТ'
+};
+
+const RCB_TARIFF_BADGE: { [key: string]: string } = {
+  none: 'bg-gray-500/20 text-gray-400',
+  free: 'bg-blue-500/20 text-blue-300',
+  smart: 'bg-green-500/20 text-green-300'
 };
 
 export default function AdminDashboard() {
@@ -87,15 +106,40 @@ export default function AdminDashboard() {
   const [rcbLoading, setRcbLoading] = useState(false);
   const [rcbApprovingId, setRcbApprovingId] = useState<number | null>(null);
 
+  // 🆕 Текущий пользователь (для проверки SUPER_ADMIN)
+  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
+
+  // 🆕 Состояния для управления тарифом РЦБ и абонплатой
+  const [rcbTariffForm, setRcbTariffForm] = useState('none');
+  const [rcbTariffLoading, setRcbTariffLoading] = useState(false);
+  const [subscriptionForm, setSubscriptionForm] = useState(false);
+  const [subscriptionLoading, setSubscriptionLoading] = useState(false);
+
   const token = localStorage.getItem('token');
 
   useEffect(() => {
     if (!token) { navigate('/login'); return; }
+    loadCurrentUser();
     if (activeTab === 'users') loadUsers();
     else if (activeTab === 'logs') loadLogs();
     else if (activeTab === 'rcb') loadRcbRequests();
     loadAlerts();
   }, [token, navigate, activeTab]);
+
+  const loadCurrentUser = async () => {
+    try {
+      const res = await apiClient.get('/api/auth/me');
+      if (res.data.success) {
+        setCurrentUser({
+          userId: res.data.user.id,
+          role: res.data.user.role,
+          phone: res.data.user.phone
+        });
+      }
+    } catch (err) {
+      console.error('Failed to load current user:', err);
+    }
+  };
 
   const loadUsers = async (phone?: string) => {
     setLoading(true); setError('');
@@ -154,6 +198,8 @@ export default function AdminDashboard() {
     try {
       const response = await apiClient.get(`/api/admin/users/${userId}`);
       setSelectedUser(response.data.user);
+      setRcbTariffForm(response.data.user.rcbTariff || 'none');
+      setSubscriptionForm(!!response.data.user.subscriptionPaid);
     } catch (err: any) { setError(err.response?.data?.message || 'Ошибка загрузки деталей'); }
   };
 
@@ -217,22 +263,50 @@ export default function AdminDashboard() {
     finally { setResetLoading(false); }
   };
 
-  const handleToggleMembership = async () => {
+  // 🆕 Сохранение тарифа РЦБ
+  const handleRcbTariffSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!selectedUser) return;
-    const isCurrentlyPaid = selectedUser.subscriptionPaid;
-    const confirmMessage = isCurrentlyPaid
-      ? `⚠️ ВНИМАНИЕ! Вы точно хотите изменить статус пользователя ${selectedUser.phone} на БЕСПЛАТНЫЙ?`
-      : `Переключить пользователя ${selectedUser.phone} в статус ПЛАТНЫЙ участник?`;
-    if (!window.confirm(confirmMessage)) return;
+    if (currentUser?.userId === selectedUser.id) {
+      return alert('Нельзя изменить настройки собственного аккаунта');
+    }
+    setRcbTariffLoading(true);
     try {
-      const response = await apiClient.post(`/api/admin/membership/${selectedUser.id}/toggle`, {});
-      if (response.data.success) {
-        alert(response.data.message);
+      const res = await apiClient.put(`/api/admin/users/${selectedUser.id}/rcb-tariff`, { rcbTariff: rcbTariffForm });
+      if (res.data.success) {
+        alert(res.data.message);
         await loadUserDetail(selectedUser.id);
         loadUsers();
         loadLogs();
       }
-    } catch (err: any) { alert(err.response?.data?.message || 'Ошибка при смене статуса участия'); }
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Ошибка при изменении тарифа РЦБ');
+    } finally {
+      setRcbTariffLoading(false);
+    }
+  };
+
+  // 🆕 Сохранение абонплаты
+  const handleSubscriptionSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedUser) return;
+    if (currentUser?.userId === selectedUser.id) {
+      return alert('Нельзя изменить настройки собственного аккаунта');
+    }
+    setSubscriptionLoading(true);
+    try {
+      const res = await apiClient.put(`/api/admin/users/${selectedUser.id}/subscription`, { subscriptionPaid: subscriptionForm });
+      if (res.data.success) {
+        alert(res.data.message);
+        await loadUserDetail(selectedUser.id);
+        loadUsers();
+        loadLogs();
+      }
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Ошибка при изменении абонплаты');
+    } finally {
+      setSubscriptionLoading(false);
+    }
   };
 
   const handleExportLogs = async () => {
@@ -289,6 +363,8 @@ export default function AdminDashboard() {
 
   const formatDate = (dateString: string) => new Date(dateString).toLocaleDateString('ru-RU');
   const formatDateTime = (dateString: string) => new Date(dateString).toLocaleString('ru-RU');
+
+  const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
 
   if (!token) return null;
 
@@ -363,7 +439,8 @@ export default function AdminDashboard() {
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">ID</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Телефон</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Роль</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">💳 Статус</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Тариф РЦБ</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Абонплата</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Баланс</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Рефералы</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Дата</th>
@@ -371,7 +448,7 @@ export default function AdminDashboard() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/5">
-                    {loading ? <tr><td colSpan={8} className="px-6 py-4 text-center text-gray-500">Загрузка...</td></tr> : users.length === 0 ? <tr><td colSpan={8} className="px-6 py-4 text-center text-gray-500">Не найдено</td></tr> : users.map((user) => (
+                    {loading ? <tr><td colSpan={9} className="px-6 py-4 text-center text-gray-500">Загрузка...</td></tr> : users.length === 0 ? <tr><td colSpan={9} className="px-6 py-4 text-center text-gray-500">Не найдено</td></tr> : users.map((user) => (
                       <tr key={user.id} className="hover:bg-white/5 transition">
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">{user.id}</td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300 font-mono">{user.phone}</td>
@@ -381,7 +458,16 @@ export default function AdminDashboard() {
                           </span>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
-                          {user.subscriptionPaid ? <span className="px-2 py-1 text-xs font-semibold rounded-full bg-green-500/20 text-green-300">✅ Платный</span> : <span className="px-2 py-1 text-xs font-semibold rounded-full bg-gray-500/20 text-gray-400">⚪ Бесплатный</span>}
+                          <span className={`px-2 py-1 text-xs font-semibold rounded-full ${RCB_TARIFF_BADGE[user.rcbTariff || 'none'] || RCB_TARIFF_BADGE.none}`}>
+                            {RCB_TARIFF_LABELS[user.rcbTariff || 'none'] || 'Не активен'}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          {user.subscriptionPaid ? (
+                            <span className="px-2 py-1 text-xs font-semibold rounded-full bg-green-500/20 text-green-300">✅ Включена</span>
+                          ) : (
+                            <span className="px-2 py-1 text-xs font-semibold rounded-full bg-gray-500/20 text-gray-400">⚪ Выключена</span>
+                          )}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">{user.balance} ₽</td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">{user.referralCount}</td>
@@ -502,18 +588,84 @@ export default function AdminDashboard() {
                       </span>
                     </p>
                   </div>
-                  <div><label className="text-sm font-medium text-gray-400">💳 Статус участия</label><p className="text-gray-100">{selectedUser.subscriptionPaid ? '✅ Платный участник' : '⚪ Бесплатный участник'}</p></div>
+
+                  {/* 🆕 Управление тарифом РЦБ (только SUPER_ADMIN) */}
+                  {isSuperAdmin && (
+                    <div className="bg-slate-800/50 border border-white/10 rounded-lg p-4">
+                      <label className="text-sm font-medium text-gray-400 block mb-2">Тариф РЦБ</label>
+                      {currentUser?.userId === selectedUser.id ? (
+                        <div className="text-sm text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-3">
+                          ⚠️ Это ваш собственный аккаунт. Значения заблокированы: <strong>СМАРТ</strong> + абонплата <strong>включена</strong>.
+                        </div>
+                      ) : (
+                        <form onSubmit={handleRcbTariffSubmit} className="flex gap-2">
+                          <select
+                            value={rcbTariffForm}
+                            onChange={(e) => setRcbTariffForm(e.target.value)}
+                            className="flex-1 px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none"
+                          >
+                            <option value="none">none — Не активен</option>
+                            <option value="free">free — Free</option>
+                            <option value="smart">smart — СМАРТ</option>
+                          </select>
+                          <button
+                            type="submit"
+                            disabled={rcbTariffLoading}
+                            className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 font-medium"
+                          >
+                            {rcbTariffLoading ? '...' : 'Сохранить'}
+                          </button>
+                        </form>
+                      )}
+                    </div>
+                  )}
+
+                  {/* 🆕 Управление абонплатой (только SUPER_ADMIN) */}
+                  {isSuperAdmin && (
+                    <div className="bg-slate-800/50 border border-white/10 rounded-lg p-4">
+                      <label className="text-sm font-medium text-gray-400 block mb-2">Абонплата</label>
+                      {currentUser?.userId === selectedUser.id ? (
+                        <div className="text-sm text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-3">
+                          ⚠️ Это ваш собственный аккаунт. Значения заблокированы: <strong>СМАРТ</strong> + абонплата <strong>включена</strong>.
+                        </div>
+                      ) : (
+                        <form onSubmit={handleSubscriptionSubmit} className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setSubscriptionForm(!subscriptionForm)}
+                            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                              subscriptionForm ? 'bg-green-600' : 'bg-slate-700'
+                            }`}
+                          >
+                            <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                              subscriptionForm ? 'translate-x-6' : 'translate-x-1'
+                            }`} />
+                          </button>
+                          <span className="text-sm text-gray-300">
+                            {subscriptionForm ? '✅ Включена' : '⚪ Выключена'}
+                          </span>
+                          <button
+                            type="submit"
+                            disabled={subscriptionLoading}
+                            className="ml-auto px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 font-medium"
+                          >
+                            {subscriptionLoading ? '...' : 'Сохранить'}
+                          </button>
+                        </form>
+                      )}
+                    </div>
+                  )}
+
                   <div><label className="text-sm font-medium text-gray-400">Баланс</label><p className="text-gray-100">{selectedUser.balance} ₽</p></div>
                   <div><label className="text-sm font-medium text-gray-400">Дата регистрации</label><p className="text-gray-100">{formatDate(selectedUser.createdAt)}</p></div>
+
                   <div className="pt-4 border-t border-white/10 grid grid-cols-2 gap-3">
                     <button onClick={() => setShowAdjustModal(true)} className="py-2 px-4 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition font-medium flex items-center justify-center gap-2">💰 Баланс</button>
                     <button onClick={() => setShowMoveModal(true)} className="py-2 px-4 bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition font-medium flex items-center justify-center gap-2">🔄 Реферер</button>
                     <button onClick={() => { setRoleForm({ role: selectedUser.role }); setShowRoleModal(true); }} className="py-2 px-4 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition font-medium flex items-center justify-center gap-2">🛡️ Роль</button>
                     <button onClick={handleResetPassword} disabled={resetLoading} className="py-2 px-4 bg-red-600 text-white rounded-lg hover:bg-red-700 transition font-medium flex items-center justify-center gap-2 disabled:opacity-50">{resetLoading ? 'Сброс...' : '🔑 Сброс пароля'}</button>
-                    <button onClick={handleToggleMembership} className={`py-2 px-4 rounded-lg transition font-medium flex items-center justify-center gap-2 col-span-2 ${selectedUser.subscriptionPaid ? 'bg-slate-700 text-gray-300 hover:bg-slate-600' : 'bg-green-600 text-white hover:bg-green-700'}`}>
-                      {selectedUser.subscriptionPaid ? '⬇️ Сделать бесплатным' : '⬆️ Сделать платным'}
-                    </button>
                   </div>
+
                   <div><label className="text-sm font-medium text-gray-400">Текущий пригласитель</label><p className="text-gray-100">{selectedUser.referredBy ? `${selectedUser.referredBy.phone} (ID: ${selectedUser.referredBy.id})` : 'Нет (корневой)'}</p></div>
                   <div>
                     <label className="text-sm font-medium text-gray-400 mb-2 block">Рефералы ({selectedUser.referrals.length})</label>

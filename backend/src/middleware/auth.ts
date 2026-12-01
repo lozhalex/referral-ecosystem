@@ -75,3 +75,24 @@ export function superAdminMiddleware(req: Request, res: Response, next: NextFunc
   }
   next();
 }
+
+/**
+ * Middleware для защиты от изменения своего аккаунта
+ * Должен использоваться ПОСЛЕ authMiddleware
+ */
+export function protectSelf(req: Request, res: Response, next: NextFunction) {
+  if (!req.user) {
+    return res.status(401).json({
+      success: false,
+      message: 'Требуется авторизация'
+    });
+  }
+  const targetUserId = Number(req.params.id);
+  if (req.user.userId === targetUserId) {
+    return res.status(403).json({
+      success: false,
+      message: 'Нельзя изменить настройки собственного аккаунта'
+    });
+  }
+  next();
+}

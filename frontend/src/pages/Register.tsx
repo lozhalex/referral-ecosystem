@@ -41,7 +41,7 @@ const Register: React.FC = () => {
 
   const redirectFromSession = sessionStorage.getItem('pending_redirect') || '';
   const redirectFromStorage = localStorage.getItem('redirectAfterLogin') || '';
-  const pendingRedirect = redirectFromSession || redirectFromStorage || '/profile';
+  const pendingRedirect = redirectFromSession || redirectFromStorage || '/';
 
   const isRefLocked = refFromUrl.length === 11;
   const refSource = refFromUrl ? 'url' : refFromSession ? 'session' : refFromStorage ? 'storage' : null;

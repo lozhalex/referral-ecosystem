@@ -27,7 +27,7 @@ const Login: React.FC = () => {
           localStorage.removeItem('redirectAfterLogin');
           navigate(redirectPath);
         } else {
-          navigate('/profile');
+          navigate('/');
         }
       }
     } catch (err: any) {
