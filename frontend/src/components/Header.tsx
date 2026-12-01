@@ -12,6 +12,7 @@ export default function Header({ user, onLogout }: HeaderProps) {
   const navigate = useNavigate();
   const [showShareModal, setShowShareModal] = useState(false);
   const isAdmin = user?.role === 'admin' || user?.role === 'SUPER_ADMIN';
+  const isEventOrganizer = user?.role === 'event_organizer';
 
   return (
     <header className="glass border-b border-white/10 sticky top-0 z-40 backdrop-blur-xl bg-dark-800/80">
@@ -37,6 +38,15 @@ export default function Header({ user, onLogout }: HeaderProps) {
                     className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 border border-white/10 text-white hover:bg-white/10 transition"
                   >
                     <span className="text-lg font-bold">А</span>
+                  </button>
+                )}
+                {isEventOrganizer && (
+                  <button
+                    onClick={() => navigate('/events-manager')}
+                    title="Управление мероприятиями"
+                    className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 border border-white/10 text-white hover:bg-white/10 transition"
+                  >
+                    🎟️
                   </button>
                 )}
                 <button

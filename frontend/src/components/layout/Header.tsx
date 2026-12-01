@@ -52,7 +52,7 @@ export function Header({ module, showBack = false }: HeaderProps) {
           title="На главную Бумеранг"
         >
           <img
-            src="/bumi/pose-1.png"
+            src="/bumi/pose-1.svg"
             alt="Буми"
             className="w-8 h-8"
             onError={(e) => {
@@ -67,7 +67,6 @@ export function Header({ module, showBack = false }: HeaderProps) {
           </span>
         </button>
       </div>
-
       <button
         onClick={handleSettings}
         className="text-gray-300 hover:text-white transition"

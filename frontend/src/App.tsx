@@ -19,6 +19,7 @@ import Faq from './pages/Faq';
 import ProtectedRoute from './components/ProtectedRoute';
 import ReferralCapture from './components/ReferralCapture';
 import { ModuleLayout } from './components/layout/ModuleLayout';
+import EventsManager from './pages/EventsManager';
 
 const HomeRouter = () => {
   const token = localStorage.getItem('token');
@@ -50,6 +51,10 @@ function App() {
         <Route path="/smart-benefits" element={<SmartBenefits />} />
         <Route path="/faq" element={<Faq />} />
         <Route element={<ProtectedRoute />}>
+          <Route 
+            path="/events-manager" 
+            element={<EventsManager />}
+          />
           <Route
             path="/domovoy/*"
             element={

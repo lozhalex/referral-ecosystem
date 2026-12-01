@@ -44,7 +44,6 @@ export default function AdminEvents() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-
   const [showForm, setShowForm] = useState(false);
   const [editingEvent, setEditingEvent] = useState<Event | null>(null);
   const [formData, setFormData] = useState({
@@ -58,14 +57,13 @@ export default function AdminEvents() {
     isFree: false,
     maxTickets: ''
   });
-
   const [selectedEventId, setSelectedEventId] = useState<number | null>(null);
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
-
   const [showTicketsModal, setShowTicketsModal] = useState(false);
   const [ticketsEvent, setTicketsEvent] = useState<Event | null>(null);
   const [ticketsList, setTicketsList] = useState<TicketInfo[]>([]);
   const [ticketsLoading, setTicketsLoading] = useState(false);
+  const [posterUploadLoading, setPosterUploadLoading] = useState(false);
 
   useEffect(() => {
     loadData();
@@ -146,6 +144,47 @@ export default function AdminEvents() {
       }
     } catch (err: any) {
       setError(err.response?.data?.message || 'Ошибка при сохранении');
+    }
+  };
+
+  // 🆕 Загрузка картинки мероприятия
+  const handlePosterUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !editingEvent) return;
+    setPosterUploadLoading(true);
+    setError('');
+    try {
+      const formDataUpload = new FormData();
+      formDataUpload.append('poster', file);
+      const res = await apiClient.post(`/api/events/${editingEvent.id}/poster`, formDataUpload, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      if (res.data.success) {
+        setFormData({ ...formData, posterUrl: res.data.posterUrl });
+        setSuccess('✅ Картинка загружена!');
+        setTimeout(() => setSuccess(''), 3000);
+      }
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Ошибка загрузки картинки');
+    } finally {
+      setPosterUploadLoading(false);
+      if (e.target) e.target.value = '';
+    }
+  };
+
+  // 🆕 Удаление картинки мероприятия
+  const handlePosterDelete = async () => {
+    if (!editingEvent) return;
+    if (!confirm('Удалить картинку мероприятия?')) return;
+    try {
+      const res = await apiClient.delete(`/api/events/${editingEvent.id}/poster`);
+      if (res.data.success) {
+        setFormData({ ...formData, posterUrl: '' });
+        setSuccess('✅ Картинка удалена!');
+        setTimeout(() => setSuccess(''), 3000);
+      }
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Ошибка удаления картинки');
     }
   };
 
@@ -374,7 +413,6 @@ export default function AdminEvents() {
                   />
                 </div>
               </div>
-
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-800/30 border border-white/5 rounded-lg p-4">
                 <div className="flex items-center gap-3">
                   <input
@@ -403,27 +441,52 @@ export default function AdminEvents() {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-400 mb-1">URL афиши (необязательно)</label>
-                <input
-                  type="url"
-                  value={formData.posterUrl}
-                  onChange={(e) => setFormData({ ...formData, posterUrl: e.target.value })}
-                  placeholder="https://example.com/poster.jpg"
-                  className="w-full px-4 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none"
-                />
-                {formData.posterUrl && (
-                  <div className="mt-2">
-                    <p className="text-xs text-gray-500 mb-1">Предпросмотр:</p>
-                    <img
-                      src={formData.posterUrl}
-                      alt="Preview"
-                      className="h-40 w-auto max-w-full rounded-lg border border-white/10 object-contain bg-gradient-to-br from-slate-800 to-slate-900"
-                      onError={(e) => (e.currentTarget.style.display = 'none')}
+              {/* 🆕 Загрузка афиши */}
+              <div className="bg-slate-800/30 border border-white/5 rounded-lg p-4">
+                <label className="block text-sm font-medium text-gray-400 mb-2">Афиша мероприятия</label>
+                <div className="space-y-3">
+                  {/* Загрузка файла */}
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handlePosterUpload}
+                      disabled={!editingEvent || posterUploadLoading}
+                      className="flex-1 px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-purple-500/20 file:text-purple-300 hover:file:bg-purple-500/30 disabled:opacity-50"
                     />
+                    {formData.posterUrl && (
+                      <button
+                        type="button"
+                        onClick={handlePosterDelete}
+                        className="px-3 py-2 bg-red-500/20 text-red-300 rounded-lg hover:bg-red-500/30 transition text-sm"
+                      >
+                        Удалить
+                      </button>
+                    )}
                   </div>
-                )}
+                  {/* Или URL */}
+                  <input
+                    type="url"
+                    value={formData.posterUrl}
+                    onChange={(e) => setFormData({ ...formData, posterUrl: e.target.value })}
+                    placeholder="Или вставьте URL картинки: https://..."
+                    className="w-full px-4 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none"
+                  />
+                  {/* Превью */}
+                  {formData.posterUrl && (
+                    <div className="mt-2">
+                      <p className="text-xs text-gray-500 mb-1">Предпросмотр:</p>
+                      <img
+                        src={formData.posterUrl}
+                        alt="Preview"
+                        className="h-40 w-auto max-w-full rounded-lg border border-white/10 object-contain bg-gradient-to-br from-slate-800 to-slate-900"
+                        onError={(e) => (e.currentTarget.style.display = 'none')}
+                      />
+                    </div>
+                  )}
+                </div>
               </div>
+
               <div className="flex gap-3 pt-2">
                 <button
                   type="button"
@@ -450,7 +513,6 @@ export default function AdminEvents() {
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {filteredEvents.map(event => {
-              // 🔧 ИСПРАВЛЕНО: maxTickets = 0 означает безлимит, SOLD OUT только когда ticketsCount >= maxTickets
               const isSoldOut = event.maxTickets !== null && event.maxTickets !== undefined && event.maxTickets > 0 && event.ticketsCount >= event.maxTickets;
               const remaining = event.maxTickets !== null && event.maxTickets !== undefined && event.maxTickets > 0
                 ? event.maxTickets - event.ticketsCount
@@ -496,7 +558,6 @@ export default function AdminEvents() {
                     <h3 className="font-bold text-gray-100 text-sm mb-1 line-clamp-2">{event.title}</h3>
                     <p className="text-xs text-gray-400 mb-1">📍 {event.location || 'Не указано'}</p>
                     <p className="text-xs text-cyan-400 mb-2">📅 {formatDate(event.eventDate)}</p>
-                    {/* 🔧 ИСПРАВЛЕНО: показываем счётчик только если maxTickets > 0 */}
                     {remaining !== null && (
                       <p className={`text-xs mb-2 font-medium ${isSoldOut ? 'text-red-400' : 'text-green-400'}`}>
                         {isSoldOut ? '❌ Мест нет' : `🎫 Осталось: ${remaining}`}
@@ -658,7 +719,6 @@ export default function AdminEvents() {
                 ✕
               </button>
             </div>
-
             {ticketsLoading ? (
               <p className="text-gray-400 text-center py-8">Загрузка...</p>
             ) : ticketsList.length === 0 ? (
