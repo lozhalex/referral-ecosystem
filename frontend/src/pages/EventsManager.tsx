@@ -38,6 +38,14 @@ interface TicketInfo {
 
 export default function EventsManager() {
   const navigate = useNavigate();
+
+  // 🆕 Helper для конвертации ISO → локальное время браузера (без сдвига таймзоны)
+  const toDatetimeLocal = (iso: string) => {
+    const d = new Date(iso);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
   const [activeTab, setActiveTab] = useState<'active' | 'completed'>('active');
   const [events, setEvents] = useState<Event[]>([]);
   const [users, setUsers] = useState<User[]>([]);
@@ -105,7 +113,7 @@ export default function EventsManager() {
       title: event.title,
       description: event.description || '',
       location: event.location || '',
-      eventDate: new Date(event.eventDate).toISOString().slice(0, 16),
+      eventDate: toDatetimeLocal(event.eventDate),
       cashbackAmount: event.cashbackAmount,
       referrerBonus: event.referrerBonus,
       posterUrl: event.posterUrl || '',
@@ -122,6 +130,7 @@ export default function EventsManager() {
     try {
       const submitData = {
         ...formData,
+        eventDate: formData.eventDate ? new Date(formData.eventDate).toISOString() : formData.eventDate,
         cashbackAmount: Number(formData.cashbackAmount),
         referrerBonus: Number(formData.referrerBonus),
         maxTickets: formData.maxTickets === '' ? null : Number(formData.maxTickets)
@@ -580,7 +589,6 @@ export default function EventsManager() {
         )}
       </div>
 
-      {/* Модалка контролёров */}
       {selectedEventId !== null && (
         <div
           className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4"
@@ -687,7 +695,6 @@ export default function EventsManager() {
         </div>
       )}
 
-      {/* Модалка билетов */}
       {showTicketsModal && ticketsEvent && (
         <div
           className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4"

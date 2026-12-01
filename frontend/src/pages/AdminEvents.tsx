@@ -38,6 +38,14 @@ interface TicketInfo {
 
 export default function AdminEvents() {
   const navigate = useNavigate();
+
+  // 🆕 Helper для конвертации ISO → локальное время браузера (без сдвига таймзоны)
+  const toDatetimeLocal = (iso: string) => {
+    const d = new Date(iso);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
   const [activeTab, setActiveTab] = useState<'active' | 'completed'>('active');
   const [events, setEvents] = useState<Event[]>([]);
   const [users, setUsers] = useState<User[]>([]);
@@ -106,7 +114,7 @@ export default function AdminEvents() {
       title: event.title,
       description: event.description || '',
       location: event.location || '',
-      eventDate: new Date(event.eventDate).toISOString().slice(0, 16),
+      eventDate: toDatetimeLocal(event.eventDate),
       cashbackAmount: event.cashbackAmount,
       referrerBonus: event.referrerBonus,
       posterUrl: event.posterUrl || '',
@@ -123,6 +131,7 @@ export default function AdminEvents() {
     try {
       const submitData = {
         ...formData,
+        eventDate: formData.eventDate ? new Date(formData.eventDate).toISOString() : formData.eventDate,
         cashbackAmount: Number(formData.cashbackAmount),
         referrerBonus: Number(formData.referrerBonus),
         maxTickets: formData.maxTickets === '' ? null : Number(formData.maxTickets)
@@ -147,7 +156,6 @@ export default function AdminEvents() {
     }
   };
 
-  // 🆕 Загрузка картинки мероприятия
   const handlePosterUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !editingEvent) return;
@@ -172,7 +180,6 @@ export default function AdminEvents() {
     }
   };
 
-  // 🆕 Удаление картинки мероприятия
   const handlePosterDelete = async () => {
     if (!editingEvent) return;
     if (!confirm('Удалить картинку мероприятия?')) return;
@@ -441,11 +448,10 @@ export default function AdminEvents() {
                 </div>
               </div>
 
-              {/* 🆕 Загрузка афиши */}
+              {/* Загрузка афиши */}
               <div className="bg-slate-800/30 border border-white/5 rounded-lg p-4">
                 <label className="block text-sm font-medium text-gray-400 mb-2">Афиша мероприятия</label>
                 <div className="space-y-3">
-                  {/* Загрузка файла */}
                   <div className="flex items-center gap-3">
                     <input
                       type="file"
@@ -464,7 +470,6 @@ export default function AdminEvents() {
                       </button>
                     )}
                   </div>
-                  {/* Или URL */}
                   <input
                     type="text"
                     value={formData.posterUrl}
@@ -472,7 +477,6 @@ export default function AdminEvents() {
                     placeholder="Или вставьте URL картинки: https://..."
                     className="w-full px-4 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none"
                   />
-                  {/* Превью */}
                   {formData.posterUrl && (
                     <div className="mt-2">
                       <p className="text-xs text-gray-500 mb-1">Предпросмотр:</p>
