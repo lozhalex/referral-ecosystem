@@ -249,4 +249,19 @@ router.delete('/:id/poster', requireEventsAdmin, async (req: Request, res: Respo
   }
 });
 
+// GET /api/events/users — список пользователей для назначения контролёров
+// Доступно: admin, SUPER_ADMIN, event_organizer
+router.get('/users', requireEventsAdmin, async (req: Request, res: Response) => {
+  try {
+    const users = await prisma.user.findMany({
+      select: { id: true, phone: true, role: true },
+      orderBy: { phone: 'asc' }
+    });
+    res.json({ success: true, users });
+  } catch (err) {
+    console.error('Events users list error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
 export default router;

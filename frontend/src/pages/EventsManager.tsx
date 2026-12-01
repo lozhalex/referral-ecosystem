@@ -72,7 +72,7 @@ export default function EventsManager() {
     try {
       const [eventsRes, usersRes] = await Promise.all([
         apiClient.get('/api/events'),
-        apiClient.get('/api/admin/users')
+        apiClient.get('/api/events/users')
       ]);
       if (eventsRes.data.success) setEvents(eventsRes.data.events);
       if (usersRes.data.success) setUsers(usersRes.data.users);
