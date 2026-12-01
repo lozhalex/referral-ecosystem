@@ -2,6 +2,23 @@ import { Router, Request, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { requireAdmin } from '../middleware/requireAdmin';
 import { authenticateToken } from '../middleware/authenticateToken';
+import multer from 'multer';
+import fs from 'fs';
+import path from 'path';
+import sharp from 'sharp';
+import { requireEventsAdmin } from '../middleware/requireAdmin';
+
+const UPLOADS_DIR = path.join(__dirname, '../../uploads/events');
+if (!fs.existsSync(UPLOADS_DIR)) fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    if (['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) cb(null, true);
+    else cb(new Error('Только JPG, PNG или WebP'));
+  },
+});
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -48,7 +65,7 @@ router.get('/', async (req: Request, res: Response) => {
 });
 
 // POST /api/events — создание мероприятия (только admin)
-router.post('/', requireAdmin, async (req: Request, res: Response) => {
+router.post('/', requireEventsAdmin, async (req: Request, res: Response) => {
   try {
     const { title, description, location, eventDate, cashbackAmount, referrerBonus, posterUrl, isFree, maxTickets } = req.body;
     if (!title || !eventDate) {
@@ -75,7 +92,7 @@ router.post('/', requireAdmin, async (req: Request, res: Response) => {
 });
 
 // 🆕 PUT /api/events/:id — редактирование мероприятия (только admin)
-router.put('/:id', requireAdmin, async (req: Request, res: Response) => {
+router.put('/:id', requireEventsAdmin, async (req: Request, res: Response) => {
   try {
     const eventId = Number(req.params.id);
     const { title, description, location, eventDate, cashbackAmount, referrerBonus, posterUrl, isFree, maxTickets } = req.body;
@@ -102,7 +119,7 @@ router.put('/:id', requireAdmin, async (req: Request, res: Response) => {
 });
 
 // POST /api/events/:id/controllers — назначение контролера
-router.post('/:id/controllers', requireAdmin, async (req: Request, res: Response) => {
+router.post('/:id/controllers', requireEventsAdmin, async (req: Request, res: Response) => {
   try {
     const eventId = Number(req.params.id);
     const { userId } = req.body;
@@ -134,7 +151,7 @@ router.post('/:id/controllers', requireAdmin, async (req: Request, res: Response
 });
 
 // DELETE /api/events/:eventId/controllers/:userId
-router.delete('/:eventId/controllers/:userId', requireAdmin, async (req: Request, res: Response) => {
+router.delete('/:eventId/controllers/:userId', requireEventsAdmin, async (req: Request, res: Response) => {
   try {
     const eventId = Number(req.params.eventId);
     const userId = Number(req.params.userId);
@@ -150,6 +167,85 @@ router.delete('/:eventId/controllers/:userId', requireAdmin, async (req: Request
     }
     console.error('❌ Event controller delete error:', err);
     res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+// ==========================================
+// ЗАГРУЗКА КАРТИНОК МЕРОПРИЯТИЙ
+// ==========================================
+
+// POST /api/events/:id/poster — загрузка афиши
+router.post('/:id/poster', requireEventsAdmin, upload.single('poster'), async (req: Request, res: Response) => {
+  try {
+    const eventId = Number(req.params.id);
+    const event = await prisma.event.findUnique({ where: { id: eventId } });
+    if (!event) return res.status(404).json({ success: false, message: 'Мероприятие не найдено' });
+
+    if (!req.file) return res.status(400).json({ success: false, message: 'Файл не загружен' });
+
+    // Сжатие через sharp
+    let compressed = await sharp(req.file.buffer)
+      .rotate()
+      .resize(800, 1200, { fit: 'inside', withoutEnlargement: true })
+      .jpeg({ quality: 85 })
+      .toBuffer();
+
+    // Если всё ещё больше 1MB — уменьшаем качество
+    let quality = 85;
+    while (compressed.length > 1024 * 1024 && quality > 30) {
+      quality -= 10;
+      compressed = await sharp(req.file.buffer)
+        .rotate()
+        .resize(800, 1200, { fit: 'inside', withoutEnlargement: true })
+        .jpeg({ quality })
+        .toBuffer();
+    }
+
+    // Удаляем старую картинку если есть
+    if (event.posterUrl) {
+      const oldPath = path.join(UPLOADS_DIR, path.basename(event.posterUrl));
+      if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
+    }
+
+    // Сохраняем файл
+    const filename = `event-${eventId}-${Date.now()}.jpg`;
+    fs.writeFileSync(path.join(UPLOADS_DIR, filename), compressed);
+
+    // Обновляем URL в БД
+    const posterUrl = `/uploads/events/${filename}`;
+    await prisma.event.update({
+      where: { id: eventId },
+      data: { posterUrl }
+    });
+
+    res.json({ success: true, posterUrl });
+  } catch (err) {
+    console.error('Event poster upload error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка загрузки картинки' });
+  }
+});
+
+// DELETE /api/events/:id/poster — удаление афиши
+router.delete('/:id/poster', requireEventsAdmin, async (req: Request, res: Response) => {
+  try {
+    const eventId = Number(req.params.id);
+    const event = await prisma.event.findUnique({ where: { id: eventId } });
+    if (!event) return res.status(404).json({ success: false, message: 'Мероприятие не найдено' });
+
+    if (event.posterUrl) {
+      const filePath = path.join(UPLOADS_DIR, path.basename(event.posterUrl));
+      if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+    }
+
+    await prisma.event.update({
+      where: { id: eventId },
+      data: { posterUrl: null }
+    });
+
+    res.json({ success: true, message: 'Картинка удалена' });
+  } catch (err) {
+    console.error('Event poster delete error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка удаления картинки' });
   }
 });
 

@@ -52,7 +52,8 @@ const ROLE_LABELS: { [key: string]: string } = {
   SUPER_ADMIN: 'Супер-админ',
   cashier: 'Кассир',
   controller: 'Контроллер',
-  service_master: 'Сервисмен СТО'
+  service_master: 'Сервисмен СТО',
+  event_organizer: 'Организатор мероприятий'
 };
 
 const ROLE_BADGE_CLASS: { [key: string]: string } = {
@@ -61,7 +62,8 @@ const ROLE_BADGE_CLASS: { [key: string]: string } = {
   SUPER_ADMIN: 'bg-red-500/20 text-red-300',
   cashier: 'bg-blue-500/20 text-blue-300',
   controller: 'bg-indigo-500/20 text-indigo-300',
-  service_master: 'bg-cyan-500/20 text-cyan-300'
+  service_master: 'bg-cyan-500/20 text-cyan-300',
+  event_organizer: 'bg-pink-500/20 text-pink-300'
 };
 
 const RCB_TARIFF_LABELS: { [key: string]: string } = {
@@ -739,6 +741,7 @@ export default function AdminDashboard() {
                     <option value="cashier">cashier — Кассир</option>
                     <option value="controller">controller — Контроллер</option>
                     <option value="service_master">service_master — Сервисмен СТО</option>
+                    <option value="event_organizer">event_organizer — Организатор мероприятий</option>
                   </select>
                 </div>
                 <div className="flex gap-3 pt-2">

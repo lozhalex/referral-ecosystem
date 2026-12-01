@@ -172,7 +172,7 @@ router.put('/users/:id/role', requireAdmin, protectFounder, async (req: Request,
     const userId = Number(req.params.id);
     const { role } = req.body;
     const adminId = (req as any).user!.userId;
-    const validRoles = ['user', 'admin', 'controller', 'SUPER_ADMIN', 'partner', 'service_master'];
+    const validRoles = ['user', 'admin', 'controller', 'SUPER_ADMIN', 'partner', 'service_master', 'event_organizer'];
     if (!validRoles.includes(role)) {
       return res.status(400).json({ success: false, message: 'Недопустимая роль.' });
     }

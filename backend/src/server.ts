@@ -67,13 +67,17 @@ app.use(csrfProtection);
 
 const authLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 5,
+  max: 30,
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, message: 'Слишком много попыток. Попробуйте позже.' }
 });
 
-app.use('/api/auth', authLimiter, authRoutes);
+// Rate limiter только для login/register, не для /me
+app.use('/api/auth', (req, res, next) => {
+  if (req.path === '/me' || req.path.startsWith('/push/')) return next();
+  authLimiter(req, res, next);
+}, authRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/admin/domovoy', adminDomovoyRoutes);
 app.use('/api/admin/membership', membershipRoutes);
