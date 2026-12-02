@@ -21,6 +21,7 @@ import ReferralCapture from './components/ReferralCapture';
 import { ModuleLayout } from './components/layout/ModuleLayout';
 import EventsManager from './pages/EventsManager';
 import Support from './pages/Support';
+import TicketsSettings from './pages/Tickets/Settings';
 
 const HomeRouter = () => {
   const token = localStorage.getItem('token');
@@ -80,6 +81,7 @@ function App() {
               </ModuleLayout>
             }
           />
+          <Route path="/tickets/settings" element={<TicketsSettings />} />
           <Route path="/events" element={<Navigate to="/tickets/events" replace />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/support" element={<Support />} />

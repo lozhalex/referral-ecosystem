@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Dashboard from './Dashboard';
 import History from './History';
@@ -6,9 +6,10 @@ import Input from './Input';
 import Profile from './Profile';
 import AddMeter from './AddMeter';
 import Settings from './Settings';
-import OnboardingModal from '../../components/OnboardingModal';
+// import OnboardingModal from '../../components/OnboardingModal'; // онбординг отключён
 import ShareModal from '../../components/ShareModal';
 
+/* онбординг отключён
 const domovoyOnboardingSteps = [
   {
     title: 'Добро пожаловать в Домовой!',
@@ -32,13 +33,14 @@ const domovoyOnboardingSteps = [
     bumiPose: 4
   }
 ];
+*/
 
 export default function Domovoy() {
   const location = useLocation();
   const navigate = useNavigate();
   const pathname = location.pathname;
 
-  const [showOnboarding, setShowOnboarding] = useState(false);
+  // const [showOnboarding, setShowOnboarding] = useState(false); // онбординг отключён
   const [showShareModal, setShowShareModal] = useState(false);
 
   const userPhone = (() => {
@@ -63,6 +65,7 @@ export default function Domovoy() {
 
   const activeTab = getActiveTab();
 
+  /* онбординг отключён
   useEffect(() => {
     const hasSeen = localStorage.getItem('onboarding_domovoy_shown');
     if (!hasSeen && activeTab === 'dashboard') {
@@ -74,6 +77,7 @@ export default function Domovoy() {
     setShowOnboarding(false);
     localStorage.setItem('onboarding_domovoy_shown', 'true');
   };
+  */
 
   const renderContent = () => {
     switch (activeTab) {
@@ -112,13 +116,13 @@ export default function Domovoy() {
   return (
     <>
       {renderContent()}
-      {showOnboarding && (
+      {/*showOnboarding && (
         <OnboardingModal
           steps={domovoyOnboardingSteps}
           storageKey="onboarding_domovoy_shown"
           onComplete={handleOnboardingComplete}
         />
-      )}
+      )*/}
       {showShareModal && (
         <ShareModal
           moduleId="domovoy"

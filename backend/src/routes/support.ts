@@ -51,8 +51,8 @@ router.get('/tickets', authenticateToken, async (req: Request, res: Response) =>
   }
 });
 
-// GET /api/support/admin/tickets — все обращения (админ)
-router.get('/admin/tickets', requireAdmin, async (req: Request, res: Response) => {
+// GET /api/support/admin/tickets — все обращения (admin/SUPER_ADMIN)
+router.get('/admin/tickets', authenticateToken, requireAdmin, async (req: Request, res: Response) => {
   try {
     const tickets = await prisma.supportTicket.findMany({
       include: { user: { select: { id: true, phone: true, role: true } } },
@@ -65,8 +65,8 @@ router.get('/admin/tickets', requireAdmin, async (req: Request, res: Response) =
   }
 });
 
-// PUT /api/support/admin/tickets/:id — ответить / закрыть (админ)
-router.put('/admin/tickets/:id', requireAdmin, async (req: Request, res: Response) => {
+// PUT /api/support/admin/tickets/:id — ответить / закрыть (admin/SUPER_ADMIN)
+router.put('/admin/tickets/:id', authenticateToken, requireAdmin, async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const { adminReply, status } = req.body;

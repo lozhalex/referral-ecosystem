@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import Header from '../components/Header';
 import Skeleton from '../components/Skeleton';
-import OnboardingModal from '../components/OnboardingModal';
+// import OnboardingModal from '../components/OnboardingModal'; // онбординг отключён
 import { projects } from '../data/projects';
 import { apiClient } from '../api/client';
 
@@ -53,7 +53,7 @@ export default function Home() {
   const [showAll, setShowAll] = useState(false);
   const [userCount, setUserCount] = useState<number | null>(null);
   const [autoNotifications, setAutoNotifications] = useState<number>(0);
-  const [showSystemOnboarding, setShowSystemOnboarding] = useState(false);
+  // const [showSystemOnboarding, setShowSystemOnboarding] = useState(false); // онбординг отключён
 
   const token = localStorage.getItem('token');
   const user = token ? JSON.parse(atob(token.split('.')[1])) : null;
@@ -63,12 +63,14 @@ export default function Home() {
     window.location.reload();
   };
 
+  /* онбординг отключён
   useEffect(() => {
     const hasSeenOnboarding = localStorage.getItem('onboarding_system_shown');
     if (!hasSeenOnboarding && token) {
       setTimeout(() => setShowSystemOnboarding(true), 500);
     }
   }, [token]);
+  */
 
   useEffect(() => {
     apiClient.get('/api/stats/total-users')
@@ -138,6 +140,7 @@ export default function Home() {
   const planned = projects.filter(p => p.status === 'planned');
   const hiddenCount = planned.length;
 
+  /* онбординг отключён
   const systemOnboardingSteps = [
     {
       title: 'Всё возвращается. Одна экосистема.',
@@ -162,6 +165,7 @@ export default function Home() {
       }
     }
   ];
+  */
 
   return (
     <div className="min-h-screen bg-slate-950 text-gray-100 relative overflow-x-hidden">
@@ -413,13 +417,13 @@ export default function Home() {
       </main>
 
       {/* Онбординг */}
-      {showSystemOnboarding && (
+      {/*showSystemOnboarding && (
         <OnboardingModal
           steps={systemOnboardingSteps}
           storageKey="onboarding_system_shown"
           onComplete={() => setShowSystemOnboarding(false)}
         />
-      )}
+      )*/}
     </div>
   );
 }

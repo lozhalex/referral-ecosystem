@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../api/client';
-import { getAdminRcbRequests, approveAdminRcbRequest } from '../api/rcb';
+import { getAdminRcbRequests, approveRcbRequest } from '../api/rcb';
 import ReferralTree from '../components/ReferralTree';
 import ExportImport from '../components/ExportImport';
+import AdminSupport from './admin/AdminSupport';
 
 interface User {
   id: number;
@@ -33,10 +34,14 @@ interface AuditLog {
 }
 
 interface RcbRequest {
-  id: number;
-  phone: string;
+  id: string;
+  type: string;
+  status: string;
+  phone?: string;
+  user?: { id: number; phone: string; role: string; rcbTariff: string };
   rcbId: string | null;
   rcbReferralLink: string | null;
+  adminComment?: string | null;
   createdAt: string;
 }
 
@@ -80,7 +85,7 @@ const RCB_TARIFF_BADGE: { [key: string]: string } = {
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<'users' | 'tree' | 'logs' | 'rcb' | 'export'>('users');
+  const [activeTab, setActiveTab] = useState<'users' | 'tree' | 'logs' | 'rcb' | 'export' | 'support'>('users');
   const [users, setUsers] = useState<User[]>([]);
   const [searchPhone, setSearchPhone] = useState('');
   const [selectedUser, setSelectedUser] = useState<UserDetail | null>(null);
@@ -106,16 +111,15 @@ export default function AdminDashboard() {
   const [alerts, setAlerts] = useState<{ largeAdjustments: any[]; frequentChanges: any[] } | null>(null);
   const [rcbRequests, setRcbRequests] = useState<RcbRequest[]>([]);
   const [rcbLoading, setRcbLoading] = useState(false);
-  const [rcbApprovingId, setRcbApprovingId] = useState<number | null>(null);
-
-  // 🆕 Текущий пользователь (для проверки SUPER_ADMIN)
+  const [rcbApprovingId, setRcbApprovingId] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
-
-  // 🆕 Состояния для управления тарифом РЦБ и абонплатой
   const [rcbTariffForm, setRcbTariffForm] = useState('none');
   const [rcbTariffLoading, setRcbTariffLoading] = useState(false);
   const [subscriptionForm, setSubscriptionForm] = useState(false);
   const [subscriptionLoading, setSubscriptionLoading] = useState(false);
+
+  // 🆕 Счётчик открытых обращений в поддержку (бейдж на вкладке)
+  const [supportOpenCount, setSupportOpenCount] = useState(0);
 
   const token = localStorage.getItem('token');
 
@@ -126,6 +130,7 @@ export default function AdminDashboard() {
     else if (activeTab === 'logs') loadLogs();
     else if (activeTab === 'rcb') loadRcbRequests();
     loadAlerts();
+    loadSupportCount();
   }, [token, navigate, activeTab]);
 
   const loadCurrentUser = async () => {
@@ -140,6 +145,18 @@ export default function AdminDashboard() {
       }
     } catch (err) {
       console.error('Failed to load current user:', err);
+    }
+  };
+
+  // 🆕 Загрузка количества открытых тикетов
+  const loadSupportCount = async () => {
+    try {
+      const res = await apiClient.get('/api/support/admin/tickets');
+      if (res.data.success) {
+        setSupportOpenCount(res.data.tickets.filter((t: any) => t.status === 'open').length);
+      }
+    } catch (err) {
+      // тихо игнорируем — поддержка не критична для остальной админки
     }
   };
 
@@ -170,11 +187,11 @@ export default function AdminDashboard() {
     finally { setRcbLoading(false); }
   };
 
-  const handleApproveRcb = async (userId: number, userPhone: string) => {
-    if (!window.confirm(`Подтвердить оплату 1990 ₽ для ${userPhone} и присвоить статус Партнера?`)) return;
-    setRcbApprovingId(userId);
+  const handleApproveRcb = async (requestId: string, userPhone: string) => {
+    if (!window.confirm(`Подтвердить заявку для ${userPhone} и присвоить статус Партнера?`)) return;
+    setRcbApprovingId(requestId);
     try {
-      const res = await approveAdminRcbRequest(userId);
+      const res = await approveRcbRequest(requestId);
       if (res.success) {
         alert(res.message);
         loadRcbRequests();
@@ -265,7 +282,6 @@ export default function AdminDashboard() {
     finally { setResetLoading(false); }
   };
 
-  // 🆕 Сохранение тарифа РЦБ
   const handleRcbTariffSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedUser) return;
@@ -288,7 +304,6 @@ export default function AdminDashboard() {
     }
   };
 
-  // 🆕 Сохранение абонплаты
   const handleSubscriptionSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedUser) return;
@@ -365,7 +380,6 @@ export default function AdminDashboard() {
 
   const formatDate = (dateString: string) => new Date(dateString).toLocaleDateString('ru-RU');
   const formatDateTime = (dateString: string) => new Date(dateString).toLocaleString('ru-RU');
-
   const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
 
   if (!token) return null;
@@ -394,7 +408,7 @@ export default function AdminDashboard() {
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-100">Админ-панель</h1>
           <p className="mt-2 text-gray-400">Центр управления экосистемой</p>
-          <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
             <button onClick={() => navigate('/admin/auto')} className="flex flex-col items-center justify-center gap-2 p-4 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-xl shadow-md hover:shadow-lg transition font-bold text-base">
               <span className="text-2xl">🚗</span>
               <span>Помощник автомобилиста</span>
@@ -406,6 +420,15 @@ export default function AdminDashboard() {
             <button onClick={() => navigate('/admin/domovoy')} className="flex flex-col items-center justify-center gap-2 p-4 bg-orange-600 text-white rounded-xl shadow-md hover:bg-orange-700 transition font-bold text-base">
               <span className="text-2xl">🏠</span>
               <span>Домовой</span>
+            </button>
+            <button onClick={() => { setActiveTab('support'); navigate('/admin'); }} className="relative flex flex-col items-center justify-center gap-2 p-4 bg-cyan-700 text-white rounded-xl shadow-md hover:bg-cyan-600 transition font-bold text-base">
+              <span className="text-2xl">🎧</span>
+              <span>Поддержка</span>
+              {supportOpenCount > 0 && (
+                <span className="absolute top-2 right-2 min-w-[20px] h-5 px-1 flex items-center justify-center bg-red-500 text-white text-xs font-bold rounded-full">
+                  {supportOpenCount}
+                </span>
+              )}
             </button>
             <button onClick={() => navigate('/profile')} className="flex flex-col items-center justify-center gap-2 p-4 bg-slate-800 border border-white/10 text-gray-300 rounded-xl shadow-sm hover:bg-slate-700 transition font-bold text-base">
               <span className="text-2xl">👤</span>
@@ -419,6 +442,14 @@ export default function AdminDashboard() {
           <button onClick={() => setActiveTab('tree')} className={`px-6 py-3 font-medium text-sm rounded-t-lg transition whitespace-nowrap ${activeTab === 'tree' ? 'bg-slate-800 text-cyan-400 border-t border-l border-r border-white/10' : 'text-gray-400 hover:text-gray-200 hover:bg-slate-800/50'}`}>🌳 Визуальное дерево</button>
           <button onClick={() => setActiveTab('logs')} className={`px-6 py-3 font-medium text-sm rounded-t-lg transition whitespace-nowrap ${activeTab === 'logs' ? 'bg-slate-800 text-cyan-400 border-t border-l border-r border-white/10' : 'text-gray-400 hover:text-gray-200 hover:bg-slate-800/50'}`}>📋 Аудит</button>
           <button onClick={() => setActiveTab('rcb')} className={`px-6 py-3 font-medium text-sm rounded-t-lg transition whitespace-nowrap ${activeTab === 'rcb' ? 'bg-slate-800 text-cyan-400 border-t border-l border-r border-white/10' : 'text-gray-400 hover:text-gray-200 hover:bg-slate-800/50'}`}>🌉 Заявки РЦБ</button>
+          <button onClick={() => setActiveTab('support')} className={`px-6 py-3 font-medium text-sm rounded-t-lg transition whitespace-nowrap flex items-center gap-2 ${activeTab === 'support' ? 'bg-slate-800 text-cyan-400 border-t border-l border-r border-white/10' : 'text-gray-400 hover:text-gray-200 hover:bg-slate-800/50'}`}>
+            🎧 Поддержка
+            {supportOpenCount > 0 && (
+              <span className="min-w-[20px] h-5 px-1.5 flex items-center justify-center bg-red-500 text-white text-xs font-bold rounded-full">
+                {supportOpenCount}
+              </span>
+            )}
+          </button>
           <button onClick={() => setActiveTab('export')} className={`px-6 py-3 font-medium text-sm rounded-t-lg transition whitespace-nowrap ${activeTab === 'export' ? 'bg-slate-800 text-cyan-400 border-t border-l border-r border-white/10' : 'text-gray-400 hover:text-gray-200 hover:bg-slate-800/50'}`}>💾 Экспорт/Импорт</button>
         </div>
 
@@ -486,6 +517,8 @@ export default function AdminDashboard() {
 
         {activeTab === 'tree' && <ReferralTree />}
 
+        {activeTab === 'support' && <AdminSupport />}
+
         {activeTab === 'rcb' && (
           <div className="bg-slate-900 border border-white/10 rounded-lg overflow-hidden">
             <div className="p-6 border-b border-white/10">
@@ -508,7 +541,7 @@ export default function AdminDashboard() {
                   {rcbLoading ? <tr><td colSpan={6} className="px-6 py-4 text-center text-gray-500">Загрузка...</td></tr> : rcbRequests.length === 0 ? <tr><td colSpan={6} className="px-6 py-4 text-center text-gray-500">Нет активных заявок</td></tr> : rcbRequests.map((req) => (
                     <tr key={req.id} className="hover:bg-white/5 transition">
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">{req.id}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-300 font-mono">{req.phone}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-300 font-mono">{req.user?.phone || req.phone}</td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-400">{req.rcbId || '-'}</td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-cyan-400 truncate max-w-xs">
                         {req.rcbReferralLink ? <a href={req.rcbReferralLink} target="_blank" rel="noopener noreferrer" className="hover:underline">{req.rcbReferralLink}</a> : '-'}
@@ -516,7 +549,7 @@ export default function AdminDashboard() {
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{formatDateTime(req.createdAt)}</td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm">
                         <button
-                          onClick={() => handleApproveRcb(req.id, req.phone)}
+                          onClick={() => handleApproveRcb(req.id, req.user?.phone || req.phone || '')}
                           disabled={rcbApprovingId === req.id}
                           className="px-3 py-1.5 bg-green-500/20 text-green-300 text-xs font-semibold rounded-lg hover:bg-green-500/30 transition disabled:opacity-50 flex items-center gap-1"
                         >
@@ -590,8 +623,6 @@ export default function AdminDashboard() {
                       </span>
                     </p>
                   </div>
-
-                  {/* 🆕 Управление тарифом РЦБ (только SUPER_ADMIN) */}
                   {isSuperAdmin && (
                     <div className="bg-slate-800/50 border border-white/10 rounded-lg p-4">
                       <label className="text-sm font-medium text-gray-400 block mb-2">Тариф РЦБ</label>
@@ -621,8 +652,6 @@ export default function AdminDashboard() {
                       )}
                     </div>
                   )}
-
-                  {/* 🆕 Управление абонплатой (только SUPER_ADMIN) */}
                   {isSuperAdmin && (
                     <div className="bg-slate-800/50 border border-white/10 rounded-lg p-4">
                       <label className="text-sm font-medium text-gray-400 block mb-2">Абонплата</label>
@@ -657,17 +686,14 @@ export default function AdminDashboard() {
                       )}
                     </div>
                   )}
-
                   <div><label className="text-sm font-medium text-gray-400">Баланс</label><p className="text-gray-100">{selectedUser.balance} ₽</p></div>
                   <div><label className="text-sm font-medium text-gray-400">Дата регистрации</label><p className="text-gray-100">{formatDate(selectedUser.createdAt)}</p></div>
-
                   <div className="pt-4 border-t border-white/10 grid grid-cols-2 gap-3">
                     <button onClick={() => setShowAdjustModal(true)} className="py-2 px-4 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition font-medium flex items-center justify-center gap-2">💰 Баланс</button>
                     <button onClick={() => setShowMoveModal(true)} className="py-2 px-4 bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition font-medium flex items-center justify-center gap-2">🔄 Реферер</button>
                     <button onClick={() => { setRoleForm({ role: selectedUser.role }); setShowRoleModal(true); }} className="py-2 px-4 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition font-medium flex items-center justify-center gap-2">🛡️ Роль</button>
                     <button onClick={handleResetPassword} disabled={resetLoading} className="py-2 px-4 bg-red-600 text-white rounded-lg hover:bg-red-700 transition font-medium flex items-center justify-center gap-2 disabled:opacity-50">{resetLoading ? 'Сброс...' : '🔑 Сброс пароля'}</button>
                   </div>
-
                   <div><label className="text-sm font-medium text-gray-400">Текущий пригласитель</label><p className="text-gray-100">{selectedUser.referredBy ? `${selectedUser.referredBy.phone} (ID: ${selectedUser.referredBy.id})` : 'Нет (корневой)'}</p></div>
                   <div>
                     <label className="text-sm font-medium text-gray-400 mb-2 block">Рефералы ({selectedUser.referrals.length})</label>

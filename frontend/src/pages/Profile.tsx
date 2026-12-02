@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../api/client';
-import { markRcbRegistered, requestRcbPayment, updateRcbLink } from '../api/rcb';
+import { createRcbRequest, getMyReferrerLink, updateRcbLink } from '../api/rcb';
 import { hasRole, isPartner } from '../utils/roles';
 import { CATEGORIES, getCategoryName } from './AutoHelper/categories';
 import { Html5Qrcode } from 'html5-qrcode';
@@ -22,10 +22,19 @@ const Profile: React.FC = () => {
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [rcbActionLoading, setRcbActionLoading] = useState(false);
   const [rcbMessage, setRcbMessage] = useState('');
   const [rcbLinkInput, setRcbLinkInput] = useState('');
   const [savingLink, setSavingLink] = useState(false);
+  const [showRcbIdModal, setShowRcbIdModal] = useState(false);
+  const [showSmartLinkModal, setShowSmartLinkModal] = useState(false);
+  const [showReferrerLinkModal, setShowReferrerLinkModal] = useState(false);
+  const [rcbIdInput, setRcbIdInput] = useState('');
+  const [smartLinkInput, setSmartLinkInput] = useState('');
+  const [referrerLink, setReferrerLink] = useState<string | null>(null);
+  const [referrerPhone, setReferrerPhone] = useState<string | null>(null);
+  const [submittingRcb, setSubmittingRcb] = useState(false);
+  const [submittingSmart, setSubmittingSmart] = useState(false);
+  const [checkingReferrer, setCheckingReferrer] = useState(false);
   const [showServicePanel, setShowServicePanel] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [manualToken, setManualToken] = useState('');
@@ -134,35 +143,73 @@ const Profile: React.FC = () => {
   };
 
   const handleMarkRegistered = async () => {
-    setRcbActionLoading(true);
-    try {
-      const res = await markRcbRegistered();
-      if (res.success) {
-        setRcbMessage(res.message);
-        await loadProfile();
-        setTimeout(() => setRcbMessage(''), 3000);
-      }
-    } catch (err: any) {
-      setRcbMessage(err.response?.data?.message || 'Ошибка');
-    } finally {
-      setRcbActionLoading(false);
+    if (!rcbIdInput.trim() || rcbIdInput.trim().length < 3) {
+      setRcbMessage('ID должен содержать минимум 3 символа');
+      return;
     }
-  };
-
-  const handleRequestPayment = async () => {
-    if (!window.confirm('Вы подтверждаете, что оплатили тариф СМАРТ (1990 ₽) в РЦБ?')) return;
-    setRcbActionLoading(true);
+    setSubmittingRcb(true);
+    setRcbMessage('');
     try {
-      const res = await requestRcbPayment();
+      const res = await createRcbRequest({ type: 'registration', rcbId: rcbIdInput.trim() });
       if (res.success) {
-        setRcbMessage(res.message);
+        setRcbMessage('Заявка на проверку ID отправлена. Ожидайте подтверждения.');
+        setShowRcbIdModal(false);
+        setRcbIdInput('');
         await loadProfile();
         setTimeout(() => setRcbMessage(''), 5000);
       }
     } catch (err: any) {
       setRcbMessage(err.response?.data?.message || 'Ошибка');
     } finally {
-      setRcbActionLoading(false);
+      setSubmittingRcb(false);
+    }
+  };
+
+  const handleRequestPayment = async () => {
+    if (!smartLinkInput.trim() || smartLinkInput.trim().length < 5) {
+      setRcbMessage('Введите корректную ссылку');
+      return;
+    }
+    setSubmittingSmart(true);
+    setRcbMessage('');
+    try {
+      const res = await createRcbRequest({ type: 'smart', rcbReferralLink: smartLinkInput.trim() });
+      if (res.success) {
+        setRcbMessage('Заявка на проверку оплаты СМАРТ отправлена. Ожидайте подтверждения.');
+        setShowSmartLinkModal(false);
+        setSmartLinkInput('');
+        await loadProfile();
+        setTimeout(() => setRcbMessage(''), 5000);
+      }
+    } catch (err: any) {
+      setRcbMessage(err.response?.data?.message || 'Ошибка');
+    } finally {
+      setSubmittingSmart(false);
+    }
+  };
+
+  const handleCheckReferrerLink = async () => {
+    setCheckingReferrer(true);
+    setRcbMessage('');
+    try {
+      const res = await getMyReferrerLink();
+      if (res.success) {
+        if (res.referrerLink) {
+          setReferrerLink(res.referrerLink);
+          setReferrerPhone(res.referrerPhone || null);
+          setShowReferrerLinkModal(true);
+        } else {
+          const reqRes = await createRcbRequest({ type: 'no_referrer_link' });
+          if (reqRes.success) {
+            setRcbMessage('Заявка отправлена. Поддержка свяжется с вашим реферером.');
+            setTimeout(() => setRcbMessage(''), 5000);
+          }
+        }
+      }
+    } catch (err: any) {
+      setRcbMessage(err.response?.data?.message || 'Ошибка');
+    } finally {
+      setCheckingReferrer(false);
     }
   };
 
@@ -754,11 +801,10 @@ const Profile: React.FC = () => {
                 {user.rcbTariff === 'none' ? (
                   <div className="flex flex-col gap-2">
                     <button
-                      onClick={handleMarkRegistered}
-                      disabled={rcbActionLoading}
+                      onClick={() => setShowRcbIdModal(true)}
                       className="text-sm bg-gradient-to-r from-purple-600 to-cyan-600 text-white px-4 py-2.5 rounded-lg hover:shadow-lg hover:shadow-cyan-500/25 transition disabled:opacity-50 font-medium"
                     >
-                      {rcbActionLoading ? 'Обработка...' : 'Я зарегистрирован в РЦБ'}
+                      Я зарегистрирован в РЦБ
                     </button>
                     <button
                       onClick={handleGoToRcb}
@@ -770,6 +816,19 @@ const Profile: React.FC = () => {
                 ) : (
                   <span className="text-xs text-neon-green font-medium">Аккаунт в РЦБ создан</span>
                 )}
+              </div>
+            </div>
+            <div className="flex items-start gap-3">
+              <Clock className="w-5 h-5 text-slate-500 mt-0.5" />
+              <div className="flex-1">
+                <p className="text-sm text-slate-300 mb-2">Заявка на регистрацию в РЦБ</p>
+                <button
+                  onClick={handleCheckReferrerLink}
+                  disabled={checkingReferrer}
+                  className="text-sm bg-white/10 text-white px-4 py-2.5 rounded-lg hover:bg-white/20 transition disabled:opacity-50 font-medium border border-white/10"
+                >
+                  {checkingReferrer ? 'Проверка...' : 'Получить ссылку реферера'}
+                </button>
               </div>
             </div>
             <div className="flex items-start gap-3">
@@ -794,11 +853,10 @@ const Profile: React.FC = () => {
                       Для получения статуса партнера и личной реферальной ссылки, внесите оплату тарифа СМАРТ в приложении РЦБ.
                     </p>
                     <button
-                      onClick={handleRequestPayment}
-                      disabled={rcbActionLoading}
+                      onClick={() => setShowSmartLinkModal(true)}
                       className="btn-neon text-xs px-5 py-2.5"
                     >
-                      {rcbActionLoading ? 'Обработка...' : 'Я оплатил тариф СМАРТ, проверить'}
+                      Я оплатил тариф СМАРТ, проверить
                     </button>
                   </>
                 )}
@@ -879,6 +937,85 @@ const Profile: React.FC = () => {
               )}
             </div>
             <button onClick={() => setShowInfoModal(null)} className="w-full py-3 btn-neon font-medium text-sm">Понятно</button>
+          </div>
+        </div>
+      )}
+
+      {/* ===== МОДАЛКА ВВОДА ID РЦБ ===== */}
+      {showRcbIdModal && (
+        <div className="fixed inset-0 bg-dark-900/80 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => setShowRcbIdModal(false)}>
+          <div className="glass p-6 w-full max-w-sm border border-white/10 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-xl font-bold text-white mb-2 font-display">Ваш ID в РЦБ</h3>
+            <p className="text-sm text-slate-400 mb-4">Введите ID из личного кабинета РЦБ. Администратор проверит его и подтвердит регистрацию (тариф ФРИ).</p>
+            <input
+              type="text"
+              value={rcbIdInput}
+              onChange={(e) => setRcbIdInput(e.target.value)}
+              placeholder="Например: 12345"
+              className="w-full text-sm px-4 py-3 bg-dark-900/50 border border-white/10 rounded-xl text-white placeholder-slate-500 focus:ring-1 focus:ring-neon-purple focus:border-neon-purple outline-none transition mb-4"
+            />
+            <div className="flex flex-col gap-2">
+              <button onClick={handleMarkRegistered} disabled={submittingRcb} className="w-full py-3 btn-neon font-medium text-sm disabled:opacity-50">
+                {submittingRcb ? 'Отправка...' : 'Отправить на проверку'}
+              </button>
+              <button onClick={() => setShowRcbIdModal(false)} className="w-full py-3 text-slate-400 text-sm hover:text-white transition">Отмена</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===== МОДАЛКА ВВОДА ССЫЛКИ СМАРТ ===== */}
+      {showSmartLinkModal && (
+        <div className="fixed inset-0 bg-dark-900/80 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => setShowSmartLinkModal(false)}>
+          <div className="glass p-6 w-full max-w-sm border border-white/10 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-xl font-bold text-white mb-2 font-display">Реферальная ссылка РЦБ</h3>
+            <p className="text-sm text-slate-400 mb-4">После оплаты СМАРТ (1990 ₽) в РЦБ вставьте вашу реферальную ссылку. Администратор проверит оплату и активирует статус.</p>
+            <input
+              type="url"
+              value={smartLinkInput}
+              onChange={(e) => setSmartLinkInput(e.target.value)}
+              placeholder="https://rcpay.ru/r/..."
+              className="w-full text-sm px-4 py-3 bg-dark-900/50 border border-white/10 rounded-xl text-white placeholder-slate-500 focus:ring-1 focus:ring-neon-purple focus:border-neon-purple outline-none transition mb-4"
+            />
+            <div className="flex flex-col gap-2">
+              <button onClick={handleRequestPayment} disabled={submittingSmart} className="w-full py-3 btn-neon font-medium text-sm disabled:opacity-50">
+                {submittingSmart ? 'Отправка...' : 'Отправить на проверку'}
+              </button>
+              <button onClick={() => setShowSmartLinkModal(false)} className="w-full py-3 text-slate-400 text-sm hover:text-white transition">Отмена</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===== МОДАЛКА ССЫЛКИ РЕФЕРЕРА ===== */}
+      {showReferrerLinkModal && (
+        <div className="fixed inset-0 bg-dark-900/80 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => setShowReferrerLinkModal(false)}>
+          <div className="glass p-6 w-full max-w-sm border border-white/10 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-xl font-bold text-white mb-3 font-display">Ссылка вашего реферера</h3>
+            <div className="bg-dark-900 rounded-xl p-4 mb-4 break-all text-sm text-neon-cyan font-mono border border-white/5">
+              {referrerLink}
+            </div>
+            {referrerPhone && <p className="text-xs text-slate-500 mb-3">Реферер: {referrerPhone}</p>}
+            <div className="text-sm text-slate-300 leading-relaxed space-y-2 mb-5">
+              <p className="font-semibold text-white">Как зарегистрироваться в РЦБ:</p>
+              <ol className="list-decimal list-inside space-y-1.5 text-slate-400 text-xs">
+                <li>Перейдите по ссылке вашего реферера выше.</li>
+                <li>Зарегистрируйтесь в системе РЦБ (бесплатно).</li>
+                <li>Вернитесь в Бумеранг и нажмите «Я зарегистрирован в РЦБ».</li>
+                <li>Введите ваш ID из РЦБ (он в личном кабинете РЦБ).</li>
+                <li>Отправьте заявку на проверку.</li>
+              </ol>
+              <p className="text-xs text-slate-500">После подтверждения администратором ваш тариф изменится на ФРИ.</p>
+            </div>
+            <div className="flex flex-col gap-2">
+              <button
+                onClick={() => { if (referrerLink) navigator.clipboard.writeText(referrerLink); }}
+                className="w-full py-3 btn-neon font-medium text-sm"
+              >
+                Скопировать ссылку
+              </button>
+              <button onClick={() => setShowReferrerLinkModal(false)} className="w-full py-3 text-slate-400 text-sm hover:text-white transition">Закрыть</button>
+            </div>
           </div>
         </div>
       )}

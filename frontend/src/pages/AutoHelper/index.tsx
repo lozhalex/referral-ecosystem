@@ -1,13 +1,14 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Dashboard from './Dashboard';
 import Journal from './Journal';
 import Cars from './Cars';
 import Settings from './Settings';
 import Profile from './Profile';
-import OnboardingModal from '../../components/OnboardingModal';
+// import OnboardingModal from '../../components/OnboardingModal'; // онбординг отключён
 import ShareModal from '../../components/ShareModal';
 
+/* онбординг отключён
 const autoOnboardingSteps = [
   {
     title: 'Добро пожаловать в Помощник автомобилиста!',
@@ -31,6 +32,7 @@ const autoOnboardingSteps = [
     bumiPose: 4
   }
 ];
+*/
 
 export default function AutoHelper() {
   const location = useLocation();
@@ -38,7 +40,7 @@ export default function AutoHelper() {
   const pathname = location.pathname;
 
   const [selectedCarId, setSelectedCarId] = useState<number | null>(null);
-  const [showAutoOnboarding, setShowAutoOnboarding] = useState(false);
+  // const [showAutoOnboarding, setShowAutoOnboarding] = useState(false); // онбординг отключён
   const [showShareModal, setShowShareModal] = useState(false);
 
   const userPhone = (() => {
@@ -61,6 +63,7 @@ export default function AutoHelper() {
 
   const activeTab = getActiveTab();
 
+  /* онбординг отключён
   useEffect(() => {
     const hasSeen = localStorage.getItem('onboarding_auto_shown');
     if (!hasSeen && activeTab === 'dashboard') {
@@ -73,6 +76,7 @@ export default function AutoHelper() {
     localStorage.setItem('onboarding_auto_shown', 'true');
     navigate('/auto/cars');
   };
+  */
 
   const renderContent = () => {
     switch (activeTab) {
@@ -111,13 +115,13 @@ export default function AutoHelper() {
   return (
     <>
       {renderContent()}
-      {showAutoOnboarding && (
+      {/*showAutoOnboarding && (
         <OnboardingModal
           steps={autoOnboardingSteps}
           storageKey="onboarding_auto_shown"
           onComplete={handleAutoOnboardingComplete}
         />
-      )}
+      )*/}
       {showShareModal && (
         <ShareModal
           moduleId="auto"

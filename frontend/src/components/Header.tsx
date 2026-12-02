@@ -96,7 +96,7 @@ export default function Header({ user, onLogout }: HeaderProps) {
             )}
           </div>
         </div>
-        <div className="pb-3 text-center">
+        <div className="pb-3 text-center hidden sm:block">
           <p className="text-sm text-slate-400 italic">
             Всё возвращается. Одна экосистема жизни.
           </p>

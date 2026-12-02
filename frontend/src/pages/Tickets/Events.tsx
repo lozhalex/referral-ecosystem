@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../api/client';
 import ShareModal from '../../components/ShareModal';
 import {
-  Ticket, MapPin, Calendar, XCircle, Coins, Gift, X, Users
+  Ticket, MapPin, Calendar, XCircle, Coins, Gift, X
 } from 'lucide-react';
 
 interface Event {
@@ -22,7 +22,6 @@ interface Event {
 
 export default function Events() {
   const navigate = useNavigate();
-  const location = useLocation();
   const [events, setEvents] = useState<Event[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -38,8 +37,6 @@ export default function Events() {
       return '';
     }
   })();
-
-  const isEventsPage = location.pathname === '/events';
 
   useEffect(() => {
     loadEvents();
@@ -100,55 +97,7 @@ export default function Events() {
 
   return (
     <div className="min-h-screen bg-slate-950">
-      {/* Header — mobile-first: на мобильном только иконки, на десктопе текст */}
-      <div className="bg-slate-900/60 border-b border-white/10">
-        <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
-          <button onClick={() => navigate('/')} className="text-sm text-gray-400 hover:text-white transition">
-            ← На главную
-          </button>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => navigate('/events')}
-              className={`px-3 py-1.5 text-sm rounded-lg transition border flex items-center gap-1.5 ${
-                isEventsPage
-                  ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'
-                  : 'text-gray-400 hover:text-white border-white/10 hover:bg-white/5'
-              }`}
-            >
-              <Ticket className="w-4 h-4" />
-              <span className="hidden sm:inline">Мероприятия</span>
-            </button>
-            <button
-              onClick={() => navigate('/tickets')}
-              className={`px-3 py-1.5 text-sm rounded-lg transition border flex items-center gap-1.5 ${
-                !isEventsPage
-                  ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'
-                  : 'text-gray-400 hover:text-white border-white/10 hover:bg-white/5'
-              }`}
-            >
-              <Ticket className="w-4 h-4" />
-              <span className="hidden sm:inline">Мои билеты</span>
-            </button>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setShowShareModal(true)}
-              className="text-sm text-gray-300 hover:text-white transition px-3 py-1.5 rounded-lg border border-white/10 hover:bg-white/5 flex items-center gap-1.5"
-            >
-              <Users className="w-4 h-4" />
-              <span className="hidden sm:inline">Пригласить друга</span>
-            </button>
-            <button
-              onClick={() => navigate('/profile')}
-              className="text-sm text-gray-300 hover:text-white transition px-3 py-1.5 rounded-lg border border-white/10 hover:bg-white/5"
-            >
-              <span className="hidden sm:inline">Профиль</span>
-              <Users className="w-4 h-4 sm:hidden" />
-            </button>
-          </div>
-        </div>
-      </div>
-
+      {/* Контент — без вкладок, навигация через BottomNav */}
       <div className="max-w-6xl mx-auto px-4 py-8">
         {error && (
           <div className="bg-red-500/10 border border-red-500/30 text-red-400 px-4 py-3 rounded-lg mb-6 flex justify-between">
@@ -158,7 +107,6 @@ export default function Events() {
             </button>
           </div>
         )}
-
         {events.length === 0 ? (
           <div className="text-center py-12">
             <p className="text-gray-400 text-lg mb-4">Пока нет доступных мероприятий</p>
@@ -170,7 +118,6 @@ export default function Events() {
             </button>
           </div>
         ) : (
-          // 🆕 Mobile-first сетка: 1 колонка на мобильном, 2 на планшете, 3-4 на десктопе
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {events.map(event => {
               const isSoldOut = event.maxTickets !== null && event.maxTickets !== undefined && event.maxTickets > 0 && event.ticketsCount >= event.maxTickets;
@@ -190,7 +137,6 @@ export default function Events() {
                       SOLD OUT
                     </div>
                   )}
-                  {/* 🆕 Афиша: aspect-[3/4] для вертикальных афиш, object-cover */}
                   <div className="aspect-[3/4] w-full relative bg-slate-800">
                     {event.posterUrl ? (
                       <img
@@ -250,18 +196,16 @@ export default function Events() {
         )}
       </div>
 
-      {/* Модалка детального просмотра — mobile-first */}
+      {/* Модалка детального просмотра */}
       {selectedEvent && (
         <div
           className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4"
           onClick={() => setSelectedEvent(null)}
         >
-          {/* 🆕 max-w-lg + w-full + overflow-x-hidden */}
           <div
             className="bg-slate-900 border border-white/10 rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto overflow-x-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* 🆕 Афиша в модалке: aspect-[3/4] для вертикальных, object-cover */}
             <div className="aspect-[3/4] w-full relative bg-slate-800">
               {selectedEvent.posterUrl ? (
                 <img
@@ -384,7 +328,7 @@ export default function Events() {
 
       {showShareModal && (
         <ShareModal
-          moduleId="events"
+          moduleId="tickets"
           userPhone={userPhone}
           onClose={() => setShowShareModal(false)}
         />

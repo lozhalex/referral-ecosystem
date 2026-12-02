@@ -95,6 +95,29 @@ export const SHARE_TEXTS: Record<string, ModuleShareTexts> = {
       }
     ]
   },
+  // 🆕 Ключ tickets — то же содержимое, что и events, но с правильным moduleId
+  tickets: {
+    moduleId: 'tickets',
+    moduleName: 'Билеты на мероприятия',
+    texts: [
+      {
+        id: 'tickets-rational',
+        tone: 'rational',
+        text: 'Купил билет на мероприятие через приложение «Бумеранг» — QR-код прямо в телефоне, на входе сканируют за секунду. Без бумажных билетов и очередей: {link}'
+      },
+      {
+        id: 'tickets-emotional',
+        tone: 'emotional',
+        text: 'Сходил на крутое мероприятие 🎟 Билет покупал через приложение — всё удобно, ничего не потерялось. Зацени: {link}'
+      },
+      {
+        id: 'tickets-short',
+        tone: 'short',
+        text: 'Билеты на события теперь в телефоне 📱 Удобно: {link}'
+      }
+    ]
+  },
+  // Сохраняем events для обратной совместимости (если где-то используется)
   events: {
     moduleId: 'events',
     moduleName: 'Билеты на мероприятия',

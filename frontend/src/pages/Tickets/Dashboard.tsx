@@ -1,8 +1,7 @@
 import { useState, useEffect } from 'react';
 import { apiClient } from '../../api/client';
-import ShareModal from '../../components/ShareModal';
 import {
-  Ticket, Theater, Users, Calendar, MapPin, ArrowRight,
+  Ticket, Theater, Calendar, MapPin, ArrowRight,
   Wallet, QrCode, Sparkles
 } from 'lucide-react';
 
@@ -19,16 +18,6 @@ interface TicketItem {
 export default function Dashboard({ onNavigate }: DashboardProps) {
   const [tickets, setTickets] = useState<TicketItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showShareModal, setShowShareModal] = useState(false);
-
-  const userPhone = (() => {
-    try {
-      const user = JSON.parse(localStorage.getItem('user') || '{}');
-      return user.phone || '';
-    } catch {
-      return '';
-    }
-  })();
 
   useEffect(() => {
     apiClient.get('/api/tickets/my')
@@ -56,7 +45,6 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
           <h2 className="text-2xl font-bold text-white mb-2 font-display">Зачем вам Билеты</h2>
           <p className="text-slate-400 text-sm">Покупка билетов, кэшбек и закрытые события — без хлопот</p>
         </div>
-
         <div className="space-y-3">
           {[
             {
@@ -75,7 +63,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
               text: 'Доступ к событиям, которых нет в открытой продаже.',
             },
             {
-              icon: Users,
+              icon: Ticket,
               title: 'Бонус за друга',
               text: 'Скидка или бонус за каждого приглашённого друга.',
             },
@@ -92,7 +80,6 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
             </div>
           ))}
         </div>
-
         <div className="bg-neon-purple/10 border border-neon-purple/30 rounded-xl p-4">
           <p className="text-sm text-slate-300 flex items-start gap-2">
             <Ticket className="w-5 h-5 text-purple-400 flex-shrink-0 mt-0.5" />
@@ -107,7 +94,6 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
             Подробнее о СМАРТ →
           </button>
         </div>
-
         <button
           onClick={() => onNavigate('/tickets/events')}
           className="w-full py-4 bg-neon-purple text-white font-bold rounded-xl hover:bg-purple-600 transition flex items-center justify-center gap-2"
@@ -126,7 +112,6 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
         <Ticket className="w-5 h-5 text-cyan-400" />
         Мои мероприятия
       </h2>
-
       <div className="grid grid-cols-2 gap-4">
         <div className="bg-slate-900 border border-white/10 rounded-xl p-4">
           <p className="text-3xl font-bold text-cyan-400">{activeCount}</p>
@@ -137,7 +122,6 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
           <p className="text-xs text-gray-400 mt-1">Всего куплено</p>
         </div>
       </div>
-
       {nextEvent && (
         <div className="bg-slate-900 border border-white/10 rounded-xl p-5">
           <p className="text-xs text-cyan-400 uppercase tracking-wide mb-2">Ближайшее событие</p>
@@ -162,27 +146,13 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
           </button>
         </div>
       )}
-
-      <div className="flex gap-3">
-        <button
-          onClick={() => onNavigate('/tickets/events')}
-          className="flex-1 py-2 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-lg text-sm font-medium hover:shadow-lg transition flex items-center justify-center gap-2"
-        >
-          <Theater className="w-4 h-4" />
-          Афиша
-        </button>
-        <button
-          onClick={() => setShowShareModal(true)}
-          className="flex-1 py-2 bg-white/5 text-gray-300 rounded-lg border border-white/10 hover:bg-white/10 transition text-sm flex items-center justify-center gap-2"
-        >
-          <Users className="w-4 h-4" />
-          Поделиться
-        </button>
-      </div>
-
-      {showShareModal && (
-        <ShareModal moduleId="tickets" userPhone={userPhone} onClose={() => setShowShareModal(false)} />
-      )}
+      <button
+        onClick={() => onNavigate('/tickets/events')}
+        className="w-full py-2 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-lg text-sm font-medium hover:shadow-lg transition flex items-center justify-center gap-2"
+      >
+        <Theater className="w-4 h-4" />
+        Афиша
+      </button>
     </div>
   );
 }

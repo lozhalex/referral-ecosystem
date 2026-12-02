@@ -12,13 +12,13 @@ import scannerRoutes from './routes/scanner';
 import statsRoutes from './routes/stats';
 import alertsRoutes from './routes/alerts';
 import membershipRoutes from './routes/membership';
-import rcbRoutes from './routes/rcb';
 import autoRoutes from './routes/auto';
 import apartmentsRoutes from './routes/apartments';
 import metersRoutes from './routes/meters';
 import adminDomovoyRoutes from './routes/adminDomovoy';
 import { sendPushToUser } from './utils/pushSender';
 import supportRoutes from './routes/support';
+import rcbRoutes from './routes/rcb';
 
 const app = express();
 const PORT: number = Number(process.env.PORT) || 3000;
@@ -87,11 +87,11 @@ app.use('/api/tickets', ticketsRoutes);
 app.use('/api/scanner', scannerRoutes);
 app.use('/api/stats', statsRoutes);
 app.use('/api/admin/alerts', alertsRoutes);
-app.use('/api/rcb', rcbRoutes);
 app.use('/api/auto', autoRoutes);
 app.use('/api/apartments', apartmentsRoutes);
 app.use('/api/meters', metersRoutes);
 app.use('/api/support', supportRoutes);
+app.use('/api/rcb', rcbRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ success: true, message: 'OK', timestamp: new Date().toISOString() });

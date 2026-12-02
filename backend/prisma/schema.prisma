@@ -156,19 +156,25 @@ model EventController {
 }
 
 model RcbRequest {
-  id              String   @id @default(uuid())
-  userId          Int      
-  referredById    Int?     
-  status          String   @default("PENDING")
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id              String    @id @default(uuid())
+  userId          Int
+  referredById    Int?
+  type            String    @default("smart") // "registration" | "smart" | "no_referrer_link"
+  status          String    @default("PENDING") // "PENDING" | "APPROVED" | "REJECTED"
+  rcbId           String?   // ID пользователя в РЦБ (для type=registration)
+  rcbReferralLink String?   // Реферальная ссылка РЦБ (для type=smart)
+  adminComment    String?   // Комментарий админа
+  resolvedAt      DateTime? // Дата закрытия заявки
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
-  user            User     @relation("RcbRequestSender", fields: [userId], references: [id])
-  referredBy      User?    @relation("RcbRequestReceiver", fields: [referredById], references: [id])
+  user            User      @relation("RcbRequestSender", fields: [userId], references: [id])
+  referredBy      User?     @relation("RcbRequestReceiver", fields: [referredById], references: [id])
 
   @@index([userId])
   @@index([referredById])
   @@index([status])
+  @@index([type])
 }
 
 model Car {
