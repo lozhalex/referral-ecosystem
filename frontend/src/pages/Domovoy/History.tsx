@@ -1,18 +1,17 @@
 import { useState, useEffect, useRef } from 'react';
 import { apiClient } from '../../api/client';
-import { PDF_FONT_BASE64 } from '../../utils/pdfFont';
+import {
+  generateUkPdf,
+  generateFullReportPdf,
+  RESOURCE_NAMES,
+  formatReadings,
+  entryDate,
+  type Reading,
+} from '../../utils/domovoyPdf';
 import {
   CheckCircle2, Download, FileText, Lock, ChevronDown
 } from 'lucide-react';
 
-const RESOURCE_NAMES: Record<string, string> = {
-  HWS: 'Холодная вода',
-  GWS: 'Горячая вода',
-  DRINKING_WATER: 'Питьевая вода',
-  ELECTRICITY: 'Электроэнергия',
-  GAS: 'Газ',
-  HEAT: 'Тепло',
-};
 const FILTER_OPTIONS = [
   { value: 'all', label: 'Все ресурсы' },
   { value: 'HWS', label: 'Холодная вода' },
@@ -23,18 +22,25 @@ const FILTER_OPTIONS = [
   { value: 'HEAT', label: 'Тепло' },
 ];
 
+interface Apartment {
+  id: number;
+  comment: string;
+}
+
 export default function History() {
-  const [history, setHistory] = useState<any[]>([]);
+  const [history, setHistory] = useState<Reading[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterType, setFilterType] = useState('all');
   const [copied, setCopied] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [subscriptionPaid, setSubscriptionPaid] = useState(false);
   const [rcbTariff, setRcbTariff] = useState<string>('none');
+  const [apartments, setApartments] = useState<Apartment[]>([]);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     loadHistory();
+    loadApartments();
     apiClient.get('/api/auth/me').then(res => {
       if (res.data.success) {
         setSubscriptionPaid(!!res.data.user.subscriptionPaid);
@@ -66,26 +72,26 @@ export default function History() {
     }
   };
 
+  const loadApartments = async () => {
+    try {
+      const res = await apiClient.get('/api/apartments');
+      if (res.data.success) {
+        setApartments(res.data.apartments);
+      }
+    } catch (err) {
+      console.error('Ошибка загрузки квартир:', err);
+    }
+  };
+
   const getLastMonthReadings = () => {
     if (history.length === 0) return [];
-    const latestPeriod = history.reduce((max, h) => (h.periodKey > max ? h.periodKey : max), history[0].periodKey);
+    const latestPeriod = history.reduce(
+      (max, h) => (h.periodKey > max ? h.periodKey : max),
+      history[0].periodKey
+    );
     const lastMonth = history.filter(h => h.periodKey === latestPeriod);
     return filterType === 'all' ? lastMonth : lastMonth.filter(h => h.meter.type === filterType);
   };
-
-  const formatReadings = (item: { t1: number; t2?: number | null; t3?: number | null; meter: { tariffType: string } }) => {
-    let s = String(item.t1);
-    const multi = item.meter.tariffType === 'TWO_TARIFF' || item.meter.tariffType === 'THREE_TARIFF';
-    if (multi) {
-      if (item.t2 != null) s += `(Т2: ${item.t2}`;
-      if (item.t3 != null) s += `${item.t2 != null ? ', ' : ' ('}Т3: ${item.t3}`;
-      if (item.t2 != null || item.t3 != null) s += ')';
-    }
-    return s;
-  };
-
-  const entryDate = (item: { createdAt?: string }) =>
-    item.createdAt ? new Date(item.createdAt).toLocaleDateString('ru-RU') : '—';
 
   const copyForUK = () => {
     const readings = getLastMonthReadings();
@@ -104,37 +110,36 @@ export default function History() {
     apiClient.post('/api/meters/report-exported').catch(() => {});
   };
 
-  const generatePDF = async () => {
-    const { jsPDF } = await import('jspdf');
-    const { default: autoTable } = await import('jspdf-autotable/es');
-    const readings = getLastMonthReadings();
-    const doc = new jsPDF();
-    doc.addFileToVFS('Arial.ttf', PDF_FONT_BASE64);
-    doc.addFont('Arial.ttf', 'Arial', 'normal');
-    doc.setFont('Arial');
-    doc.setFontSize(14);
-    doc.text('Показания счётчиков за последний месяц', 14, 16);
-    doc.setFontSize(10);
-    const filterLabel = FILTER_OPTIONS.find(o => o.value === filterType)?.label || 'Все ресурсы';
-    doc.text(`Ресурс: ${filterLabel} · Сформировано: ${new Date().toLocaleDateString('ru-RU')}`, 14, 23);
-    const rows = readings.map((item) => {
-      const m = item.meter;
-      return [entryDate(item), RESOURCE_NAMES[m.type] || m.type, m.serialNumber, formatReadings(item)];
-    });
-    autoTable(doc, {
-      startY: 28,
-      head: [['Дата ввода', 'Ресурс', '№ счётчика', 'Показания']],
-      body: rows,
-      styles: { font: 'Arial', fontSize: 9 },
-      headStyles: { font: 'Arial', fontStyle: 'normal', fillColor: [124, 58, 237] },
-    });
-    doc.save(`pokazaniya_${new Date().toISOString().slice(0, 10)}.pdf`);
-    apiClient.post('/api/meters/report-exported').catch(() => {});
+  const handleGenerateUkPdf = async () => {
+    try {
+      const readings = getLastMonthReadings();
+      const filterLabel = FILTER_OPTIONS.find(o => o.value === filterType)?.label || 'Все ресурсы';
+      await generateUkPdf(readings, filterLabel);
+      apiClient.post('/api/meters/report-exported').catch(() => {});
+    } catch (err) {
+      console.error('PDF error:', err);
+      alert('Ошибка генерации PDF');
+    }
   };
 
-  const generateFullReportPDF = () => {
-    // TODO: полный сводный отчёт за всё время (таблица + QR-код) — в разработке
-    alert('Полный отчёт в PDF — в разработке. Функция будет доступна в ближайшем обновлении.');
+  const handleGenerateFullReport = async () => {
+    try {
+      const userPhone = (() => {
+        try {
+          const user = JSON.parse(localStorage.getItem('user') || '{}');
+          return user.phone || '';
+        } catch {
+          return '';
+        }
+      })();
+      // TODO: добавить переключатель квартир (сейчас берётся первая)
+      const apartmentName = apartments.length > 0 ? apartments[0].comment : 'Квартира';
+      await generateFullReportPdf(history, apartmentName, filterType, userPhone);
+      apiClient.post('/api/meters/report-exported').catch(() => {});
+    } catch (err: any) {
+      console.error('Full report error:', err);
+      alert(err.message || 'Ошибка генерации отчёта');
+    }
   };
 
   if (loading) return <div className="text-center text-slate-400 py-10">Загрузка...</div>;
@@ -142,8 +147,8 @@ export default function History() {
   const filteredHistory = filterType === 'all'
     ? history
     : history.filter(h => h.meter.type === filterType);
-  const currentFilterLabel = FILTER_OPTIONS.find(o => o.value === filterType)?.label || 'Все ресурсы';
 
+  const currentFilterLabel = FILTER_OPTIONS.find(o => o.value === filterType)?.label || 'Все ресурсы';
   const isFullReportAvailable = subscriptionPaid || rcbTariff === 'smart';
 
   return (
@@ -166,9 +171,7 @@ export default function History() {
                   setDropdownOpen(false);
                 }}
                 className={`w-full px-4 py-3 text-left flex items-center justify-between transition ${
-                  filterType === opt.value
-                    ? 'bg-neon-purple/20 text-white'
-                    : 'text-slate-300 hover:bg-white/5'
+                  filterType === opt.value ? 'bg-neon-purple/20 text-white' : 'text-slate-300 hover:bg-white/5'
                 }`}
               >
                 <span>{opt.label}</span>
@@ -223,7 +226,7 @@ export default function History() {
           )}
         </button>
         <button
-          onClick={isFullReportAvailable ? generateFullReportPDF : undefined}
+          onClick={isFullReportAvailable ? handleGenerateFullReport : undefined}
           disabled={!isFullReportAvailable}
           title={isFullReportAvailable ? 'Скачать полный отчёт' : 'Полный отчёт доступен в тарифе СМАРТ или по абонплате'}
           className={`flex-1 py-3 rounded-xl font-medium transition flex items-center justify-center gap-2 ${
@@ -245,7 +248,7 @@ export default function History() {
           )}
         </button>
         <button
-          onClick={subscriptionPaid ? generatePDF : undefined}
+          onClick={subscriptionPaid ? handleGenerateUkPdf : undefined}
           disabled={!subscriptionPaid}
           title={subscriptionPaid ? 'Скачать PDF-отчёт' : 'PDF-отчёт доступен по абонплате (100 ₽/мес)'}
           className={`flex-1 py-3 rounded-xl font-medium transition flex items-center justify-center gap-2 ${
