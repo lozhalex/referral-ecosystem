@@ -1,5 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { getDashboard, getCars, submitMileageCheck, getMileageChecks, createRecord, markNotificationsRead } from '../../api/auto';
+import { getDashboard, getCars, submitMileageCheck, getMileageChecks, createRecord, markNotificationsRead, getNotifications } from '../../api/auto';
+
+// 🆕 Guard от спама push: типы уведомлений, уже отправленных в текущей сессии (вкладка браузера)
+const getPushSentTypes = (): Set<string> => {
+  try {
+    return new Set<string>(JSON.parse(sessionStorage.getItem('autoPushSentTypes') || '[]'));
+  } catch {
+    return new Set<string>();
+  }
+};
+const savePushSentTypes = (types: Set<string>) => {
+  sessionStorage.setItem('autoPushSentTypes', JSON.stringify([...types]));
+};
 import { getCategoryName, getPredictableCategories } from './categories';
 import Skeleton from '../../components/Skeleton';
 import ShareModal from '../../components/ShareModal';
@@ -83,6 +95,23 @@ const Dashboard: React.FC<DashboardProps> = ({ selectedCarId, onCarChange, onTab
   useEffect(() => {
     loadData();
   }, [selectedCarId]);
+
+  // 🆕 Уведомления + push с guard от спама (один раз на монтирование; sessionStorage живёт пока открыта вкладка)
+  useEffect(() => {
+    const loadNotifications = async () => {
+      try {
+        const pushSent = getPushSentTypes();
+        const res = await getNotifications([...pushSent].join(','));
+        if (res.success && res.notifications) {
+          res.notifications.forEach((n: { type: string }) => pushSent.add(n.type));
+          savePushSentTypes(pushSent);
+        }
+      } catch (e) {
+        console.error('Notifications load error:', e);
+      }
+    };
+    loadNotifications();
+  }, []);
 
   const loadData = async () => {
     try {

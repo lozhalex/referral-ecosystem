@@ -28,9 +28,12 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
       .finally(() => setLoading(false));
   }, []);
 
-  const activeCount = tickets.filter(t => t.status === 'ACTIVE').length;
+  // 🆕 Только активные билеты с будущей датой мероприятия (просроченные не учитываются)
+  const now = Date.now();
+  const isFutureActive = (t: TicketItem) => t.status === 'ACTIVE' && new Date(t.event.eventDate).getTime() >= now;
+  const activeCount = tickets.filter(isFutureActive).length;
   const nextEvent = tickets
-    .filter(t => t.status === 'ACTIVE')
+    .filter(isFutureActive)
     .sort((a, b) => new Date(a.event.eventDate).getTime() - new Date(b.event.eventDate).getTime())[0];
 
   if (loading) {

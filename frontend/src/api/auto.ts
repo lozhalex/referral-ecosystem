@@ -84,8 +84,8 @@ export const saveSettings = async (mileageReminderTime: string, disableOsagoRemi
   return apiClient.post('/api/auto/settings', { mileageReminderTime, disableOsagoReminder });
 };
 
-export const getNotifications = async () => {
-  const response = await apiClient.get(`${API_URL}/notifications`);
+export const getNotifications = async (pushSent?: string) => {
+  const response = await apiClient.get(`${API_URL}/notifications`, { params: { pushSent: pushSent || '' } });
   return response.data;
 };
 

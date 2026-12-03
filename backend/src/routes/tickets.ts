@@ -3,6 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { authenticateToken } from '../middleware/authenticateToken';
 import { requireAdmin } from '../middleware/requireAdmin';
 import { randomUUID } from 'crypto';
+import { sendPushToUser } from '../utils/pushSender';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -92,7 +93,10 @@ router.post('/', authenticateToken, async (req: Request, res: Response) => {
       return ticket;
     });
 
-    res.json({ 
+    // 🆕 Push-уведомление о полученном билете
+    await sendPushToUser(userId, 'Билеты', 'Вы получили билет на мероприятие: ' + event.title);
+
+    res.json({
       success: true, message: 'Билет успешно приобретен', ticket: result,
       details: { ticketPrice, paidWithBonuses: bonusAmount, realMoneyCharged: realMoneyAmount, referrerBonusAccrued: referrerBonusAmount }
     });
@@ -114,7 +118,13 @@ router.get('/my', authenticateToken, async (req: Request, res: Response) => {
       include: { event: { select: { id: true, title: true, eventDate: true, location: true, price: true } } },
       orderBy: { createdAt: 'desc' }
     });
-    res.json({ success: true, tickets });
+    // 🆕 Фильтрация просроченных на лету: ACTIVE с прошедшей датой → isExpired
+    const now = new Date();
+    const ticketsWithExpired = tickets.map(t => ({
+      ...t,
+      isExpired: t.status === 'ACTIVE' && new Date(t.event.eventDate) < now,
+    }));
+    res.json({ success: true, tickets: ticketsWithExpired });
   } catch (err) {
     console.error('Tickets list error:', err);
     res.status(500).json({ success: false, message: 'Ошибка сервера' });

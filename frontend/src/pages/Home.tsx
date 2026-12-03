@@ -108,7 +108,12 @@ export default function Home() {
             } else if (Notification.permission === 'denied') {
               return;
             }
-            const vapidKey = 'BNtSJ3sYcQjaZiz9p4uhwznZS5gNaDa2Pt67F_om9NxlY4EPtfYQHSag2IYUbK4CxhpAHhRU1Aaf3vZ7gG3maPY';
+            const vapidResp = await fetch('/api/auto/push/vapid-public-key', {
+              headers: { 'Authorization': `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            const vapidData = await vapidResp.json();
+            const vapidKey = vapidData.publicKey;
+            if (!vapidKey) { console.error('VAPID public key not configured on server'); return; }
             subscription = await registration.pushManager.subscribe({
               userVisibleOnly: true,
               applicationServerKey: urlBase64ToUint8Array(vapidKey)

@@ -8,6 +8,7 @@ interface Ticket {
   qrCode: string;
   status: string;
   scannedAt: string | null;
+  isExpired?: boolean;
   event: { id: number; title: string; eventDate: string; location: string };
 }
 
@@ -44,11 +45,21 @@ export default function MyTickets() {
     return <span className={`text-xs px-2 py-1 rounded-full ${c.bg} ${c.text}`}>{c.label}</span>;
   };
 
-  const filtered = tickets.filter(t => t.status === filter);
+  // 🆕 Фильтрация на лету: просроченные ACTIVE уходят в «Использованные», «Отменённые» = CANCELLED
+  const isActiveTicket = (t: Ticket) => t.status === 'ACTIVE' && !t.isExpired;
+  const isUsedTicket = (t: Ticket) => t.status === 'USED' || !!t.isExpired;
+  const isCancelledTicket = (t: Ticket) => t.status === 'CANCELLED';
+
+  let filtered = tickets.filter(t =>
+    filter === 'ACTIVE' ? isActiveTicket(t) : filter === 'USED' ? isUsedTicket(t) : isCancelledTicket(t)
+  );
+  if (filter === 'USED') {
+    filtered = [...filtered].sort((a, b) => new Date(b.event.eventDate).getTime() - new Date(a.event.eventDate).getTime());
+  }
   const counts = {
-    ACTIVE: tickets.filter(t => t.status === 'ACTIVE').length,
-    USED: tickets.filter(t => t.status === 'USED').length,
-    EXPIRED: tickets.filter(t => t.status === 'EXPIRED').length,
+    ACTIVE: tickets.filter(isActiveTicket).length,
+    USED: tickets.filter(isUsedTicket).length,
+    EXPIRED: tickets.filter(isCancelledTicket).length,
   };
 
   if (loading) {
@@ -99,9 +110,16 @@ export default function MyTickets() {
               onClick={() => setSelectedTicket(ticket)}
               className="bg-slate-900 border border-white/10 rounded-xl p-6 cursor-pointer hover:bg-slate-800/50 transition"
             >
-              <div className="flex justify-between items-start mb-3">
+              <div className="flex justify-between items-start mb-3 gap-2">
                 <h2 className="text-lg font-bold text-gray-100">{ticket.event.title}</h2>
-                {getStatusBadge(ticket.status)}
+                <div className="flex flex-col items-end gap-1">
+                  {getStatusBadge(ticket.status)}
+                  {ticket.isExpired && (
+                    <span className="text-xs px-2 py-1 rounded-full bg-amber-500/20 text-amber-300 whitespace-nowrap">
+                      Мероприятие прошло · Не использован
+                    </span>
+                  )}
+                </div>
               </div>
               <div className="space-y-1 text-sm text-gray-400 mb-4">
                 {ticket.event.location && (

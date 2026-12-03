@@ -553,6 +553,15 @@ router.get('/notifications', async (req: any, res: Response) => {
     const filteredNotifications = disableOsago
       ? notifications.filter(n => n.type !== 'service' || n.category !== 'osago')
       : notifications;
+
+    // 🆕 Push с guard от спама: пропускаем типы, уже отправленные в текущей сессии (pushSent)
+    const pushSentStr = (req.query.pushSent as string) || '';
+    const pushSentTypes = new Set(pushSentStr.split(',').filter(Boolean));
+    const notificationsForPush = filteredNotifications.filter(n => !pushSentTypes.has(n.type));
+    if (notificationsForPush.length > 0) {
+      await sendPushToUser(req.user.userId, 'Помощник автомобилиста', notificationsForPush[0].message);
+    }
+
     res.json({
       success: true,
       notifications: filteredNotifications,
