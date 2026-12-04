@@ -1,4 +1,4 @@
-import webpush from 'web-push';
+import * as webpush from 'web-push';
 import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();

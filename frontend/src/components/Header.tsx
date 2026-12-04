@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ShareModal from './ShareModal';
-import { UserPlus, User, LogOut, HelpCircle } from 'lucide-react';
+import { UserPlus, User, LogOut, HelpCircle, Vote } from 'lucide-react';
 
 interface HeaderProps {
   user: { phone: string; role: string } | null;
@@ -62,6 +62,13 @@ export default function Header({ user, onLogout }: HeaderProps) {
                   className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 border border-white/10 text-white hover:bg-white/10 transition"
                 >
                   <User className="w-5 h-5" />
+                </button>
+                <button
+                  onClick={() => navigate('/roadmap')}
+                  title="Голосование за модули"
+                  className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 border border-white/10 text-white hover:bg-white/10 transition"
+                >
+                  <Vote className="w-5 h-5" />
                 </button>
                 <button
                   onClick={() => navigate('/faq')}

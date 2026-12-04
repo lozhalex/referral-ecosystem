@@ -56,13 +56,13 @@ export default function HomeGuest() {
               onClick={() => navigate('/login')}
               className="w-full sm:w-auto px-8 py-4 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-xl font-bold text-lg hover:shadow-lg hover:shadow-purple-500/25 transition-all transform hover:scale-105"
             >
-              У меня есть приглашение
+              Я зарегистрирован
             </button>
             <button
-              onClick={scrollToHowItWorks}
+              onClick={() => navigate('/register')}
               className="w-full sm:w-auto px-8 py-4 bg-white/5 border border-white/10 text-gray-300 rounded-xl font-medium text-lg hover:bg-white/10 hover:border-white/20 transition-all"
             >
-              Как получить доступ?
+              Стать участником
             </button>
           </div>
           <div className="pt-8 flex items-center justify-center gap-6 text-sm text-gray-500">

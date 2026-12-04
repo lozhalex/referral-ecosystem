@@ -455,3 +455,14 @@ model SupportTicket {
   @@index([userId])
   @@index([status])
 }
+
+// 🆕 Голосование за модули (roadmap)
+model ModuleVote {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  moduleId  String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, moduleId])
+  @@index([moduleId])
+}

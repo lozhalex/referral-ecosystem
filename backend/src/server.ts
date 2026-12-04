@@ -19,6 +19,7 @@ import adminDomovoyRoutes from './routes/adminDomovoy';
 import { sendPushToUser } from './utils/pushSender';
 import supportRoutes from './routes/support';
 import rcbRoutes from './routes/rcb';
+import votesRoutes from './routes/votes';
 
 const app = express();
 const PORT: number = Number(process.env.PORT) || 3000;
@@ -92,6 +93,7 @@ app.use('/api/apartments', apartmentsRoutes);
 app.use('/api/meters', metersRoutes);
 app.use('/api/support', supportRoutes);
 app.use('/api/rcb', rcbRoutes);
+app.use('/api/roadmap', votesRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ success: true, message: 'OK', timestamp: new Date().toISOString() });

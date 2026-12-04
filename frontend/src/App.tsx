@@ -16,6 +16,9 @@ import Domovoy from './pages/Domovoy';
 import Tickets from './pages/Tickets';
 import SmartBenefits from './pages/SmartBenefits';
 import Faq from './pages/Faq';
+import Roadmap from './pages/Roadmap';
+import RoadmapModule from './pages/RoadmapModule';
+import Rcb from './pages/Rcb';
 import ProtectedRoute from './components/ProtectedRoute';
 import ReferralCapture from './components/ReferralCapture';
 import { ModuleLayout } from './components/layout/ModuleLayout';
@@ -52,6 +55,9 @@ function App() {
         <Route path="/dating" element={<ProjectStub />} />
         <Route path="/smart-benefits" element={<SmartBenefits />} />
         <Route path="/faq" element={<Faq />} />
+        <Route path="/roadmap" element={<Roadmap />} />
+        <Route path="/roadmap/:slug" element={<RoadmapModule />} />
+        <Route path="/rcb" element={<Rcb />} />
         <Route element={<ProtectedRoute />}>
           <Route 
             path="/events-manager" 

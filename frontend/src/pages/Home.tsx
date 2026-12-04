@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import {
   Car, Building, Ticket, HardHat, Truck, Users,
   Home as HomeIcon, Calendar, Tent, Globe, Construction, Leaf, Heart,
-  Smartphone, Gift, Coins, ArrowRight, ChevronDown, ChevronUp
+  Smartphone, Gift, Coins, ChevronDown, ChevronUp,
+  BookOpen, Sparkles, Briefcase, Palette, Map, UtensilsCrossed, Star
 } from 'lucide-react';
 import Header from '../components/Header';
 import Skeleton from '../components/Skeleton';
@@ -18,6 +19,15 @@ const getUserCountText = (count: number) => {
   if (lastOne > 1 && lastOne < 5) return 'человека';
   if (lastOne === 1) return 'человек';
   return 'человек';
+};
+
+const getVotesText = (count: number) => {
+  const lastTwo = count % 100;
+  const lastOne = count % 10;
+  if (lastTwo > 10 && lastTwo < 20) return 'голосов';
+  if (lastOne > 1 && lastOne < 5) return 'голоса';
+  if (lastOne === 1) return 'голос';
+  return 'голосов';
 };
 
 // Маппинг id модуля → lucide-иконка
@@ -35,6 +45,12 @@ const MODULE_ICONS: Record<string, any> = {
   building: Construction,
   eco: Leaf,
   dating: Heart,
+  tutor: BookOpen,
+  cleaning: Sparkles,
+  job: Briefcase,
+  clubs: Palette,
+  quest: Map,
+  food: UtensilsCrossed,
 };
 
 function urlBase64ToUint8Array(base64String: string) {
@@ -145,6 +161,25 @@ export default function Home() {
   const planned = projects.filter(p => p.status === 'planned');
   const hiddenCount = planned.length;
 
+  // 🆕 Топ-3 модуля на голосование (из API, fallback — локальные данные)
+  const [topModules, setTopModules] = useState<{ id: string; title: string; votes: number }[]>([]);
+  useEffect(() => {
+    apiClient.get('/api/roadmap/top-votes')
+      .then(res => {
+        if (res.data.success && res.data.topModules?.length) setTopModules(res.data.topModules);
+        else throw new Error('no data');
+      })
+      .catch(() => {
+        setTopModules(
+          development
+            .slice()
+            .sort((a, b) => b.votes - a.votes)
+            .slice(0, 3)
+            .map(p => ({ id: p.id, title: p.title, votes: p.votes }))
+        );
+      });
+  }, []);
+
   /* онбординг отключён
   const systemOnboardingSteps = [
     {
@@ -212,7 +247,7 @@ export default function Home() {
           <section className="mb-12">
             <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-3 font-display">
               <span className="w-3 h-3 rounded-full bg-green-400 shadow-[0_0_10px_#4ade80]" />
-              Доступны сейчас
+              Работающие модули
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {available.map(p => {
@@ -245,12 +280,7 @@ export default function Home() {
 
                     {/* Контент */}
                     <h3 className="text-2xl font-bold text-white mb-3">{p.title}</h3>
-                    <p className="text-gray-400 mb-6 leading-relaxed">{p.description}</p>
-
-                    {/* Кнопка */}
-                    <div className="flex items-center text-cyan-400 font-medium group-hover:translate-x-2 transition-transform">
-                      Открыть <ArrowRight className="w-4 h-4 ml-2" />
-                    </div>
+                    <p className="text-gray-400 leading-relaxed">{p.description}</p>
                   </div>
                 );
               })}
@@ -259,25 +289,35 @@ export default function Home() {
         )}
 
         {/* ==========================================
-            В РАЗРАБОТКЕ
+            НА ГОЛОСОВАНИЕ (топ-3 из API)
         ========================================== */}
-        {development.length > 0 && (
+        {topModules.length > 0 && (
           <section className="mb-12">
             <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-3 font-display">
               <span className="w-3 h-3 rounded-full bg-yellow-400 shadow-[0_0_10px_#facc15]" />
-              В разработке
+              На голосование
             </h2>
+
+            <div className="text-center mb-6">
+              <button onClick={() => navigate('/roadmap')} className="px-8 py-3 rounded-xl font-medium border border-purple-500/50 text-purple-300 bg-transparent hover:bg-purple-500/10 transition">
+                Повлиять на порядок реализации
+              </button>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {development.map(p => {
+              {topModules.map(m => {
+                const p = projects.find(x => x.id === m.id);
+                if (!p) return null;
                 const Icon = MODULE_ICONS[p.id] || HomeIcon;
                 return (
                   <div
                     key={p.id}
-                    className="group relative p-6 bg-slate-900/60 border border-white/10 rounded-2xl"
+                    onClick={() => navigate('/roadmap/' + p.id)}
+                    className="group relative p-4 sm:p-6 bg-slate-900/60 border border-white/10 rounded-2xl cursor-pointer hover:bg-slate-800/40 transition"
                   >
-                    {/* Бейдж В РАЗРАБОТКЕ */}
+                    {/* Бейдж Голосование */}
                     <div className="absolute top-4 right-4 px-3 py-1 bg-yellow-500/10 text-yellow-400 text-xs font-bold rounded-full border border-yellow-500/20">
-                      В разработке
+                      Голосование
                     </div>
 
                     {/* Иконка */}
@@ -286,29 +326,21 @@ export default function Home() {
                     </div>
 
                     {/* Контент */}
-                    <h3 className="text-xl font-bold text-white mb-2">{p.title}</h3>
-                    <p className="text-gray-400 text-sm mb-4">{p.description}</p>
+                    <h3 className="text-lg sm:text-xl font-bold text-white mb-2">{p.title}</h3>
+                    <p className="text-gray-400 text-sm mb-4 line-clamp-2 sm:line-clamp-none">{p.description}</p>
 
-                    {/* Прогресс-бар */}
-                    <div className="mb-4">
-                      <div className="flex justify-between text-xs text-gray-500 mb-1">
-                        <span>Готовность</span>
-                        <span>{p.progress || 0}%</span>
-                      </div>
-                      <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-gradient-to-r from-yellow-500 to-orange-500 rounded-full transition-all"
-                          style={{ width: `${p.progress || 0}%` }}
-                        />
-                      </div>
+                    {/* Счётчик голосов */}
+                    <div className="flex items-center gap-2 text-yellow-400 font-semibold mb-4">
+                      <Star className="w-4 h-4" />
+                      {m.votes} {getVotesText(m.votes)}
                     </div>
 
                     {/* Кнопка */}
                     <button
-                      disabled
-                      className="w-full py-2.5 bg-slate-800 text-gray-500 rounded-lg font-medium cursor-not-allowed border border-white/5"
+                      onClick={(e) => { e.stopPropagation(); navigate('/roadmap/' + p.id); }}
+                      className="w-full py-2.5 rounded-lg font-medium border border-yellow-500/50 text-yellow-400 bg-transparent hover:bg-yellow-500/10 transition"
                     >
-                      Скоро
+                      Проголосовать
                     </button>
                   </div>
                 );
@@ -324,21 +356,21 @@ export default function Home() {
               onClick={() => setShowAll(true)}
               className="inline-flex items-center gap-2 px-8 py-3 bg-slate-900/50 border border-white/10 text-slate-300 rounded-xl hover:bg-white/10 hover:text-white transition font-medium"
             >
-              Показать ещё {hiddenCount} проектов
+              Перспективы развития
               <ChevronDown className="w-4 h-4" />
             </button>
           </section>
         )}
 
         {/* ==========================================
-            В ПЛАНАХ
+            ДАЛЬНЕСРОЧНЫЕ ПЛАНЫ
         ========================================== */}
         {showAll && planned.length > 0 && (
           <section className="mb-12">
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-2xl font-bold text-white flex items-center gap-3 font-display">
                 <span className="w-3 h-3 rounded-full bg-slate-500" />
-                В планах
+                Дальнесрочные планы
               </h2>
               <button
                 onClick={() => setShowAll(false)}
@@ -354,11 +386,12 @@ export default function Home() {
                 return (
                   <div
                     key={p.id}
-                    className="group relative p-6 bg-slate-900/60 border border-white/10 rounded-2xl"
+                    onClick={() => navigate('/roadmap/' + p.id)}
+                    className="group relative p-4 sm:p-6 bg-slate-900/60 border border-white/10 rounded-2xl cursor-pointer hover:bg-slate-800/40 transition"
                   >
-                    {/* Бейдж В ПЛАНАХ */}
+                    {/* Бейдж Планируется */}
                     <div className="absolute top-4 right-4 px-3 py-1 bg-slate-500/10 text-slate-400 text-xs font-bold rounded-full border border-slate-500/20">
-                      В планах
+                      Планируется
                     </div>
 
                     {/* Иконка */}
@@ -367,15 +400,15 @@ export default function Home() {
                     </div>
 
                     {/* Контент */}
-                    <h3 className="text-xl font-bold text-white mb-2">{p.title}</h3>
-                    <p className="text-gray-400 text-sm mb-4">{p.description}</p>
+                    <h3 className="text-lg sm:text-xl font-bold text-white mb-2">{p.title}</h3>
+                    <p className="text-gray-400 text-sm mb-4 line-clamp-2 sm:line-clamp-none">{p.description}</p>
 
                     {/* Кнопка */}
                     <button
                       disabled
                       className="w-full py-2.5 bg-slate-800 text-gray-500 rounded-lg font-medium cursor-not-allowed border border-white/5"
                     >
-                      Скоро
+                      Планируется
                     </button>
                   </div>
                 );
