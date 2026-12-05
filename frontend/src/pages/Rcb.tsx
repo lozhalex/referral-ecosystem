@@ -2,8 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Crown, Users, TrendingUp, Share2, UserPlus,
-  ExternalLink, Sparkles, ArrowRight, RotateCcw,
-  Clock, Wallet, CheckCircle2, Zap
+  ExternalLink, Clock, Wallet, CheckCircle2, Zap
 } from 'lucide-react';
 import Header from '../components/Header';
 import BoomerangEffect from '../components/BoomerangEffect';
