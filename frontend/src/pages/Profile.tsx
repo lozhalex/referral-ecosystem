@@ -11,7 +11,7 @@ import {
   Wrench, ChevronDown, ChevronRight, Clock, Camera, Square,
   Save, Trophy, Rocket, Hourglass, Mail, ClipboardList,
   CheckCircle2, Home, Car, Building, Ticket,
-  UserPlus, LogOut, HelpCircle, Headset, CreditCard
+  UserPlus, LogOut, HelpCircle, Headset, CreditCard, Crown
 } from 'lucide-react';
 
 const Profile: React.FC = () => {
@@ -384,7 +384,6 @@ const Profile: React.FC = () => {
   const isServiceMaster = user.role === 'service_master';
   const userPhoneForShare = user?.phone || '';
   const isAdmin = hasRole(user.roles, ['admin', 'SUPER_ADMIN']);
-
   const rcbTariff = user.rcbTariff || 'none';
   const rcbTariffLabel = rcbTariff === 'smart' ? 'СМАРТ' : rcbTariff === 'free' ? 'ФРИ' : 'Не активен';
   const rcbTariffColor = rcbTariff === 'smart' ? 'bg-green-500/20 text-green-300 border-green-500/30' : rcbTariff === 'free' ? 'bg-blue-500/20 text-blue-300 border-blue-500/30' : 'bg-gray-500/20 text-gray-400 border-gray-500/30';
@@ -425,12 +424,12 @@ const Profile: React.FC = () => {
             <HelpCircle className="w-5 h-5" />
           </button>
           <button
-  onClick={() => navigate('/support')}
-  title="Написать в поддержку"
-  className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 border border-white/10 text-white hover:bg-white/10 transition"
->
-  <Headset className="w-5 h-5" />
-</button>
+            onClick={() => navigate('/support')}
+            title="Написать в поддержку"
+            className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 border border-white/10 text-white hover:bg-white/10 transition"
+          >
+            <Headset className="w-5 h-5" />
+          </button>
           <button
             onClick={() => setShowLogoutModal(true)}
             title="Выйти"
@@ -453,25 +452,25 @@ const Profile: React.FC = () => {
           </div>
         </div>
         <div className="flex flex-col gap-2">
-  <div className="flex items-center gap-2">
-    <CreditCard className="w-4 h-4 text-cyan-400" />
-    <span className="text-sm text-slate-400">Тариф РЦБ:</span>
-    <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${rcbTariffColor}`}>
-      {rcbTariffLabel}
-    </span>
-  </div>
-  <div className="flex items-center gap-2">
-    <CreditCard className="w-4 h-4 text-cyan-400" />
-    <span className="text-sm text-slate-400">Абонплата:</span>
-    <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${
-      user.subscriptionPaid
-        ? 'bg-green-500/20 text-green-300 border-green-500/30'
-        : 'bg-gray-500/20 text-gray-400 border-gray-500/30'
-    }`}>
-      {user.subscriptionPaid ? 'Включена' : 'Выключена'}
-    </span>
-  </div>
-</div>
+          <div className="flex items-center gap-2">
+            <CreditCard className="w-4 h-4 text-cyan-400" />
+            <span className="text-sm text-slate-400">Тариф РЦБ: </span>
+            <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${rcbTariffColor}`}>
+              {rcbTariffLabel}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <CreditCard className="w-4 h-4 text-cyan-400" />
+            <span className="text-sm text-slate-400">Абонплата: </span>
+            <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${
+              user.subscriptionPaid
+                ? 'bg-green-500/20 text-green-300 border-green-500/30'
+                : 'bg-gray-500/20 text-gray-400 border-gray-500/30'
+            }`}>
+              {user.subscriptionPaid ? 'Включена' : 'Выключена'}
+            </span>
+          </div>
+        </div>
       </div>
 
       {/* ===== ТЕЛЕФОН ===== */}
@@ -778,6 +777,15 @@ const Profile: React.FC = () => {
           </div>
         ) : (
           <div className="space-y-5">
+            {/* НОВАЯ КНОПКА: Подробнее о тарифе СМАРТ */}
+            <button
+              onClick={() => navigate('/rcb')}
+              className="w-full py-3 bg-gradient-to-r from-purple-600/20 to-cyan-600/20 border border-purple-500/30 text-white rounded-xl font-medium hover:from-purple-600/30 hover:to-cyan-600/30 transition flex items-center justify-center gap-2 text-sm"
+            >
+              <Crown className="w-4 h-4 text-purple-400" />
+              Подробнее о тарифе СМАРТ
+            </button>
+
             <div className="flex items-center gap-3">
               <CheckCircle2 className="w-5 h-5 text-neon-green" />
               <span className="text-sm text-slate-300">Регистрация в «Бумеранг» — <span className="font-semibold text-white">Выполнено</span></span>
@@ -873,34 +881,34 @@ const Profile: React.FC = () => {
       </div>
 
       {/* ===== КНОПКИ УПРАВЛЕНИЯ ===== */}
-<div className="space-y-3">
-  <button
-    onClick={() => setShowShareModal(true)}
-    className="w-full py-3 bg-white/5 text-slate-300 rounded-xl font-medium hover:bg-white/10 transition border border-white/5 text-sm flex items-center justify-center gap-2"
-  >
-    <UserPlus className="w-4 h-4" />
-    Поделиться с другом
-  </button>
-  <button
-  onClick={() => navigate('/support')}
-  className="w-full py-3 bg-white/5 text-slate-300 rounded-xl font-medium hover:bg-white/10 transition border border-white/5 text-sm flex items-center justify-center gap-2"
->
-  <Headset className="w-4 h-4" />
-  Написать в поддержку
-</button>
-  <button
-    onClick={() => navigate('/change-password')}
-    className="w-full py-3 bg-white/5 text-slate-300 rounded-xl font-medium hover:bg-white/10 transition border border-white/5 text-sm"
-  >
-    Сменить пароль
-  </button>
-  <button
-    onClick={() => setShowLogoutModal(true)}
-    className="w-full py-3 bg-red-500/10 text-red-400 rounded-xl font-medium hover:bg-red-500/20 transition border border-red-500/20 text-sm mt-6"
-  >
-    Выйти из аккаунта
-  </button>
-</div>
+      <div className="space-y-3">
+        <button
+          onClick={() => setShowShareModal(true)}
+          className="w-full py-3 bg-white/5 text-slate-300 rounded-xl font-medium hover:bg-white/10 transition border border-white/5 text-sm flex items-center justify-center gap-2"
+        >
+          <UserPlus className="w-4 h-4" />
+          Поделиться с другом
+        </button>
+        <button
+          onClick={() => navigate('/support')}
+          className="w-full py-3 bg-white/5 text-slate-300 rounded-xl font-medium hover:bg-white/10 transition border border-white/5 text-sm flex items-center justify-center gap-2"
+        >
+          <Headset className="w-4 h-4" />
+          Написать в поддержку
+        </button>
+        <button
+          onClick={() => navigate('/change-password')}
+          className="w-full py-3 bg-white/5 text-slate-300 rounded-xl font-medium hover:bg-white/10 transition border border-white/5 text-sm"
+        >
+          Сменить пароль
+        </button>
+        <button
+          onClick={() => setShowLogoutModal(true)}
+          className="w-full py-3 bg-red-500/10 text-red-400 rounded-xl font-medium hover:bg-red-500/20 transition border border-red-500/20 text-sm mt-6"
+        >
+          Выйти из аккаунта
+        </button>
+      </div>
 
       {/* ===== УВЕДОМЛЕНИЕ О КОПИРОВАНИИ ===== */}
       {copied && (

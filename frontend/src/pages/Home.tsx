@@ -430,20 +430,38 @@ export default function Home() {
               <div className="hidden md:block absolute top-12 left-[16%] right-[16%] h-0.5 bg-gradient-to-r from-purple-500/50 to-cyan-500/50" />
 
               {[
-                { step: '01', icon: Smartphone, title: 'Регистрируешься', desc: 'Один аккаунт по номеру телефона работает во всех проектах экосистемы' },
-                { step: '02', icon: Gift, title: 'Приглашаешь друзей', desc: 'Делись своей ссылкой — получай бонусы за каждого приглашённого' },
-                { step: '03', icon: Coins, title: 'Получаешь кэшбек', desc: 'Используй сервисы — получай баллы на единый кошелёк экосистемы' }
-              ].map((item, idx) => (
-                <div key={idx} className="relative z-10 flex flex-col items-center text-center">
-                  <div className="w-24 h-24 bg-slate-900 border-2 border-purple-500/30 rounded-full flex items-center justify-center mb-6 shadow-lg shadow-purple-500/10">
-                    <item.icon className="w-10 h-10 text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-cyan-400" style={{ color: '#a78bfa' }} />
-                  </div>
-                  <h3 className="text-xl font-bold text-white mb-3">
-                    {item.step}. {item.title}
-                  </h3>
-                  <p className="text-gray-400 text-sm">{item.desc}</p>
-                </div>
-              ))}
+  { step: '01', icon: Smartphone, title: 'Регистрируешься', desc: 'Один аккаунт по номеру телефона работает во всех проектах экосистемы' },
+  { step: '02', icon: Gift, title: 'Приглашаешь друзей', desc: 'Делись своей ссылкой — получай бонусы за каждого приглашённого' },
+  { step: '03', icon: Coins, title: 'Выгоды тарифа СМАРТ', desc: 'Разовая оплата 1990₽ — доступ ко всем модулям навсегда и бонусы за каждого друга', link: '/rcb' }
+].map((item, idx) => (
+  <div key={idx} className="relative z-10 flex flex-col items-center text-center">
+    <div
+      onClick={item.link ? () => navigate(item.link) : undefined}
+      className={`w-24 h-24 bg-slate-900 border-2 border-purple-500/30 rounded-full flex items-center justify-center mb-6 shadow-lg shadow-purple-500/10 ${
+        item.link ? 'cursor-pointer hover:border-cyan-500/50 transition-all hover:shadow-cyan-500/20' : ''
+      }`}
+    >
+      <item.icon className="w-10 h-10 text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-cyan-400" style={{ color: '#a78bfa' }} />
+    </div>
+    <h3
+      onClick={item.link ? () => navigate(item.link) : undefined}
+      className={`text-xl font-bold mb-3 ${
+        item.link ? 'text-cyan-400 cursor-pointer hover:text-cyan-300 transition' : 'text-white'
+      }`}
+    >
+      {item.step}. {item.title}
+    </h3>
+    <p className="text-gray-400 text-sm">{item.desc}</p>
+    {item.link && (
+      <button
+        onClick={() => navigate(item.link)}
+        className="mt-2 text-xs text-cyan-400 underline underline-offset-2 hover:text-cyan-300 transition"
+      >
+        Подробнее →
+      </button>
+    )}
+  </div>
+))}
             </div>
           </div>
         </section>

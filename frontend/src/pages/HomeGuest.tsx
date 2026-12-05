@@ -243,19 +243,25 @@ export default function HomeGuest() {
             Получите приглашение от друга или оставьте заявку на доступ к экосистеме.
           </p>
           <div className="flex flex-col items-center gap-4 pt-4">
-            <button
-              onClick={() => navigate('/register')}
-              className="w-full sm:w-auto px-10 py-4 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-xl font-bold text-lg hover:shadow-xl hover:shadow-purple-500/30 transition-all transform hover:scale-105"
-            >
-              Получить приглашение
-            </button>
-            <button
-              onClick={() => navigate('/login')}
-              className="text-sm text-gray-500 hover:text-cyan-400 transition-colors underline underline-offset-4"
-            >
-              Уже есть код приглашения? Войти
-            </button>
-          </div>
+  <button
+    onClick={() => navigate('/register')}
+    className="w-full sm:w-auto px-10 py-4 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-xl font-bold text-lg hover:shadow-xl hover:shadow-purple-500/30 transition-all transform hover:scale-105"
+  >
+    Получить приглашение
+  </button>
+  <button
+    onClick={() => navigate('/rcb')}
+    className="w-full sm:w-auto px-8 py-3 bg-white/5 border border-white/10 text-gray-300 rounded-xl font-medium text-base hover:bg-white/10 hover:border-white/20 transition-all"
+  >
+    Узнать о преимуществах СМАРТ
+  </button>
+  <button
+    onClick={() => navigate('/login')}
+    className="text-sm text-gray-500 hover:text-cyan-400 transition-colors underline underline-offset-4"
+  >
+    Уже есть код приглашения? Войти
+  </button>
+</div>
         </div>
       </section>
     </div>
