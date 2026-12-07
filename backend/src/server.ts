@@ -20,6 +20,10 @@ import { sendPushToUser } from './utils/pushSender';
 import supportRoutes from './routes/support';
 import rcbRoutes from './routes/rcb';
 import votesRoutes from './routes/votes';
+import citiesRoutes from './routes/cities';
+import housingServiceRoutes from './routes/housingService';
+import adminHousingRoutes from './routes/adminHousing';
+import { registerHousingCron } from './cron/housingCron';
 
 const app = express();
 const PORT: number = Number(process.env.PORT) || 3000;
@@ -94,6 +98,9 @@ app.use('/api/meters', metersRoutes);
 app.use('/api/support', supportRoutes);
 app.use('/api/rcb', rcbRoutes);
 app.use('/api/roadmap', votesRoutes);
+app.use('/api/cities', citiesRoutes);
+app.use('/api/housing-service', housingServiceRoutes);
+app.use('/api/admin', adminHousingRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ success: true, message: 'OK', timestamp: new Date().toISOString() });
@@ -186,6 +193,9 @@ cron.schedule('0 4 * * *', async () => {
   }
 });
 console.log('✅ Cron-задача очистки фото зарегистрирована (ежедневно в 4:00)');
+
+// 🆕 Обслуживание жилья: автозакрытие заявок + очистка фото
+registerHousingCron();
 
 // =================================================================
 // 🆕 GLOBAL ERROR HANDLER

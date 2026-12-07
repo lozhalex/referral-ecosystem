@@ -59,6 +59,12 @@ model User {
   achievements           UserAchievement[]
   domovoyAuditLogs       DomovoyAuditLog[] @relation("DomovoyAuditAdmin")
 
+  // 🆕 Обслуживание жилья
+  housingRequests      HousingServiceRequest[]
+  housingResponses     HousingServiceResponse[] @relation("HousingResponses")
+  housingMasterProfile HousingMasterProfile?
+  housingApplications  HousingMasterApplication[]
+
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
   serviceAccessQrsClient ServiceAccessQR[] @relation("ServiceAccessQRClient")
@@ -465,4 +471,134 @@ model ModuleVote {
 
   @@unique([userId, moduleId])
   @@index([moduleId])
+}
+
+// ==========================================
+// 🆕 СПРИНТ 1: Обслуживание жилья
+// ==========================================
+model City {
+  id       Int    @id @default(autoincrement())
+  name     String @unique
+  isActive Boolean @default(true)
+
+  housingRequests HousingServiceRequest[]
+  masterProfiles  HousingMasterProfile[]
+  applications    HousingMasterApplication[]
+}
+
+model HousingServiceCategory {
+  id       Int    @id @default(autoincrement())
+  name     String @unique
+  isActive Boolean @default(true)
+
+  requests         HousingServiceRequest[]
+  masterCategories HousingMasterCategory[]
+}
+
+model HousingServiceRequest {
+  id               Int      @id @default(autoincrement())
+  userId           Int
+  cityId           Int
+  categoryId       Int
+  address          String
+  description      String
+  priority         String   @default("normal")
+  budget           Int?
+  status           String   @default("created")
+  acceptedMasterId Int?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user      User                   @relation(fields: [userId], references: [id])
+  city      City                   @relation(fields: [cityId], references: [id])
+  category  HousingServiceCategory @relation(fields: [categoryId], references: [id])
+  responses HousingServiceResponse[]
+  photos    HousingServicePhoto[]
+  disputes  HousingServiceDispute[]
+
+  @@index([userId])
+  @@index([cityId, status])
+}
+
+model HousingServiceResponse {
+  id        Int      @id @default(autoincrement())
+  requestId Int
+  masterId  Int
+  message   String?
+  createdAt DateTime @default(now())
+
+  request HousingServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  master  User                  @relation("HousingResponses", fields: [masterId], references: [id])
+
+  @@unique([requestId, masterId])
+  @@index([masterId])
+}
+
+model HousingServicePhoto {
+  id        Int      @id @default(autoincrement())
+  requestId Int
+  filename  String
+  createdAt DateTime @default(now())
+
+  request HousingServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([requestId])
+}
+
+model HousingMasterProfile {
+  id           Int       @id @default(autoincrement())
+  userId       Int       @unique
+  cityId       Int
+  ratePerHour  Int
+  experience   String?
+  status       String    @default("pending")
+  lastEditedAt DateTime?
+  createdAt    DateTime  @default(now())
+
+  user       User                  @relation(fields: [userId], references: [id])
+  city       City                  @relation(fields: [cityId], references: [id])
+  categories HousingMasterCategory[]
+}
+
+model HousingMasterCategory {
+  id         Int @id @default(autoincrement())
+  profileId  Int
+  categoryId Int
+
+  profile  HousingMasterProfile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  category HousingServiceCategory @relation(fields: [categoryId], references: [id])
+
+  @@unique([profileId, categoryId])
+}
+
+model HousingMasterApplication {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  cityId       Int
+  categoryIds  String
+  ratePerHour  Int
+  experience   String?
+  status       String   @default("pending")
+  rejectReason String?
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+  city City @relation(fields: [cityId], references: [id])
+
+  @@index([userId])
+}
+
+model HousingServiceDispute {
+  id         Int      @id @default(autoincrement())
+  requestId  Int
+  raisedBy   Int
+  reason     String
+  status     String   @default("open")
+  resolution String?
+  resolvedBy Int?
+  createdAt  DateTime @default(now())
+
+  request HousingServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([status])
 }

@@ -8,14 +8,15 @@ export const ROLES = {
   SERVICE_MASTER: 'service_master',
   EVENT_ORGANIZER: 'event_organizer',
   MASTERDOM: 'masterdom',
+  HOUSING_MASTER: 'housing_master',
 } as const;
 
 export type Role = typeof ROLES[keyof typeof ROLES];
 
 // Иерархия: кто может менять роли кого
 export const ROLE_HIERARCHY: Record<Role, Role[]> = {
-  [ROLES.SUPER_ADMIN]: [ROLES.USER, ROLES.ADMIN, ROLES.CONTROLLER, ROLES.CASHIER, ROLES.SERVICE_MASTER, ROLES.EVENT_ORGANIZER, ROLES.MASTERDOM],
-  [ROLES.ADMIN]: [ROLES.USER, ROLES.EVENT_ORGANIZER],
+  [ROLES.SUPER_ADMIN]: [ROLES.USER, ROLES.ADMIN, ROLES.CONTROLLER, ROLES.CASHIER, ROLES.SERVICE_MASTER, ROLES.EVENT_ORGANIZER, ROLES.MASTERDOM, ROLES.HOUSING_MASTER],
+  [ROLES.ADMIN]: [ROLES.USER, ROLES.EVENT_ORGANIZER, ROLES.HOUSING_MASTER],
   [ROLES.USER]: [],
   [ROLES.CONTROLLER]: [],
   [ROLES.SYSTEM]: [],
@@ -23,6 +24,7 @@ export const ROLE_HIERARCHY: Record<Role, Role[]> = {
   [ROLES.SERVICE_MASTER]: [],
   [ROLES.EVENT_ORGANIZER]: [],
   [ROLES.MASTERDOM]: [],
+  [ROLES.HOUSING_MASTER]: [],
 };
 
 export const hasRole = (userRole: string | undefined, allowedRoles: Role[]): boolean => {
