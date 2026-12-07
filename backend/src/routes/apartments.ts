@@ -4,6 +4,7 @@ import { authenticateToken } from '../middleware/authenticateToken';
 
 const router = Router();
 const prisma = new PrismaClient();
+
 router.use(authenticateToken);
 
 // ==========================================
@@ -28,15 +29,26 @@ router.get('/', async (req: any, res: Response) => {
 // Создать квартиру. 1 — бесплатно, 2+ — только СМАРТ
 router.post('/', async (req: any, res: Response) => {
   try {
-    const { comment, billingDay } = req.body;
+    const { comment, billingDay, cityId } = req.body;
     if (!comment || String(comment).trim() === '') {
       return res.status(400).json({ success: false, message: 'Укажите название квартиры' });
+    }
+
+    // Валидация cityId
+    let validatedCityId: number | null = null;
+    if (cityId) {
+      const city = await prisma.city.findFirst({
+        where: { id: Number(cityId), isActive: true }
+      });
+      if (!city) {
+        return res.status(400).json({ success: false, message: 'Город не найден или неактивен' });
+      }
+      validatedCityId = city.id;
     }
 
     const existingCount = await prisma.apartment.count({
       where: { userId: req.user.userId, isActive: true }
     });
-
     if (existingCount >= 1) {
       const user = await prisma.user.findUnique({
         where: { id: req.user.userId },
@@ -55,7 +67,8 @@ router.post('/', async (req: any, res: Response) => {
       data: {
         userId: req.user.userId,
         comment: String(comment).slice(0, 100),
-        billingDay: Math.min(28, Math.max(1, Number(billingDay) || 20))
+        billingDay: Math.min(28, Math.max(1, Number(billingDay) || 20)),
+        cityId: validatedCityId
       }
     });
     res.json({ success: true, apartment });
@@ -65,15 +78,29 @@ router.post('/', async (req: any, res: Response) => {
   }
 });
 
-// Обновить квартиру (название, день подачи)
+// Обновить квартиру (название, день подачи, город)
 router.put('/:id', async (req: any, res: Response) => {
   try {
-    const { comment, billingDay } = req.body;
+    const { comment, billingDay, cityId } = req.body;
+
+    // Валидация cityId
+    let validatedCityId: number | null = null;
+    if (cityId) {
+      const city = await prisma.city.findFirst({
+        where: { id: Number(cityId), isActive: true }
+      });
+      if (!city) {
+        return res.status(400).json({ success: false, message: 'Город не найден или неактивен' });
+      }
+      validatedCityId = city.id;
+    }
+
     await prisma.apartment.updateMany({
       where: { id: Number(req.params.id), userId: req.user.userId, isActive: true },
       data: {
         ...(comment !== undefined && { comment: String(comment).slice(0, 100) }),
-        ...(billingDay !== undefined && { billingDay: Math.min(28, Math.max(1, Number(billingDay) || 20)) })
+        ...(billingDay !== undefined && { billingDay: Math.min(28, Math.max(1, Number(billingDay) || 20)) }),
+        ...(cityId !== undefined && { cityId: validatedCityId })
       }
     });
     res.json({ success: true });

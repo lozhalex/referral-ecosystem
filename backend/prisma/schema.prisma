@@ -323,17 +323,20 @@ model ServiceAccessQR {
 model Apartment {
   id         Int      @id @default(autoincrement())
   userId     Int
+  cityId     Int?
   comment    String
   billingDay Int      @default(20)
   isActive   Boolean  @default(true)
 
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  city       City?    @relation(fields: [cityId], references: [id])
   meters     Meter[]
 
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
   @@index([userId])
+  @@index([cityId])
 }
 
 model Meter {
@@ -485,6 +488,7 @@ model City {
   housingRequests HousingServiceRequest[]
   masterProfiles  HousingMasterProfile[]
   applications    HousingMasterApplication[]
+  apartments      Apartment[]
 }
 
 model HousingServiceCategory {

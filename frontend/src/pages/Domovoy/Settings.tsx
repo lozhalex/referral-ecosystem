@@ -5,6 +5,7 @@ interface Apartment {
   id: number;
   comment: string;
   billingDay: number;
+  cityId?: number;
 }
 
 interface Meter {
@@ -45,6 +46,8 @@ export default function Settings({ onBack, onAddMeter }: { onBack: () => void; o
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [cities, setCities] = useState<{ id: number; name: string }[]>([]);
+  const [editAptCityId, setEditAptCityId] = useState<number | null>(null);
   const [rcbTariff, setRcbTariff] = useState('none');
   const [phoneShareConsent, setPhoneShareConsent] = useState(false);
 
@@ -67,12 +70,15 @@ export default function Settings({ onBack, onAddMeter }: { onBack: () => void; o
 
   const loadData = async () => {
     try {
-      const [aptRes, meterRes] = await Promise.all([
+      const [aptRes, meterRes, citiesRes] = await Promise.all([
         apiClient.get('/api/apartments'),
-        apiClient.get('/api/meters')
+        apiClient.get('/api/meters'),
+        apiClient.get('/api/cities')
       ]);
       if (aptRes.data.success) setApartments(aptRes.data.apartments);
       if (meterRes.data.success) setMeters(meterRes.data.meters);
+      if (citiesRes.data.success) setCities(citiesRes.data.cities);
+
       const consentRes = await apiClient.get('/api/meters/consent');
       if (consentRes.data.success) {
         setRcbTariff(consentRes.data.rcbTariff);
@@ -102,6 +108,7 @@ export default function Settings({ onBack, onAddMeter }: { onBack: () => void; o
     setEditingAptId(apt.id);
     setEditAptComment(apt.comment);
     setEditAptBillingDay(String(apt.billingDay));
+    setEditAptCityId(apt.cityId ?? null);
   };
 
   const saveApartment = async () => {
@@ -109,7 +116,8 @@ export default function Settings({ onBack, onAddMeter }: { onBack: () => void; o
     try {
       const res = await apiClient.put(`/api/apartments/${editingAptId}`, {
         comment: editAptComment,
-        billingDay: Number(editAptBillingDay) || 20
+        billingDay: Number(editAptBillingDay) || 20,
+        cityId: editAptCityId || undefined
       });
       if (res.data.success) {
         setSuccess('Квартира обновлена');
@@ -137,7 +145,6 @@ export default function Settings({ onBack, onAddMeter }: { onBack: () => void; o
     if (!editingMeterId) return;
     if (!editMeterComment.trim()) { setError('Укажите комментарий'); return; }
     if (!editMeterSerial.trim()) { setError('Укажите серийный номер'); return; }
-
     try {
       const res = await apiClient.put(`/api/meters/${editingMeterId}`, {
         type: editMeterType,
@@ -217,9 +224,36 @@ export default function Settings({ onBack, onAddMeter }: { onBack: () => void; o
               <div key={apt.id} className="glass rounded-xl p-4 border border-white/5">
                 {editingAptId === apt.id ? (
                   <div className="space-y-2">
-                    <input type="text" value={editAptComment} onChange={(e) => setEditAptComment(e.target.value)} className="w-full bg-dark-900 border border-white/10 rounded px-3 py-2 text-white text-sm outline-none focus:border-neon-cyan" placeholder="Название" />
+                    <input
+                      type="text"
+                      value={editAptComment}
+                      onChange={(e) => setEditAptComment(e.target.value)}
+                      className="w-full bg-dark-900 border border-white/10 rounded px-3 py-2 text-white text-sm outline-none focus:border-neon-cyan"
+                      placeholder="Название"
+                    />
+                    <div>
+                      <label className="text-xs text-slate-400 block mb-1">Город</label>
+                      <select
+                        value={editAptCityId ?? ''}
+                        onChange={(e) => setEditAptCityId(e.target.value ? Number(e.target.value) : null)}
+                        className="w-full bg-dark-900 border border-white/10 rounded px-3 py-2 text-white text-sm outline-none focus:border-neon-cyan"
+                      >
+                        <option value="">— не выбран —</option>
+                        {cities.map(c => (
+                          <option key={c.id} value={c.id} className="bg-dark-900">{c.name}</option>
+                        ))}
+                      </select>
+                    </div>
                     <div className="flex gap-2">
-                      <input type="number" min="1" max="28" value={editAptBillingDay} onChange={(e) => setEditAptBillingDay(e.target.value)} className="flex-1 bg-dark-900 border border-white/10 rounded px-3 py-2 text-white text-sm outline-none focus:border-neon-cyan" placeholder="День подачи" />
+                      <input
+                        type="number"
+                        min="1"
+                        max="28"
+                        value={editAptBillingDay}
+                        onChange={(e) => setEditAptBillingDay(e.target.value)}
+                        className="flex-1 bg-dark-900 border border-white/10 rounded px-3 py-2 text-white text-sm outline-none focus:border-neon-cyan"
+                        placeholder="День подачи"
+                      />
                       <button onClick={saveApartment} className="px-3 py-2 bg-neon-purple text-white rounded text-sm">✓</button>
                       <button onClick={() => setEditingAptId(null)} className="px-3 py-2 bg-white/10 text-slate-300 rounded text-sm">✕</button>
                     </div>
@@ -228,7 +262,9 @@ export default function Settings({ onBack, onAddMeter }: { onBack: () => void; o
                   <div className="flex items-center justify-between">
                     <div>
                       <div className="font-medium text-white">{apt.comment}</div>
-                      <div className="text-xs text-slate-500">Подача до {apt.billingDay}-го числа</div>
+                      <div className="text-xs text-slate-500">
+                        {apt.cityId ? cities.find(c => c.id === apt.cityId)?.name + ' · ' : ''}Подача до {apt.billingDay}-го числа
+                      </div>
                     </div>
                     <button onClick={() => startEditApartment(apt)} className="text-slate-400 hover:text-white text-sm">✏️</button>
                   </div>
@@ -252,7 +288,6 @@ export default function Settings({ onBack, onAddMeter }: { onBack: () => void; o
             {meters.map(meter => (
               <div key={meter.id} className="glass rounded-xl p-4 border border-white/5">
                 {editingMeterId === meter.id ? (
-                  // 🆕 Форма редактирования счетчика
                   <div className="space-y-3">
                     <div>
                       <label className="text-xs text-slate-400 block mb-1">Тип ресурса</label>
@@ -286,7 +321,6 @@ export default function Settings({ onBack, onAddMeter }: { onBack: () => void; o
                     </div>
                   </div>
                 ) : (
-                  // Режим просмотра
                   <div>
                     <div className="flex items-start justify-between mb-2">
                       <div className="flex items-center gap-2">
@@ -317,11 +351,3 @@ export default function Settings({ onBack, onAddMeter }: { onBack: () => void; o
     </div>
   );
 }
-
-
-
-
-
-
-
-
