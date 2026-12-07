@@ -31,6 +31,7 @@ async function api(method: string, url: string, opts: { token?: string; body?: a
 }
 
 async function cleanup() {
+  await prisma.housingCategoryRequest.deleteMany({});
   await prisma.housingMasterCategory.deleteMany({});
   await prisma.housingServiceResponse.deleteMany({});
   await prisma.housingServicePhoto.deleteMany({});
@@ -40,7 +41,7 @@ async function cleanup() {
   await prisma.housingMasterApplication.deleteMany({});
   await prisma.user.deleteMany({ where: { phone: TEST_PHONE } });
   await prisma.city.deleteMany({ where: { name: 'Тест-город' } });
-  await prisma.housingServiceCategory.deleteMany({ where: { name: 'Тест-категория' } });
+  await prisma.housingServiceCategory.deleteMany({ where: { name: { in: ['Тест-категория', 'Тест-категория-запрос'] } } });
 }
 
 async function main() {
@@ -61,6 +62,7 @@ async function main() {
   const loginA = await api('POST', '/api/auth/login', { body: { phone: '+79274204313', password: '1234' } });
   check('Вход тестового пользователя', loginA.status === 200 && !!loginA.data?.token, loginA);
   const tokenA = loginA.data?.token;
+  const userA = loginA.data?.user;
 
   const hash = await bcrypt.hash('1234', 10);
   const userB = await prisma.user.create({ data: { phone: TEST_PHONE, passwordHash: hash } });
@@ -97,11 +99,13 @@ async function main() {
   check('B: критичная отклонена — лимит срочно+критично 1/день', u2.status === 429, u2);
 
   // 5. Верификация мастера
-  const apply = await api('POST', '/api/housing-service/master/apply', { token: tokenB, body: { cityId: kazan.id, categoryIds: [catPlumbing.id, catElectric.id], ratePerHour: 1000, experience: 'Опыт 5 лет' } });
-  check('POST /master/apply — заявка pending', apply.status === 200 && apply.data?.application?.status === 'pending', apply);
+  const apply = await api('POST', '/api/housing-service/master/apply', { token: tokenB, body: { cityId: kazan.id, categories: [{ categoryId: catPlumbing.id, pricePerHour: 600 }, { categoryId: catElectric.id, pricePerHour: 700 }], experience: 'Опыт 5 лет', phoneShareConsent: true } });
+  check('POST /master/apply (категории с расценками) — заявка pending', apply.status === 200 && apply.data?.application?.status === 'pending', apply);
   const appId = apply.data?.application?.id;
   const appStatus = await api('GET', '/api/housing-service/master/application-status', { token: tokenB });
-  check('GET /master/application-status — pending', appStatus.status === 200 && appStatus.data?.application?.status === 'pending', appStatus);
+  check('GET /master/application-status — status pending', appStatus.status === 200 && appStatus.data?.status === 'pending' && appStatus.data?.application?.status === 'pending', appStatus);
+  const applyLowPrice = await api('POST', '/api/housing-service/master/apply', { token: tokenC, body: { cityId: kazan.id, categories: [{ categoryId: catPlumbing.id, pricePerHour: 50 }] } });
+  check('Заявка с расценкой <100 отклонена (400)', applyLowPrice.status === 400, applyLowPrice);
   const beforeProfile = await api('GET', '/api/housing-service/master/profile', { token: tokenB });
   check('Мастерские endpoints закрыты для не-мастера (403)', beforeProfile.status === 403, beforeProfile);
 
@@ -112,7 +116,13 @@ async function main() {
   const profileB = await prisma.housingMasterProfile.findUnique({ where: { userId: userB.id }, include: { categories: true } });
   const roleB = await prisma.user.findUnique({ where: { id: userB.id } });
   check('HousingMasterProfile создан (approved, 2 категории)', !!profileB && profileB.status === 'approved' && profileB.categories.length === 2, profileB);
-  check('Роль housing_master назначена', roleB?.role === 'housing_master', roleB);
+  check('Подход 3: user.role НЕ изменён при approve', roleB?.role === 'user', roleB);
+  const prices = (profileB?.categories || []).map((c: any) => c.pricePerHour).sort((a: number, b: number) => a - b);
+  check('pricePerHour по категориям сохранён (600/700)', prices.length === 2 && prices[0] === 600 && prices[1] === 700, prices);
+  const meB = await api('GET', '/api/auth/me', { token: tokenB });
+  check('/api/auth/me возвращает housingMasterProfile (approved)', meB.status === 200 && meB.data?.user?.housingMasterProfile?.status === 'approved', meB.data?.user?.housingMasterProfile);
+  const catReq = await api('POST', '/api/housing-service/category-request', { token: tokenB, body: { name: 'Тест-категория-запрос', description: 'Нужна для теста' } });
+  check('POST /category-request создаёт заявку', catReq.status === 200 && catReq.data?.request?.status === 'pending', catReq);
 
   // 5b. Отклонение заявки на верификацию (пользователь C)
   const applyC = await api('POST', '/api/housing-service/master/apply', { token: tokenC, body: { cityId: kazan.id, categoryIds: [catPlumbing.id], ratePerHour: 800, experience: 'Опыт 1 год' } });
@@ -152,12 +162,17 @@ async function main() {
   check('У B ровно 5 откликов за день', (await prisma.housingServiceResponse.count({ where: { masterId: userB.id } })) === 5);
   const resp6 = await api('POST', `/api/housing-service/master/requests/${extraIds[4]}/respond`, { token: tokenB });
   check('6-й отклик отклонён — лимит 5/день', resp6.status === 429, resp6);
+  // ?count=1 пока профиль B одобрен (до теста редактирования профиля)
+  const expectedNew = await prisma.housingServiceRequest.count({ where: { cityId: kazan.id, status: { in: ['created', 'has_responses'] }, responses: { none: { masterId: userB.id } } } });
+  const cntB = await api('GET', '/api/housing-service/master/requests?count=1', { token: tokenB });
+  check('GET /master/requests?count=1 — счётчик новых заявок', cntB.status === 200 && cntB.data?.count === expectedNew, { got: cntB.data, expectedNew });
 
   // 7. Детали заявки, принятие отклика, завершение
   const details = await api('GET', `/api/housing-service/requests/${req1.id}`, { token: tokenA });
   check('GET /requests/:id — детали + отклики', details.status === 200 && details.data?.request?.responses?.length === 1, details);
-  const detailsForeign = await api('GET', `/api/housing-service/requests/${req1.id}`, { token: tokenB });
-  check('Детали чужой заявки закрыты (403)', detailsForeign.status === 403, detailsForeign);
+  // B не откликался на req2 → доступ закрыт (откликнувшийся мастер видеть может — Спринт 4)
+  const detailsForeign = await api('GET', `/api/housing-service/requests/${r2.data?.request?.id}`, { token: tokenB });
+  check('Детали чужой заявки без отклика закрыты (403)', detailsForeign.status === 403, detailsForeign);
   const accept = await api('POST', `/api/housing-service/requests/${req1.id}/accept-response`, { token: tokenA, body: { masterId: userB.id } });
   check('POST accept-response — accepted', accept.status === 200 && accept.data?.request?.status === 'accepted' && accept.data?.request?.acceptedMasterId === userB.id, accept);
 
@@ -211,6 +226,65 @@ async function main() {
   check('Cron удаляет фото завершённых заявок старше 7 дней', removed >= 1 && !fs.existsSync(photoFile), removed);
   const photoRows = await prisma.housingServicePhoto.count({ where: { requestId: req1.id } });
   check('Записи фото удалены из БД', photoRows === 0, photoRows);
+
+  // 12b. Фильтры для фронтенда (Спринт 2): ?status=active и ?count=1
+  const activeA = await api('GET', '/api/housing-service/requests?status=active', { token: tokenA });
+  const expectedActive = await prisma.housingServiceRequest.count({ where: { userId: userA.id, status: { in: ['created', 'has_responses', 'accepted'] } } });
+  check('GET /requests?status=active — только активные заявки', activeA.status === 200 && activeA.data?.requests?.length === expectedActive, { got: activeA.data?.requests?.length, expectedActive });
+  const allA = await api('GET', '/api/housing-service/requests', { token: tokenA });
+  check('GET /requests без фильтра — все заявки (регресс)', allA.status === 200 && allA.data?.requests?.length >= expectedActive, allA.data?.requests?.length);
+
+  // === СПРИНТ 4: мастер ↔ заявка ↔ подтверждение ===
+  // восстанавливаем approved-профиль B (после теста редактирования) и сбрасываем дневной лимит откликов
+  await prisma.housingMasterProfile.update({ where: { userId: userB.id }, data: { status: 'approved' } });
+  await prisma.housingServiceResponse.deleteMany({ where: { masterId: userB.id } });
+
+  const s4req = await prisma.housingServiceRequest.create({ data: { userId: userC.id, cityId: kazan.id, categoryId: catPlumbing.id, address: 'ул. Спринт4, д. 1', description: 'Тест спринта 4 — подтверждение' } });
+  const s4resp = await api('POST', `/api/housing-service/master/requests/${s4req.id}/respond`, { token: tokenB, body: { message: 'Готов приехать' } });
+  check('Спринт4: отклик создан', s4resp.status === 200, s4resp);
+  const responseId = s4resp.data?.response?.id;
+
+  const mreqs = await api('GET', '/api/housing-service/master/requests', { token: tokenB });
+  const flagged = mreqs.data?.requests?.find((r: any) => r.id === s4req.id);
+  check('Спринт4: флаг responded=true', flagged?.responded === true, flagged);
+  check('Спринт4: флаг isMyCategory=true', flagged?.isMyCategory === true, flagged);
+
+  const detBefore = await api('GET', `/api/housing-service/requests/${s4req.id}`, { token: tokenC });
+  const respBefore = detBefore.data?.request?.responses?.find((r: any) => r.id === responseId);
+  check('Спринт4: телефон мастера скрыт до accept (вариант 1)', respBefore?.master?.phoneVisible === false, respBefore?.master);
+  check('Спринт4: в отклике есть опыт и расценки', respBefore?.master?.experience === 'Опыт 5 лет' && Array.isArray(respBefore?.master?.categories), respBefore?.master);
+
+  const acc = await api('POST', `/api/housing-service/requests/${s4req.id}/accept-response`, { token: tokenC, body: { responseId } });
+  check('Спринт4: accept по responseId → accepted', acc.status === 200 && acc.data?.request?.status === 'accepted' && acc.data?.request?.acceptedMasterId === userB.id, acc);
+  const detAfter = await api('GET', `/api/housing-service/requests/${s4req.id}`, { token: tokenC });
+  const respAfter = detAfter.data?.request?.responses?.find((r: any) => r.id === responseId);
+  check('Спринт4: телефон виден после accept + согласие', respAfter?.master?.phoneVisible === true && respAfter?.master?.phone === '+79000000001' && respAfter?.status === 'accepted', respAfter?.master);
+  const detMaster = await api('GET', `/api/housing-service/requests/${s4req.id}`, { token: tokenB });
+  check('Спринт4: мастер видит телефон владельца после accept', detMaster.data?.viewer === 'master' && !!detMaster.data?.ownerPhone, detMaster.data?.ownerPhone);
+
+  const mc = await api('POST', `/api/housing-service/master/requests/${s4req.id}/complete`, { token: tokenB });
+  check('Спринт4: мастер отметил → awaiting_user_confirmation + 48ч', mc.status === 200 && mc.data?.request?.status === 'awaiting_user_confirmation' && !!mc.data?.request?.confirmDeadline, mc);
+  const conf = await api('POST', `/api/housing-service/requests/${s4req.id}/confirm`, { token: tokenC });
+  check('Спринт4: владелец подтвердил → completed', conf.status === 200 && conf.data?.request?.status === 'completed', conf);
+
+  // cron 48ч: отдельная заявка, мастер отметил, confirmDeadline в прошлом
+  const s4req2 = await prisma.housingServiceRequest.create({ data: { userId: userC.id, cityId: kazan.id, categoryId: catPlumbing.id, address: 'ул. Спринт4, д. 2', description: 'Тест спринта 4 — cron' } });
+  const s4resp2 = await api('POST', `/api/housing-service/master/requests/${s4req2.id}/respond`, { token: tokenB });
+  await api('POST', `/api/housing-service/requests/${s4req2.id}/accept-response`, { token: tokenC, body: { responseId: s4resp2.data?.response?.id } });
+  await api('POST', `/api/housing-service/master/requests/${s4req2.id}/complete`, { token: tokenB });
+  await prisma.$executeRawUnsafe('UPDATE HousingServiceRequest SET confirmDeadline = ? WHERE id = ?', Date.now() - 3600000, s4req2.id);
+  const cronCount = await autoCloseHousingRequests();
+  const s4afterCron = await prisma.housingServiceRequest.findUnique({ where: { id: s4req2.id } });
+  check('Спринт4: cron 48ч автоподтверждение → completed', cronCount >= 1 && s4afterCron?.status === 'completed', s4afterCron);
+
+  // админ: заявки на добавление категории
+  const catReqs = await api('GET', '/api/admin/housing-service/category-requests', { token: tokenA });
+  const pendingCatReq = catReqs.data?.requests?.find((r: any) => r.status === 'pending');
+  check('Спринт4: админ видит заявки на категории', catReqs.status === 200 && !!pendingCatReq, catReqs.data);
+  const approveCatReq = await api('POST', `/api/admin/housing-service/category-requests/${pendingCatReq?.id}/approve`, { token: tokenA });
+  check('Спринт4: одобрение заявки создаёт категорию', approveCatReq.status === 200, approveCatReq);
+  const catsS4 = await api('GET', '/api/housing-service/categories');
+  check('Спринт4: новая категория появилась в списке', catsS4.data?.categories?.some((c: any) => c.name === 'Тест-категория-запрос'), catsS4.data);
 
   // 13. Права доступа
   const noToken = await api('GET', '/api/housing-service/requests');

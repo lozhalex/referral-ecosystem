@@ -234,6 +234,13 @@ router.get('/me', authenticateToken, async (req: any, res: Response) => {
         rcbReferralLink: true,
         rcbId: true,
         // 👆
+        // 🆕 Подход 3: профиль мастера жилья для проверки «мастер = approved профиль»
+        housingMasterProfile: {
+          select: {
+            id: true, status: true, cityId: true, ratePerHour: true, lastEditedAt: true,
+            categories: { select: { categoryId: true, pricePerHour: true, category: { select: { id: true, name: true } } } },
+          },
+        },
         wallet: { select: { balance: true } },
         referredBy: { select: { id: true, phone: true } },
         referrals: {

@@ -9,12 +9,18 @@ const UPLOAD_DIR = path.join(__dirname, '../../uploads/housing-service');
 // Автозакрытие заявок: accepted и updatedAt старше 7 дней → completed
 export async function autoCloseHousingRequests(): Promise<number> {
   const cutoff = new Date(Date.now() - 7 * 86400000);
-  const result = await prisma.housingServiceRequest.updateMany({
+  const closed = await prisma.housingServiceRequest.updateMany({
     where: { status: 'accepted', updatedAt: { lt: cutoff } },
     data: { status: 'completed' },
   });
-  if (result.count) console.log(`[CRON housing] Автозакрыто заявок: ${result.count}`);
-  return result.count;
+  // Мастер отметил выполнение, юзер молчит 48ч → completed
+  const autoConfirmed = await prisma.housingServiceRequest.updateMany({
+    where: { status: 'awaiting_user_confirmation', confirmDeadline: { lt: new Date() } },
+    data: { status: 'completed' },
+  });
+  const total = closed.count + autoConfirmed.count;
+  if (total) console.log(`[CRON housing] Автозакрыто: ${closed.count}, автоподтверждено (48ч): ${autoConfirmed.count}`);
+  return total;
 }
 
 // Удаление фото завершённых/отменённых заявок старше 7 дней

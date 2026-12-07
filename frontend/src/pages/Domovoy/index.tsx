@@ -6,6 +6,10 @@ import Input from './Input';
 import Profile from './Profile';
 import AddMeter from './AddMeter';
 import Settings from './Settings';
+import CreateRequest from './CreateRequest';
+import MasterApply from './MasterApply';
+import MasterRequests from './MasterRequests';
+import RequestDetails from './RequestDetails';
 // import OnboardingModal from '../../components/OnboardingModal'; // онбординг отключён
 import ShareModal from '../../components/ShareModal';
 
@@ -60,6 +64,10 @@ export default function Domovoy() {
     if (pathname.startsWith('/domovoy/profile')) return 'profile';
     if (pathname.startsWith('/domovoy/add-meter')) return 'addMeter';
     if (pathname.startsWith('/domovoy/settings')) return 'settings';
+    if (pathname.startsWith('/domovoy/create-request')) return 'createRequest';
+    if (pathname.startsWith('/domovoy/master-apply')) return 'masterApply';
+    if (pathname.startsWith('/domovoy/master-requests')) return 'masterRequests';
+    if (/^\/domovoy\/requests\/\d+/.test(pathname)) return 'requestDetails';
     return 'dashboard';
   };
 
@@ -96,6 +104,16 @@ export default function Domovoy() {
         return <Profile />;
       case 'addMeter':
         return <AddMeter onBack={() => navigate('/domovoy/input')} />;
+      case 'createRequest':
+        return <CreateRequest onBack={() => navigate('/domovoy')} />;
+      case 'masterApply':
+        return <MasterApply onBack={() => navigate('/domovoy')} />;
+      case 'masterRequests':
+        return <MasterRequests onBack={() => navigate('/domovoy')} />;
+      case 'requestDetails': {
+        const id = Number(pathname.match(/^\/domovoy\/requests\/(\d+)/)?.[1]);
+        return <RequestDetails requestId={id} onBack={() => navigate('/domovoy')} />;
+      }
       case 'settings':
         return (
           <Settings

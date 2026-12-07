@@ -3,8 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../api/client';
 import {
   Droplets, Zap, Flame, Ruler, Bell, BarChart3, Wrench,
-  ClipboardList, Home, CheckCircle2, AlertCircle, Clock,
-  Plus, Gem, CalendarDays
+  ClipboardList, Home, CheckCircle2, AlertCircle, Clock, X,
 } from 'lucide-react';
 
 interface Apartment {
@@ -31,6 +30,14 @@ interface Reading {
 interface UserInfo {
   rcbTariff: string;
   subscriptionPaid: boolean;
+  role: string;
+  housingMasterProfile: { status: string } | null;
+}
+interface ActiveRequest {
+  id: number;
+  description: string;
+  priority: string;
+  category: { name: string };
 }
 
 const RESOURCE_META: Record<string, { icon: React.ComponentType<{ className?: string }>; name: string; unit: string; color?: string }> = {
@@ -61,15 +68,24 @@ export default function Dashboard({
   const [currentAptIndex, setCurrentAptIndex] = useState(0);
   const [meters, setMeters] = useState<Meter[]>([]);
   const [readings, setReadings] = useState<Reading[]>([]);
-  const [user, setUser] = useState<UserInfo>({ rcbTariff: 'none', subscriptionPaid: false });
+  const [user, setUser] = useState<UserInfo>({ rcbTariff: 'none', subscriptionPaid: false, role: 'user', housingMasterProfile: null });
   const [loading, setLoading] = useState(true);
-  const [tariffModal, setTariffModal] = useState(false);
-  const [repairStub, setRepairStub] = useState(false);
+  const [activeRequests, setActiveRequests] = useState<ActiveRequest[]>([]);
+  const [newRequestsCount, setNewRequestsCount] = useState(0);
+  const [applicationStatus, setApplicationStatus] = useState('none');
+  const [rejectReason, setRejectReason] = useState('');
+  const [showMasterModal, setShowMasterModal] = useState(false);
 
   useEffect(() => {
     loadApartments();
     loadUser();
+    loadActiveRequests();
+    loadApplicationStatus();
   }, []);
+
+  useEffect(() => {
+    if (user.role === 'housing_master') loadMasterCount();
+  }, [user.role]);
 
   useEffect(() => {
     if (apartments.length > 0) {
@@ -86,6 +102,8 @@ export default function Dashboard({
         setUser({
           rcbTariff: res.data.user.rcbTariff || 'none',
           subscriptionPaid: !!res.data.user.subscriptionPaid,
+          role: res.data.user.role || 'user',
+          housingMasterProfile: res.data.user.housingMasterProfile || null,
         });
       }
     } catch (err) {
@@ -122,9 +140,196 @@ export default function Dashboard({
     }
   };
 
+  const loadActiveRequests = async () => {
+    try {
+      const res = await apiClient.get('/api/housing-service/requests?status=active');
+      if (res.data.success) setActiveRequests(res.data.requests || []);
+    } catch (err) {
+      console.error('Ошибка загрузки заявок:', err);
+    }
+  };
+
+  const loadMasterCount = async () => {
+    try {
+      const res = await apiClient.get('/api/housing-service/master/requests?count=1');
+      if (res.data.success) setNewRequestsCount(res.data.count || 0);
+    } catch (err) {
+      console.error('Ошибка загрузки счётчика мастера:', err);
+    }
+  };
+
+  const loadApplicationStatus = async () => {
+    try {
+      const res = await apiClient.get('/api/housing-service/master/application-status');
+      if (res.data.success) {
+        setApplicationStatus(res.data.status || 'none');
+        setRejectReason(res.data.rejectReason || '');
+      }
+    } catch (err) {
+      console.error('Ошибка загрузки статуса заявки мастера:', err);
+    }
+  };
+
   if (loading) {
     return <div className="text-center text-slate-400 py-10">Загрузка...</div>;
   }
+
+  const isHousingMaster = !!user.housingMasterProfile && user.housingMasterProfile.status === 'approved';
+
+  // «Обслуживание жилья» — отдельный модуль, не зависит от наличия квартир (ЖКХ)
+  const housingService = (
+    <>
+      {/* Секция Обслуживание */}
+      <div className="glass rounded-xl p-5 border border-white/5">
+        <div className="flex items-center gap-2 mb-4">
+          <Wrench className="w-5 h-5 text-purple-400" />
+          <h3 className="text-lg font-bold text-white font-display">Обслуживание</h3>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            onClick={() => navigate('/domovoy/create-request')}
+            className="col-span-2 bg-gradient-to-br from-purple-500/15 to-cyan-500/15 border border-purple-500/30 rounded-xl p-4 text-center hover:from-purple-500/25 hover:to-cyan-500/25 transition-all"
+          >
+            <div className="text-3xl mb-2">🛠️</div>
+            <div className="font-bold text-white text-base">Создать заявку на ремонт</div>
+            <div className="text-xs text-slate-400 mt-1">Сантехника, электрика, мелкий ремонт</div>
+          </button>
+          <button
+            onClick={() => alert('Клининг скоро будет доступен')}
+            className="bg-white/5 border border-white/10 rounded-xl p-4 text-center hover:bg-white/10 transition"
+          >
+            <div className="text-2xl mb-2">🧹</div>
+            <div className="font-semibold text-white text-sm">Клининг</div>
+            <div className="text-xs text-slate-400">Уборка квартир</div>
+          </button>
+          <button
+            onClick={() => alert('Заявка на поверку счётчика скоро будет доступна')}
+            className="bg-white/5 border border-white/10 rounded-xl p-4 text-center hover:bg-white/10 transition"
+          >
+            <div className="text-2xl mb-2">📅</div>
+            <div className="font-semibold text-white text-sm">Заявка на поверку счётчика</div>
+            <div className="text-xs text-slate-400">Отдельный процесс</div>
+          </button>
+        </div>
+
+        {!isHousingMaster && applicationStatus === 'pending' && (
+          <div className="w-full mt-3 py-3 bg-yellow-500/10 border border-yellow-500/30 text-yellow-300 rounded-xl font-medium text-center text-sm">
+            Заявка на рассмотрении
+          </div>
+        )}
+        {!isHousingMaster && applicationStatus === 'rejected' && (
+          <div className="w-full mt-3 space-y-2">
+            <div className="py-3 px-3 bg-red-500/10 border border-red-500/30 text-red-300 rounded-xl text-sm">
+              Заявка отклонена{rejectReason ? `: ${rejectReason}` : ''}
+            </div>
+            <button
+              onClick={() => navigate('/domovoy/master-apply')}
+              className="w-full py-3 bg-white/5 border border-dashed border-purple-500/30 text-purple-300 rounded-xl font-medium hover:bg-purple-500/10 transition text-sm"
+            >
+              Подать новую заявку
+            </button>
+          </div>
+        )}
+        {!isHousingMaster && applicationStatus !== 'pending' && applicationStatus !== 'rejected' && (
+          <button
+            onClick={() => setShowMasterModal(true)}
+            className="w-full mt-3 py-3 bg-white/5 border border-dashed border-purple-500/30 text-purple-300 rounded-xl font-medium hover:bg-purple-500/10 transition flex items-center justify-center gap-2 text-sm"
+          >
+            <Wrench className="w-4 h-4" />
+            Хочу стать мастером
+          </button>
+        )}
+      </div>
+
+      {/* Панель мастера — видна всем одобренным мастерам, независимо от квартир */}
+      {isHousingMaster && (
+        <div className="glass rounded-xl p-5 border border-cyan-500/30">
+          <div className="flex items-center gap-2 mb-4">
+            <Wrench className="w-5 h-5 text-cyan-400" />
+            <h3 className="text-lg font-bold text-white font-display">Панель мастера</h3>
+          </div>
+          <button
+            onClick={() => navigate('/domovoy/master-requests')}
+            className="w-full py-3 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-xl font-bold hover:shadow-lg hover:shadow-cyan-500/25 transition flex items-center justify-center gap-2"
+          >
+            Доступные заявки
+            {newRequestsCount > 0 && (
+              <span className="bg-white/20 px-2 py-0.5 rounded-full text-xs">
+                {newRequestsCount}
+              </span>
+            )}
+          </button>
+        </div>
+      )}
+
+      {/* Мои активные заявки — скрыт, если заявок нет */}
+      {activeRequests.length > 0 && (
+        <div className="glass rounded-xl p-5 border border-white/5">
+          <div className="flex items-center gap-2 mb-4">
+            <ClipboardList className="w-5 h-5 text-purple-400" />
+            <h3 className="text-lg font-bold text-white font-display">Мои активные заявки</h3>
+          </div>
+          <div className="space-y-2">
+            {activeRequests.map((req) => (
+              <div
+                key={req.id}
+                onClick={() => navigate(`/domovoy/requests/${req.id}`)}
+                className="bg-white/5 border border-white/10 rounded-xl p-3 cursor-pointer hover:border-purple-500/30 transition"
+              >
+                <div className="flex justify-between items-center mb-1">
+                  <span className="font-semibold text-white text-sm">{req.category.name}</span>
+                  <span className={`text-xs px-2 py-1 rounded-full font-medium ${
+                    req.priority === 'urgent' || req.priority === 'critical'
+                      ? 'bg-red-500/20 text-red-400'
+                      : 'bg-yellow-500/20 text-yellow-400'
+                  }`}>
+                    {req.priority === 'normal' ? 'Обычно' : req.priority === 'urgent' ? 'Срочно' : 'Критично'}
+                  </span>
+                </div>
+                <div className="text-xs text-slate-400 line-clamp-2">{req.description}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
+  );
+
+  const masterModal = showMasterModal ? (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70"
+      onClick={() => setShowMasterModal(false)}
+    >
+      <div
+        className="glass rounded-2xl p-6 border border-white/10 max-w-sm w-full space-y-4"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-lg font-bold text-white font-display">Стань мастером обслуживания</h3>
+          <button onClick={() => setShowMasterModal(false)} className="text-slate-400 hover:text-white transition" title="Закрыть">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <p className="text-sm text-slate-400">
+          Мастер получает заявки на ремонт в своём городе и откликается на них. После отклика
+          заказчик видит ваш телефон и может выбрать вас для работы. Статусы заявки: отклик →
+          выбран → выполнена. Расценки указываются отдельно для каждой категории.
+        </p>
+        <button
+          onClick={() => { setShowMasterModal(false); navigate('/domovoy/master-apply'); }}
+          className="w-full py-2.5 bg-neon-purple text-white font-bold rounded-xl hover:bg-purple-600 transition"
+        >
+          Подать заявку
+        </button>
+        <button
+          onClick={() => setShowMasterModal(false)}
+          className="w-full py-2.5 bg-white/10 text-slate-300 rounded-xl hover:bg-white/20 transition"
+        >
+          Закрыть
+        </button>
+      </div>
+    </div>
+  ) : null;
 
   // ===== СОСТОЯНИЕ A: новичок (нет квартир) =====
   if (apartments.length === 0) {
@@ -192,34 +397,41 @@ export default function Dashboard({
         >
           Добавить квартиру и счётчик
         </button>
+
+        {housingService}
+        {masterModal}
       </div>
     );
   }
 
-  // ===== СОСТОЯНИЕ B: опытный (сводка + список + ремонт) =====
+  // ===== СОСТОЯНИЕ B: опытный (сводка + список + обслуживание) =====
   const currentApartment = apartments[currentAptIndex];
   const total = meters.length;
   const submitted = meters.filter((m) => m.isSubmittedCurrent).length;
   const allDone = total > 0 && submitted === total;
-  const canRepair = user.rcbTariff === 'smart' || user.subscriptionPaid;
+
+  // Баннер показаний: только за 3 дня до billingDay или при просрочке (иначе скрыт)
   const today = new Date();
-  const daysLeft = currentApartment.billingDay - today.getDate();
+  const daysUntilDeadline = currentApartment.billingDay - today.getDate();
+  const showDeadlineBanner = !allDone && daysUntilDeadline <= 3;
   const deadlineText = allDone
     ? 'за текущий период'
-    : daysLeft < 0
-    ? `просрочено на ${-daysLeft} дн.`
-    : daysLeft === 0
+    : daysUntilDeadline < 0
+    ? `просрочено на ${-daysUntilDeadline} дн.`
+    : daysUntilDeadline === 0
     ? 'сегодня последний день'
-    : `до ${currentApartment.billingDay}-го числа осталось ${daysLeft} дн.`;
+    : daysUntilDeadline === 1
+    ? 'остался 1 день'
+    : `осталось ${daysUntilDeadline} дн.`;
 
   const heroClass = allDone
     ? 'bg-green-500/10 border-green-500/30'
-    : daysLeft < 0
+    : daysUntilDeadline < 0
     ? 'bg-red-500/10 border-red-500/30'
     : 'bg-yellow-500/10 border-yellow-500/30';
   const deadlineClass = allDone
     ? 'text-green-400'
-    : daysLeft < 0
+    : daysUntilDeadline < 0
     ? 'text-red-400'
     : 'text-yellow-400';
 
@@ -293,31 +505,33 @@ export default function Dashboard({
         </div>
       ) : (
         <>
-          {/* Сводка: статус подачи + дедлайн */}
-          <div className={`rounded-xl p-5 border ${heroClass}`}>
-            <div className="flex items-center justify-between mb-3 gap-2">
-              <span className="font-bold text-white flex items-center gap-2">
-                {allDone ? (
-                  <>
-                    <CheckCircle2 className="w-5 h-5 text-green-400" />
-                    Все показания переданы
-                  </>
-                ) : (
-                  <>
-                    <AlertCircle className="w-5 h-5 text-yellow-400" />
-                    Пора подать показания ({total - submitted} шт.)
-                  </>
-                )}
-              </span>
-              <span className={`text-sm font-medium ${deadlineClass}`}>{deadlineText}</span>
+          {/* Сводка: статус подачи + дедлайн (только за 3 дня или при просрочке) */}
+          {(allDone || showDeadlineBanner) && (
+            <div className={`rounded-xl p-5 border ${heroClass}`}>
+              <div className="flex items-center justify-between mb-3 gap-2">
+                <span className="font-bold text-white flex items-center gap-2">
+                  {allDone ? (
+                    <>
+                      <CheckCircle2 className="w-5 h-5 text-green-400" />
+                      Все показания переданы
+                    </>
+                  ) : (
+                    <>
+                      <AlertCircle className="w-5 h-5 text-yellow-400" />
+                      Пора подать показания ({total - submitted} шт.)
+                    </>
+                  )}
+                </span>
+                <span className={`text-sm font-medium ${deadlineClass}`}>{deadlineText}</span>
+              </div>
+              <div className="h-2 bg-white/10 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-neon-purple to-neon-cyan transition-all"
+                  style={{ width: `${total ? (submitted / total) * 100 : 0}%` }}
+                />
+              </div>
             </div>
-            <div className="h-2 bg-white/10 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-neon-purple to-neon-cyan transition-all"
-                style={{ width: `${total ? (submitted / total) * 100 : 0}%` }}
-              />
-            </div>
-          </div>
+          )}
 
           {/* Алерт поверки */}
           {verificationAlerts.length > 0 && (
@@ -441,115 +655,11 @@ export default function Dashboard({
               );
             })}
           </div>
-
-          {/* Кнопка заявки на ремонт */}
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => (canRepair ? setRepairStub(true) : setTariffModal(true))}
-              className={`flex-1 py-3 rounded-xl font-bold transition flex items-center justify-center gap-2 ${
-                canRepair
-                  ? 'bg-neon-cyan/20 text-neon-cyan border border-neon-cyan/30 hover:bg-neon-cyan/30'
-                  : 'bg-white/5 text-slate-500 border border-white/10 cursor-not-allowed'
-              }`}
-            >
-              <Wrench className="w-5 h-5" />
-              Создать заявку на ремонт
-            </button>
-            {!canRepair && (
-              <button
-                onClick={() => setTariffModal(true)}
-                className="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl bg-neon-purple/20 text-neon-purple border border-neon-purple/30 font-bold hover:bg-neon-purple/30 transition"
-                title="Как открыть доступ"
-              >
-                ?
-              </button>
-            )}
-          </div>
         </>
       )}
 
-      <button
-        onClick={onAddMeter}
-        className="w-full mt-2 py-3 border border-dashed border-white/20 text-slate-400 rounded-xl hover:bg-white/5 hover:text-white transition flex items-center justify-center gap-2"
-      >
-        <Plus className="w-5 h-5" />
-        Добавить счётчик
-      </button>
-
-      {/* Модалка выбора тарифа */}
-      {tariffModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70"
-          onClick={() => setTariffModal(false)}
-        >
-          <div
-            className="glass rounded-2xl p-6 border border-white/10 max-w-sm w-full space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-lg font-bold text-white">Как открыть доступ</h3>
-            <p className="text-sm text-slate-400">
-              Заявки на ремонт и 2+ квартир доступны в одном из тарифов:
-            </p>
-            <button
-              onClick={() => {
-                setTariffModal(false);
-                navigate('/smart-benefits');
-              }}
-              className="w-full text-left p-3 rounded-xl bg-neon-purple/10 border border-neon-purple/30 hover:bg-neon-purple/20 transition"
-            >
-              <div className="font-bold text-white flex items-center gap-2">
-                <Gem className="w-5 h-5 text-purple-400" />
-                СМАРТ — 1990 ₽ разово
-              </div>
-              <div className="text-xs text-slate-400 mt-1">
-                2+ квартир, заявки на ремонт, рефералка (бонус 500 ₽), партнёрские скидки
-              </div>
-            </button>
-            <div className="w-full text-left p-3 rounded-xl bg-neon-cyan/10 border border-neon-cyan/30">
-              <div className="font-bold text-white flex items-center gap-2">
-                <CalendarDays className="w-5 h-5 text-cyan-400" />
-                Абонплата — 100 ₽/мес
-              </div>
-              <div className="text-xs text-slate-400 mt-1">
-                2+ квартир, заявки на ремонт, OCR по фото, PDF для УК, аналитика. Оплата через
-                РЦБ (скоро).
-              </div>
-            </div>
-            <button
-              onClick={() => setTariffModal(false)}
-              className="w-full py-2.5 bg-white/10 text-slate-300 rounded-xl hover:bg-white/20 transition"
-            >
-              Закрыть
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Заглушка ремонта для платных */}
-      {repairStub && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70"
-          onClick={() => setRepairStub(false)}
-        >
-          <div
-            className="glass rounded-2xl p-6 border border-white/10 max-w-sm w-full space-y-4 text-center"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <Wrench className="w-12 h-12 mx-auto text-cyan-400" />
-            <h3 className="text-lg font-bold text-white">Заявки на ремонт</h3>
-            <p className="text-sm text-slate-400">
-              Создание заявок на мелкий ремонт появится в следующем обновлении. Доступ уже открыт
-              по вашему тарифу.
-            </p>
-            <button
-              onClick={() => setRepairStub(false)}
-              className="w-full py-2.5 bg-neon-purple text-white font-bold rounded-xl hover:bg-purple-600 transition"
-            >
-              Понятно
-            </button>
-          </div>
-        </div>
-      )}
+      {housingService}
+      {masterModal}
     </div>
   );
 }

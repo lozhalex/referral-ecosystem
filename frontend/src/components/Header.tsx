@@ -23,7 +23,7 @@ export default function Header({ user, onLogout }: HeaderProps) {
             onClick={() => navigate('/')}
           >
             <img src="/logo-mark.svg" alt="Бумеранг" className="h-8 w-auto" />
-            <span className="text-xl font-bold text-white font-display">Бумеранг</span>
+            <span className="text-xl font-bold text-white font-display hidden sm:inline-block">Бумеранг</span>
           </div>
           <div className="flex items-center gap-2">
             {user ? (

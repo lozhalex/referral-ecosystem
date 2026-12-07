@@ -64,6 +64,7 @@ model User {
   housingResponses     HousingServiceResponse[] @relation("HousingResponses")
   housingMasterProfile HousingMasterProfile?
   housingApplications  HousingMasterApplication[]
+  housingCategoryRequests HousingCategoryRequest[]
 
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
@@ -506,6 +507,7 @@ model HousingServiceRequest {
   budget           Int?
   status           String   @default("created")
   acceptedMasterId Int?
+  confirmDeadline  DateTime?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -525,6 +527,7 @@ model HousingServiceResponse {
   requestId Int
   masterId  Int
   message   String?
+  status    String   @default("pending")
   createdAt DateTime @default(now())
 
   request HousingServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
@@ -561,14 +564,28 @@ model HousingMasterProfile {
 }
 
 model HousingMasterCategory {
-  id         Int @id @default(autoincrement())
-  profileId  Int
-  categoryId Int
+  id           Int @id @default(autoincrement())
+  profileId    Int
+  categoryId   Int
+  pricePerHour Int @default(100)
 
   profile  HousingMasterProfile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
   category HousingServiceCategory @relation(fields: [categoryId], references: [id])
 
   @@unique([profileId, categoryId])
+}
+
+model HousingCategoryRequest {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  name        String
+  description String
+  status      String   @default("pending")
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([status])
 }
 
 model HousingMasterApplication {

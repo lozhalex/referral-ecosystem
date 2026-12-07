@@ -6,6 +6,7 @@ import ChangePassword from './pages/ChangePassword';
 import AdminDashboard from './pages/AdminDashboard';
 import AdminAutoHelper from './pages/AdminAutoHelper';
 import AdminDomovoy from './pages/AdminDomovoy';
+import AdminHousing from './pages/AdminHousing';
 import Home from './pages/Home';
 import HomeGuest from './pages/HomeGuest';
 import ProjectStub from './pages/ProjectStub';
@@ -96,6 +97,7 @@ function App() {
           <Route path="/admin/events" element={<AdminEvents />} />
           <Route path="/admin/auto" element={<AdminAutoHelper />} />
           <Route path="/admin/domovoy" element={<AdminDomovoy />} />
+          <Route path="/admin/housing" element={<AdminHousing />} />
           <Route path="/scanner" element={<Scanner />} />
         </Route>
       </Routes>
