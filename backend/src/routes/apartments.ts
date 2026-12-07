@@ -11,7 +11,7 @@ router.use(authenticateToken);
 // 1. КВАРТИРЫ (Apartments)
 // ==========================================
 
-// Список квартир + кол-во счетчиков в каждой
+// Список квартир
 router.get('/', async (req: any, res: Response) => {
   try {
     const apartments = await prisma.apartment.findMany({
