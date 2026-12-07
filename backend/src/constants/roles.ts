@@ -31,10 +31,6 @@ export const hasRole = (userRole: string | undefined, allowedRoles: Role[]): boo
   return userRole ? (allowedRoles as string[]).includes(userRole) : false;
 };
 
-export const isPartner = (user: any): boolean => {
-  return user?.rcbTariff === 'smart' || user?.role === 'partner';
-};
-
 export const isFounder = (user: any): boolean => {
   return user?.isFounder === true;
 };

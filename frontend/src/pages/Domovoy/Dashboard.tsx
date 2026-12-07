@@ -84,8 +84,8 @@ export default function Dashboard({
   }, []);
 
   useEffect(() => {
-    if (user.role === 'housing_master') loadMasterCount();
-  }, [user.role]);
+    if (user.housingMasterProfile?.status === 'approved') loadMasterCount();
+  }, [user.housingMasterProfile?.status]);
 
   useEffect(() => {
     if (apartments.length > 0) {

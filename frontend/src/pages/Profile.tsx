@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../api/client';
 import { createRcbRequest, getMyReferrerLink, updateRcbLink } from '../api/rcb';
-import { hasRole, isPartner } from '../utils/roles';
 import { CATEGORIES, getCategoryName } from './AutoHelper/categories';
 import { Html5Qrcode } from 'html5-qrcode';
 import Skeleton from '../components/Skeleton';
@@ -381,9 +380,9 @@ const Profile: React.FC = () => {
 
   if (!user) return null;
 
-  const isServiceMaster = user.role === 'service_master';
+  const isServiceMaster = (user.masters?.length ?? 0) > 0;
   const userPhoneForShare = user?.phone || '';
-  const isAdmin = hasRole(user.roles, ['admin', 'SUPER_ADMIN']);
+  const isAdmin = user.role === 'admin' || user.role === 'SUPER_ADMIN';
   const rcbTariff = user.rcbTariff || 'none';
   const rcbTariffLabel = rcbTariff === 'smart' ? 'СМАРТ' : rcbTariff === 'free' ? 'ФРИ' : 'Не активен';
   const rcbTariffColor = rcbTariff === 'smart' ? 'bg-green-500/20 text-green-300 border-green-500/30' : rcbTariff === 'free' ? 'bg-blue-500/20 text-blue-300 border-blue-500/30' : 'bg-gray-500/20 text-gray-400 border-gray-500/30';
@@ -492,7 +491,7 @@ const Profile: React.FC = () => {
       </div>
 
       {/* ===== СИСТЕМНАЯ РОЛЬ ===== */}
-      {hasRole(user.roles, ['admin', 'SUPER_ADMIN', 'cashier', 'controller', 'service_master', 'event_organizer']) && (
+      {(user.role === 'admin' || user.role === 'SUPER_ADMIN') && (
         <div className="glass p-4 mb-6 border border-neon-purple/20">
           <p className="text-xs text-slate-400 mb-1 uppercase tracking-wider">Системная роль</p>
           <p className="text-lg font-semibold text-neon-purple font-display capitalize">{user.role}</p>
@@ -730,10 +729,10 @@ const Profile: React.FC = () => {
 
       {/* ===== ПУТЬ ПАРТНЕРА ===== */}
       <div className={`glass p-5 mb-6 border ${
-        isPartner(user) ? 'border-neon-green/30 shadow-neon-purple' : 'border-neon-purple/30'
+        user.rcbTariff === 'smart' ? 'border-neon-green/30 shadow-neon-purple' : 'border-neon-purple/30'
       }`}>
         <h3 className="text-lg font-bold text-white mb-4 font-display flex items-center gap-2">
-          {isPartner(user) ? (
+          {user.rcbTariff === 'smart' ? (
             <>
               <Trophy className="w-5 h-5 text-neon-green" />
               <span className="text-neon-green">Статус: Партнер СМАРТ</span>
@@ -750,7 +749,7 @@ const Profile: React.FC = () => {
             {rcbMessage}
           </div>
         )}
-        {isPartner(user) ? (
+        {user.rcbTariff === 'smart' ? (
           <div className="space-y-4">
             <p className="text-sm text-slate-300">
               Доступ ко всем модулям экосистемы открыт. Приглашайте участников и получайте бонусы.

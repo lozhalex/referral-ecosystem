@@ -62,7 +62,10 @@ router.get('/users', requireAdmin, async (req: Request, res: Response) => {
       where,
       include: {
         wallet: { select: { balance: true } },
-        _count: { select: { referrals: true } }
+        _count: { select: { referrals: true } },
+        housingMasterProfile: { select: { status: true } },
+        masters: { select: { id: true } },
+        eventsAsController: { select: { id: true } }
       },
       orderBy: { createdAt: 'desc' },
       take: 100
@@ -71,11 +74,15 @@ router.get('/users', requireAdmin, async (req: Request, res: Response) => {
       id: u.id,
       phone: u.phone,
       role: u.role,
+      rcbTariff: u.rcbTariff,
       subscriptionPaid: u.subscriptionPaid,
       isFounder: u.isFounder,
       balance: u.wallet?.balance ?? 0,
       referralCount: u._count.referrals,
-      createdAt: u.createdAt
+      createdAt: u.createdAt,
+      housingMasterStatus: u.housingMasterProfile?.status ?? null,
+      mastersCount: u.masters.length,
+      controllerCount: u.eventsAsController.length
     }));
     res.json({ success: true, users: result });
   } catch (err) {
@@ -92,7 +99,12 @@ router.get('/users/:id', requireAdmin, async (req: Request, res: Response) => {
       include: {
         wallet: { include: { transactions: { orderBy: { createdAt: 'desc' }, take: 50 } } },
         referredBy: { select: { id: true, phone: true } },
-        referrals: { select: { id: true, phone: true, createdAt: true }, orderBy: { createdAt: 'desc' } }
+        referrals: { select: { id: true, phone: true, createdAt: true }, orderBy: { createdAt: 'desc' } },
+        housingMasterProfile: { select: { id: true, status: true, cityId: true } },
+        masters: { select: { id: true, name: true } },
+        eventsAsController: { select: { id: true, eventId: true } },
+        scannedTickets: { select: { id: true } },
+        housingApplications: { where: { status: 'pending' }, select: { id: true, status: true } }
       }
     });
     if (!user) return res.status(404).json({ success: false, message: 'Пользователь не найден' });
@@ -103,12 +115,18 @@ router.get('/users/:id', requireAdmin, async (req: Request, res: Response) => {
         phone: user.phone,
         role: user.role,
         subscriptionPaid: user.subscriptionPaid,
+        rcbTariff: user.rcbTariff,
         isFounder: user.isFounder,
         createdAt: user.createdAt,
         balance: user.wallet?.balance ?? 0,
         referredBy: user.referredBy,
         referrals: user.referrals,
-        transactions: user.wallet?.transactions ?? []
+        transactions: user.wallet?.transactions ?? [],
+        housingMasterProfile: user.housingMasterProfile,
+        masters: user.masters,
+        eventsAsController: user.eventsAsController,
+        scannedTicketsCount: user.scannedTickets.length,
+        pendingHousingApplication: user.housingApplications[0] ?? null
       }
     });
   } catch (err) {
@@ -171,10 +189,15 @@ router.put('/users/:id/role', requireAdmin, protectFounder, async (req: Request,
   try {
     const userId = Number(req.params.id);
     const { role } = req.body;
-    const adminId = (req as any).user!.userId;
-    const validRoles = ['user', 'admin', 'controller', 'SUPER_ADMIN', 'partner', 'service_master', 'event_organizer'];
+    const admin = (req as any).user!;
+    const adminId = admin.userId;
+    // Подход 3: базовых ролей только три; модульные «роли» — через профили модулей
+    const validRoles = ['user', 'admin', 'SUPER_ADMIN'];
     if (!validRoles.includes(role)) {
-      return res.status(400).json({ success: false, message: 'Недопустимая роль.' });
+      return res.status(400).json({ success: false, message: 'Недопустимая роль. Базовые роли: user, admin, SUPER_ADMIN.' });
+    }
+    if (role === 'SUPER_ADMIN' && admin.role !== 'SUPER_ADMIN') {
+      return res.status(403).json({ success: false, message: 'Назначить SUPER_ADMIN может только SUPER_ADMIN.' });
     }
     const targetUser = await prisma.user.findUnique({ where: { id: userId } });
     if (!targetUser) return res.status(404).json({ success: false, message: 'Пользователь не найден' });
@@ -197,7 +220,7 @@ router.put('/users/:id/role', requireAdmin, protectFounder, async (req: Request,
         data: {
           adminId,
           targetUserId: userId,
-          action: 'ROLE_CHANGE',
+          action: 'change_role',
           oldData: JSON.stringify({ role: oldRole }),
           newData: JSON.stringify({ role, reason: req.body.reason || 'Без причины' })
         }

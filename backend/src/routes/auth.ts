@@ -241,6 +241,10 @@ router.get('/me', authenticateToken, async (req: any, res: Response) => {
             categories: { select: { categoryId: true, pricePerHour: true, category: { select: { id: true, name: true } } } },
           },
         },
+        // 🆕 Подход 3: модульные профили (мастер авто, контролёр событий, кассир по сканам)
+        masters: { select: { id: true, name: true, contact: true } },
+        eventsAsController: { select: { id: true, eventId: true } },
+        scannedTickets: { select: { id: true } },
         wallet: { select: { balance: true } },
         referredBy: { select: { id: true, phone: true } },
         referrals: {

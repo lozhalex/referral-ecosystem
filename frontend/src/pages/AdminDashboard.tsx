@@ -15,12 +15,20 @@ interface User {
   subscriptionPaid: boolean;
   rcbTariff?: string;
   createdAt: string;
+  housingMasterStatus?: string | null;
+  mastersCount?: number;
+  controllerCount?: number;
 }
 
 interface UserDetail extends User {
   referredBy: { id: number; phone: string } | null;
   referrals: { id: number; phone: string; createdAt: string }[];
   transactions: { id: string; amount: number; type: string; description: string; createdAt: string }[];
+  housingMasterProfile?: { id: number; status: string; cityId: number } | null;
+  masters?: { id: number; name: string }[];
+  eventsAsController?: { id: number; eventId: number }[];
+  scannedTicketsCount?: number;
+  pendingHousingApplication?: { id: number; status: string } | null;
 }
 
 interface AuditLog {
@@ -83,6 +91,25 @@ const RCB_TARIFF_BADGE: { [key: string]: string } = {
   smart: 'bg-green-500/20 text-green-300'
 };
 
+const BASE_ROLES = ['user', 'admin', 'SUPER_ADMIN'];
+
+function ModuleRoles({ user }: { user: User }) {
+  if (!BASE_ROLES.includes(user.role)) {
+    return <span className="px-2 py-1 text-xs font-semibold rounded-full bg-red-500/20 text-red-400 border border-red-500/30">⚠️ Требует конвертации</span>;
+  }
+  const badges: { label: string; cls: string }[] = [];
+  if (user.housingMasterStatus === 'approved') badges.push({ label: 'Мастер жилья', cls: 'bg-cyan-500/20 text-cyan-300' });
+  if ((user.mastersCount ?? 0) > 0) badges.push({ label: 'Мастер авто', cls: 'bg-orange-500/20 text-orange-300' });
+  if ((user.controllerCount ?? 0) > 0) badges.push({ label: 'Контролёр', cls: 'bg-purple-500/20 text-purple-300' });
+  if (user.rcbTariff === 'smart') badges.push({ label: 'СМАРТ', cls: 'bg-green-500/20 text-green-300' });
+  if (badges.length === 0) return <span className="text-gray-600">—</span>;
+  return (
+    <div className="flex flex-wrap gap-1">
+      {badges.map((b) => <span key={b.label} className={`px-2 py-1 text-xs font-semibold rounded-full ${b.cls}`}>{b.label}</span>)}
+    </div>
+  );
+}
+
 export default function AdminDashboard() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'users' | 'tree' | 'logs' | 'rcb' | 'export' | 'support'>('users');
@@ -117,6 +144,16 @@ export default function AdminDashboard() {
   const [rcbTariffLoading, setRcbTariffLoading] = useState(false);
   const [subscriptionForm, setSubscriptionForm] = useState(false);
   const [subscriptionLoading, setSubscriptionLoading] = useState(false);
+  const [showAssignMaster, setShowAssignMaster] = useState(false);
+  const [assignCityId, setAssignCityId] = useState<number | ''>('');
+  const [assignCats, setAssignCats] = useState<Record<number, string>>({});
+  const [assignExperience, setAssignExperience] = useState('');
+  const [assignLoading, setAssignLoading] = useState(false);
+  const [assignCities, setAssignCities] = useState<{ id: number; name: string }[]>([]);
+  const [assignCategories, setAssignCategories] = useState<{ id: number; name: string }[]>([]);
+  const [showRevokeMaster, setShowRevokeMaster] = useState(false);
+  const [revokeReason, setRevokeReason] = useState('');
+  const [revokeLoading, setRevokeLoading] = useState(false);
 
   // 🆕 Счётчик открытых обращений в поддержку (бейдж на вкладке)
   const [supportOpenCount, setSupportOpenCount] = useState(0);
@@ -259,6 +296,7 @@ export default function AdminDashboard() {
   const handleRoleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedUser) return;
+    if ((roleForm.role === 'admin' || roleForm.role === 'SUPER_ADMIN') && !window.confirm('Вы назначаете администратора. Подтвердите.')) return;
     setRoleLoading(true);
     try {
       await apiClient.put(`/api/admin/users/${selectedUser.id}/role`, { role: roleForm.role });
@@ -302,6 +340,54 @@ export default function AdminDashboard() {
     } finally {
       setRcbTariffLoading(false);
     }
+  };
+
+  const openAssignMaster = async () => {
+    setShowAssignMaster(true);
+    setAssignCityId(''); setAssignCats({}); setAssignExperience('');
+    try {
+      const [c, cat] = await Promise.all([apiClient.get('/api/cities'), apiClient.get('/api/housing-service/categories')]);
+      setAssignCities(c.data.cities || []);
+      setAssignCategories(cat.data.categories || []);
+      if (c.data.cities?.length) setAssignCityId(c.data.cities[0].id);
+    } catch { /* справочники не загрузились — форма покажет пустые списки */ }
+  };
+
+  const handleAssignMaster = async () => {
+    if (!selectedUser) return;
+    const ids = Object.keys(assignCats).map(Number);
+    if (!assignCityId || ids.length === 0) return alert('Выберите город и хотя бы одну категорию');
+    for (const id of ids) {
+      const p = Number(assignCats[id]);
+      if (!assignCats[id] || Number.isNaN(p) || p < 100) return alert('Расценка каждой категории должна быть ≥100 ₽');
+    }
+    setAssignLoading(true);
+    try {
+      const res = await apiClient.post(`/api/admin/housing-service/users/${selectedUser.id}/master-profile`, {
+        cityId: Number(assignCityId),
+        categories: ids.map((id) => ({ categoryId: id, pricePerHour: Number(assignCats[id]) })),
+        experience: assignExperience.trim(),
+      });
+      if (res.data.success) { alert('Мастер жилья назначен'); setShowAssignMaster(false); await loadUserDetail(selectedUser.id); }
+      else alert(res.data.message || 'Ошибка назначения');
+    } catch (err) {
+      const e = err as { response?: { data?: { message?: string } } };
+      alert(e.response?.data?.message || 'Ошибка сервера');
+    } finally { setAssignLoading(false); }
+  };
+
+  const handleRevokeMaster = async () => {
+    if (!selectedUser?.housingMasterProfile) return;
+    if (revokeReason.trim().length < 10) return alert('Причина отзыва: минимум 10 символов');
+    setRevokeLoading(true);
+    try {
+      const res = await apiClient.post(`/api/admin/housing-service/master-profiles/${selectedUser.housingMasterProfile.id}/revoke`, { reason: revokeReason.trim() });
+      if (res.data.success) { alert('Мастер жилья отозван'); setShowRevokeMaster(false); setRevokeReason(''); await loadUserDetail(selectedUser.id); }
+      else alert(res.data.message || 'Ошибка отзыва');
+    } catch (err) {
+      const e = err as { response?: { data?: { message?: string } } };
+      alert(e.response?.data?.message || 'Ошибка сервера');
+    } finally { setRevokeLoading(false); }
   };
 
   const handleSubscriptionSubmit = async (e: React.FormEvent) => {
@@ -488,11 +574,13 @@ export default function AdminDashboard() {
                     {loading ? <tr><td colSpan={9} className="px-6 py-4 text-center text-gray-500">Загрузка...</td></tr> : users.length === 0 ? <tr><td colSpan={9} className="px-6 py-4 text-center text-gray-500">Не найдено</td></tr> : users.map((user) => (
                       <tr key={user.id} className="hover:bg-white/5 transition">
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">{user.id}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300 font-mono">{user.phone}</td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className={`px-2 py-1 text-xs font-semibold rounded-full ${ROLE_BADGE_CLASS[user.role] || 'bg-gray-500/20 text-gray-300'}`}>
-                            {ROLE_LABELS[user.role] || user.role}
-                          </span>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300 font-mono">
+                          {user.phone}
+                          {user.role === 'SUPER_ADMIN' && <span className="text-purple-400 font-bold"> (SA)</span>}
+                          {user.role === 'admin' && <span className="text-blue-400 font-bold"> (а)</span>}
+                        </td>
+                        <td className="px-6 py-4">
+                          <ModuleRoles user={user} />
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <span className={`px-2 py-1 text-xs font-semibold rounded-full ${RCB_TARIFF_BADGE[user.rcbTariff || 'none'] || RCB_TARIFF_BADGE.none}`}>
@@ -626,6 +714,26 @@ export default function AdminDashboard() {
                         {ROLE_LABELS[selectedUser.role] || selectedUser.role}
                       </span>
                     </p>
+                  </div>
+                  <div className="bg-slate-800/50 border border-white/10 rounded-lg p-4 space-y-2">
+                    <label className="text-sm font-medium text-gray-400 block">Модульные роли (по профилям)</label>
+                    <div className="text-sm text-gray-300 space-y-1">
+                      <div>{selectedUser.housingMasterProfile?.status === 'approved' ? '✅ Мастер жилья' : '❌ Мастер жилья'}</div>
+                      <div>{(selectedUser.masters?.length ?? 0) > 0 ? '✅ Мастер авто' : '❌ Мастер авто'}</div>
+                      <div>{(selectedUser.eventsAsController?.length ?? 0) > 0 ? '✅ Контролёр событий' : '❌ Контролёр событий'}</div>
+                      <div>{(selectedUser.scannedTicketsCount ?? 0) > 0 ? '✅ Кассир (сканы билетов)' : '❌ Кассир'}</div>
+                      <div>{selectedUser.rcbTariff === 'smart' ? '✅ СМАРТ' : '❌ СМАРТ'}</div>
+                    </div>
+                    <div className="flex flex-wrap gap-2 pt-2">
+                      {selectedUser.pendingHousingApplication && (
+                        <button onClick={() => navigate('/admin/housing')} className="px-3 py-1.5 bg-green-600 text-white rounded-lg text-xs font-bold hover:bg-green-700 transition">Одобрить мастера жилья</button>
+                      )}
+                      {selectedUser.housingMasterProfile?.status === 'approved' ? (
+                        <button onClick={() => { setShowRevokeMaster(true); setRevokeReason(''); }} className="px-3 py-1.5 bg-red-500/10 border border-red-500/30 text-red-400 rounded-lg text-xs font-medium hover:bg-red-500/20 transition">Отозвать мастера жилья</button>
+                      ) : (
+                        <button onClick={openAssignMaster} className="px-3 py-1.5 bg-cyan-600 text-white rounded-lg text-xs font-bold hover:bg-cyan-700 transition">Назначить мастером жилья</button>
+                      )}
+                    </div>
                   </div>
                   {isSuperAdmin && (
                     <div className="bg-slate-800/50 border border-white/10 rounded-lg p-4">
@@ -768,10 +876,6 @@ export default function AdminDashboard() {
                     <option value="user">user — Пользователь</option>
                     <option value="admin">admin — Администратор</option>
                     <option value="SUPER_ADMIN">SUPER_ADMIN — Супер-админ</option>
-                    <option value="cashier">cashier — Кассир</option>
-                    <option value="controller">controller — Контроллер</option>
-                    <option value="service_master">service_master — Сервисмен СТО</option>
-                    <option value="event_organizer">event_organizer — Организатор мероприятий</option>
                   </select>
                 </div>
                 <div className="flex gap-3 pt-2">
@@ -805,6 +909,63 @@ export default function AdminDashboard() {
               <div className="space-y-4">
                 <div><label className="block text-sm font-medium text-gray-400 mb-1">Выберите файл backup дерева (.json)</label><input type="file" ref={fileInputRef} accept=".json" onChange={handleImportTree} className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-amber-500/20 file:text-amber-300 hover:file:bg-amber-500/30" /></div>
                 <div className="flex gap-3 pt-2"><button type="button" onClick={() => { setShowImportModal(false); if (fileInputRef.current) fileInputRef.current.value = ''; }} className="flex-1 py-2 px-4 border border-white/10 text-gray-300 rounded-lg hover:bg-slate-800" disabled={importLoading}>Отмена</button></div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {showAssignMaster && selectedUser && (
+          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+            <div className="bg-slate-900 border border-white/10 rounded-lg shadow-xl max-w-md w-full p-6 max-h-[90vh] overflow-y-auto">
+              <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-bold text-gray-100">Назначить мастером жилья</h3><button onClick={() => setShowAssignMaster(false)} className="text-gray-400 hover:text-gray-200 text-2xl">✕</button></div>
+              <p className="text-sm text-gray-400 mb-3">Пользователь: <strong className="text-gray-200">{selectedUser.phone}</strong>. Профиль создаётся сразу активным (без заявки).</p>
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-sm font-medium text-gray-400 mb-1">Город</label>
+                  <select value={assignCityId} onChange={(e) => setAssignCityId(e.target.value ? Number(e.target.value) : '')} className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg outline-none">
+                    <option value="">Выберите город</option>
+                    {assignCities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-400 mb-1">Категории и расценки (≥100 ₽/час)</label>
+                  <div className="space-y-2">
+                    {assignCategories.map((c) => {
+                      const checked = assignCats[c.id] !== undefined;
+                      return (
+                        <div key={c.id} className="bg-slate-800/50 border border-white/10 rounded-lg p-2">
+                          <label className="flex items-center gap-2 cursor-pointer text-sm text-gray-200">
+                            <input type="checkbox" checked={checked} onChange={() => setAssignCats((prev) => { const n = { ...prev }; if (n[c.id] !== undefined) delete n[c.id]; else n[c.id] = ''; return n; })} className="w-4 h-4 accent-cyan-500" />
+                            {c.name}
+                          </label>
+                          {checked && <input type="number" min="100" step="50" value={assignCats[c.id]} onChange={(e) => setAssignCats((prev) => ({ ...prev, [c.id]: e.target.value }))} placeholder="₽/час" className="mt-2 w-full px-3 py-1.5 bg-slate-900 border border-white/10 text-gray-100 rounded outline-none" />}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-400 mb-1">Опыт (до 500 символов)</label>
+                  <textarea value={assignExperience} onChange={(e) => setAssignExperience(e.target.value.slice(0, 500))} rows={2} className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg outline-none resize-none" />
+                </div>
+                <div className="flex gap-3 pt-2">
+                  <button onClick={() => setShowAssignMaster(false)} className="flex-1 py-2 px-4 border border-white/10 text-gray-300 rounded-lg hover:bg-slate-800" disabled={assignLoading}>Отмена</button>
+                  <button onClick={handleAssignMaster} disabled={assignLoading} className="flex-1 py-2 px-4 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 disabled:opacity-50 font-bold">{assignLoading ? '...' : 'Назначить'}</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {showRevokeMaster && selectedUser && (
+          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+            <div className="bg-slate-900 border border-white/10 rounded-lg shadow-xl max-w-md w-full p-6">
+              <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-bold text-gray-100">Отозвать мастера жилья</h3><button onClick={() => setShowRevokeMaster(false)} className="text-gray-400 hover:text-gray-200 text-2xl">✕</button></div>
+              <p className="text-sm text-gray-400 mb-3">Пользователь: <strong className="text-gray-200">{selectedUser.phone}</strong>. Профиль будет переведён в «отозван».</p>
+              <textarea value={revokeReason} onChange={(e) => setRevokeReason(e.target.value)} rows={3} placeholder="Причина отзыва (минимум 10 символов)" className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg outline-none resize-none mb-3" />
+              <div className="flex gap-3">
+                <button onClick={() => setShowRevokeMaster(false)} className="flex-1 py-2 px-4 border border-white/10 text-gray-300 rounded-lg hover:bg-slate-800" disabled={revokeLoading}>Отмена</button>
+                <button onClick={handleRevokeMaster} disabled={revokeLoading} className="flex-1 py-2 px-4 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 font-bold">{revokeLoading ? '...' : 'Отозвать'}</button>
               </div>
             </div>
           </div>

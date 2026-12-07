@@ -49,6 +49,9 @@ export default function AdminHousing() {
   const [resolveDispute, setResolveDispute] = useState<{ dispute: Dispute; side: 'master' | 'user' } | null>(null);
   const [resolution, setResolution] = useState('');
   const [busy, setBusy] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ type: 'city' | 'category'; id: number; name: string } | null>(null);
+  const [cityError, setCityError] = useState('');
+  const [categoryError, setCategoryError] = useState('');
 
   useEffect(() => {
     apiClient.get('/api/auth/me').then((res) => {
@@ -91,6 +94,39 @@ export default function AdminHousing() {
       const e = err as { response?: { data?: { message?: string } } };
       setError(e.response?.data?.message || 'Ошибка сервера');
     } finally { setBusy(false); }
+  };
+
+  const handleAddCity = async () => {
+    setCityError('');
+    try {
+      const res = await apiClient.post('/api/admin/cities', { name: newCity.trim() });
+      if (res.data.success) { setNewCity(''); flash('Город добавлен'); await loadAll(); }
+      else { setCityError(res.data.message || 'Ошибка'); setTimeout(() => setCityError(''), 3000); }
+    } catch (err) {
+      const e = err as { response?: { data?: { message?: string } } };
+      setCityError(e.response?.data?.message || 'Ошибка сервера');
+      setTimeout(() => setCityError(''), 3000);
+    }
+  };
+
+  const handleAddCategory = async () => {
+    setCategoryError('');
+    try {
+      const res = await apiClient.post('/api/admin/housing-service/categories', { name: newCategory.trim() });
+      if (res.data.success) { setNewCategory(''); flash('Категория добавлена'); await loadAll(); }
+      else { setCategoryError(res.data.message || 'Ошибка'); setTimeout(() => setCategoryError(''), 3000); }
+    } catch (err) {
+      const e = err as { response?: { data?: { message?: string } } };
+      setCategoryError(e.response?.data?.message || 'Ошибка сервера');
+      setTimeout(() => setCategoryError(''), 3000);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    const url = deleteTarget.type === 'city' ? `/api/admin/cities/${deleteTarget.id}` : `/api/admin/housing-service/categories/${deleteTarget.id}`;
+    await act(() => apiClient.delete(url), deleteTarget.type === 'city' ? 'Город удалён' : 'Категория удалена');
+    setDeleteTarget(null);
   };
 
   const catName = (id: number) => categories.find((c) => c.id === id)?.name || `#${id}`;
@@ -188,15 +224,18 @@ export default function AdminHousing() {
         {/* Города */}
         {tab === 'cities' && (
           <div className="space-y-4">
-            <div className="flex gap-2">
-              <input value={newCity} onChange={(e) => setNewCity(e.target.value)} placeholder="Новый город" className="flex-1 px-4 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none" />
-              <button disabled={busy || !newCity.trim()} onClick={() => act(() => apiClient.post('/api/admin/cities', { name: newCity.trim() }), 'Город добавлен').then(() => setNewCity(''))} className="px-5 py-2 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-lg font-bold disabled:opacity-50">Добавить</button>
+            <div>
+              <div className="flex gap-2">
+                <input value={newCity} onChange={(e) => { setNewCity(e.target.value); setCityError(''); }} placeholder="Новый город" className="flex-1 px-4 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none" />
+                <button disabled={busy || !newCity.trim()} onClick={handleAddCity} className="px-5 py-2 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-lg font-bold disabled:opacity-50">Добавить</button>
+              </div>
+              {cityError && <div className="text-red-400 text-sm mt-1">{cityError}</div>}
             </div>
             <div className="space-y-2">
               {cities.map((c) => (
                 <div key={c.id} className="bg-slate-900 border border-white/10 rounded-lg px-4 py-3 flex justify-between items-center">
                   <span className="text-gray-200">{c.name}</span>
-                  <button disabled={busy} onClick={() => act(() => apiClient.delete(`/api/admin/cities/${c.id}`), 'Город деактивирован')} className="text-xs px-3 py-1 bg-red-500/10 border border-red-500/30 text-red-400 rounded-lg disabled:opacity-50 hover:bg-red-500/20 transition">Деактивировать</button>
+                  <button disabled={busy} onClick={() => setDeleteTarget({ type: 'city', id: c.id, name: c.name })} className="text-xs px-3 py-1 bg-red-500/10 border border-red-500/30 text-red-400 rounded-lg disabled:opacity-50 hover:bg-red-500/20 transition">Удалить</button>
                 </div>
               ))}
             </div>
@@ -206,15 +245,18 @@ export default function AdminHousing() {
         {/* Категории */}
         {tab === 'categories' && (
           <div className="space-y-4">
-            <div className="flex gap-2">
-              <input value={newCategory} onChange={(e) => setNewCategory(e.target.value)} placeholder="Новая категория" className="flex-1 px-4 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none" />
-              <button disabled={busy || !newCategory.trim()} onClick={() => act(() => apiClient.post('/api/admin/housing-service/categories', { name: newCategory.trim() }), 'Категория добавлена').then(() => setNewCategory(''))} className="px-5 py-2 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-lg font-bold disabled:opacity-50">Добавить</button>
+            <div>
+              <div className="flex gap-2">
+                <input value={newCategory} onChange={(e) => { setNewCategory(e.target.value); setCategoryError(''); }} placeholder="Новая категория" className="flex-1 px-4 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none" />
+                <button disabled={busy || !newCategory.trim()} onClick={handleAddCategory} className="px-5 py-2 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-lg font-bold disabled:opacity-50">Добавить</button>
+              </div>
+              {categoryError && <div className="text-red-400 text-sm mt-1">{categoryError}</div>}
             </div>
             <div className="space-y-2">
               {categories.map((c) => (
                 <div key={c.id} className="bg-slate-900 border border-white/10 rounded-lg px-4 py-3 flex justify-between items-center">
                   <span className="text-gray-200">{c.name}</span>
-                  <button disabled={busy} onClick={() => act(() => apiClient.delete(`/api/admin/housing-service/categories/${c.id}`), 'Категория деактивирована')} className="text-xs px-3 py-1 bg-red-500/10 border border-red-500/30 text-red-400 rounded-lg disabled:opacity-50 hover:bg-red-500/20 transition">Деактивировать</button>
+                  <button disabled={busy} onClick={() => setDeleteTarget({ type: 'category', id: c.id, name: c.name })} className="text-xs px-3 py-1 bg-red-500/10 border border-red-500/30 text-red-400 rounded-lg disabled:opacity-50 hover:bg-red-500/20 transition">Удалить</button>
                 </div>
               ))}
             </div>
@@ -241,6 +283,20 @@ export default function AdminHousing() {
           </div>
         )}
       </div>
+
+      {/* Модалка подтверждения удаления города/категории */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onClick={() => setDeleteTarget(null)}>
+          <div className="bg-slate-900 border border-white/10 rounded-2xl p-6 max-w-sm w-full space-y-4" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-lg font-bold text-white">Удалить {deleteTarget.type === 'city' ? 'город' : 'категорию'} «{deleteTarget.name}»?</h3>
+            <p className="text-sm text-slate-400">
+              {deleteTarget.type === 'city' ? 'Город' : 'Категория'} будет скрыт из списка, но существующие заявки/профили не пострадают.
+            </p>
+            <button disabled={busy} onClick={confirmDelete} className="w-full py-2.5 bg-red-600 text-white font-bold rounded-xl disabled:opacity-50 hover:bg-red-700 transition">Удалить</button>
+            <button onClick={() => setDeleteTarget(null)} className="w-full py-2.5 bg-white/10 text-slate-300 rounded-xl hover:bg-white/20 transition">Отмена</button>
+          </div>
+        </div>
+      )}
 
       {/* Модалка отклонения заявки мастера */}
       {rejectApp && (

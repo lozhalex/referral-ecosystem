@@ -134,9 +134,7 @@ router.post('/:id/controllers', requireEventsAdmin, async (req: Request, res: Re
     if (!user) {
       return res.status(404).json({ success: false, message: 'Пользователь не найден' });
     }
-    if (user.role !== 'controller' && user.role !== 'admin') {
-      await prisma.user.update({ where: { id: Number(userId) }, data: { role: 'controller' } });
-    }
+    // Подход 3: контролёр = запись EventController, поле user.role НЕ меняем
     const controller = await prisma.eventController.create({
       data: { eventId, userId: Number(userId) }
     });
