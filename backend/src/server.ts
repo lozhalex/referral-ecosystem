@@ -24,10 +24,14 @@ import citiesRoutes from './routes/cities';
 import housingServiceRoutes from './routes/housingService';
 import adminHousingRoutes from './routes/adminHousing';
 import { registerHousingCron } from './cron/housingCron';
+import tutorRoutes, { adminTutorRouter } from './routes/tutor';
+import { registerTutorCron } from './cron/tutorAutoConfirm';
+import adminEventOrganizers from './routes/adminEventOrganizers';
 
 const app = express();
 const PORT: number = Number(process.env.PORT) || 3000;
 const prisma = new PrismaClient();
+
 
 app.set('trust proxy', 1);
 
@@ -39,6 +43,8 @@ const allowedOrigins = [
   'http://www.booomerang.ru',
   'https://www.booomerang.ru'
 ];
+
+app.use('/api/admin/events', adminEventOrganizers);
 
 app.use(cors({
   origin: function (origin, callback) {
@@ -101,6 +107,8 @@ app.use('/api/roadmap', votesRoutes);
 app.use('/api/cities', citiesRoutes);
 app.use('/api/housing-service', housingServiceRoutes);
 app.use('/api/admin', adminHousingRoutes);
+app.use('/api/tutor', tutorRoutes);
+app.use('/api/admin/tutor', adminTutorRouter);
 
 app.get('/api/health', (req, res) => {
   res.json({ success: true, message: 'OK', timestamp: new Date().toISOString() });
@@ -196,6 +204,9 @@ console.log('✅ Cron-задача очистки фото зарегистри�
 
 // 🆕 Обслуживание жилья: автозакрытие заявок + очистка фото
 registerHousingCron();
+
+// 🆕 Репетиторы: автоподтверждение заявок через 48 часов
+registerTutorCron();
 
 // =================================================================
 // 🆕 GLOBAL ERROR HANDLER

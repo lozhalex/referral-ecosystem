@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Key, Wallet, Users, Car, Ticket, ShieldCheck, Building,
-  ArrowDown
+  ArrowDown, BookOpen
 } from 'lucide-react';
 import { apiClient } from '../api/client';
 
@@ -128,7 +128,7 @@ export default function HomeGuest() {
             <h2 className="text-3xl md:text-4xl font-bold font-display text-white mb-4">Доступно прямо сейчас</h2>
             <p className="text-gray-400">Начните пользоваться экосистемой уже сегодня</p>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 max-w-6xl mx-auto">
             {[
               {
                 icon: Building,
@@ -147,6 +147,12 @@ export default function HomeGuest() {
                 title: 'Билеты на мероприятия',
                 desc: 'Доступ к закрытым событиям. QR-код на входе и кэшбек за участие.',
                 redirect: '/tickets'
+              },
+              {
+                icon: BookOpen,
+                title: 'Репетиторы',
+                desc: 'Найдите репетитора под ваш запрос. Проверенные педагоги, прозрачные цены.',
+                redirect: '/tutor'
               }
             ].map((module, idx) => (
               <div

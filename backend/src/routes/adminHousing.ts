@@ -82,7 +82,6 @@ router.post('/housing-service/applications/:id/approve', async (req: any, res: R
     const id = Number(req.params.id);
     const application = await prisma.housingMasterApplication.findUnique({ where: { id } });
     if (!application || application.status !== 'pending') return res.status(400).json({ success: false, message: 'Заявка не найдена или уже обработана' });
-
     const parsed = JSON.parse(application.categoryIds);
     const cats = parsed.map((item: any) => typeof item === 'number'
       ? { categoryId: item, pricePerHour: application.ratePerHour }
@@ -95,7 +94,6 @@ router.post('/housing-service/applications/:id/approve', async (req: any, res: R
       });
       await tx.housingMasterCategory.deleteMany({ where: { profileId: profile.id } });
       await tx.housingMasterCategory.createMany({ data: cats.map((c: any) => ({ profileId: profile.id, categoryId: c.categoryId, pricePerHour: c.pricePerHour })) });
-      // Подход 3: «мастер» = одобренный профиль, поле user.role НЕ изменяем
       await tx.housingMasterApplication.update({ where: { id }, data: { status: 'approved' } });
     });
     res.json({ success: true, message: 'Мастер одобрен, профиль создан' });
@@ -123,12 +121,19 @@ router.post('/housing-service/applications/:id/reject', async (req: any, res: Re
 // === СПОРЫ ===
 router.get('/housing-service/disputes', async (_req: Request, res: Response) => {
   try {
-    const disputes = await prisma.housingServiceDispute.findMany({
-      where: { status: 'open' },
-      include: { request: { include: { category: true, city: true, user: { select: { id: true, phone: true } } } } },
+    const disputes = await prisma.serviceDispute.findMany({
+      where: { moduleId: 'housing', status: 'open' },
       orderBy: { createdAt: 'desc' },
     });
-    res.json({ success: true, disputes });
+    // Загружаем request отдельно (в ServiceDispute нет relation)
+    const withRequests = await Promise.all(disputes.map(async (d) => {
+      const request = await prisma.housingServiceRequest.findUnique({
+        where: { id: d.requestId },
+        include: { category: true, city: true, user: { select: { id: true, phone: true } } },
+      });
+      return { ...d, request };
+    }));
+    res.json({ success: true, disputes: withRequests });
   } catch (err) {
     console.error('Disputes error:', err);
     res.status(500).json({ success: false, message: 'Ошибка сервера' });
@@ -140,10 +145,11 @@ router.post('/housing-service/disputes/:id/resolve', async (req: any, res: Respo
     const id = Number(req.params.id);
     const { resolution, requestStatus } = req.body;
     if (!resolution || String(resolution).trim().length < 5) return res.status(400).json({ success: false, message: 'Опишите решение (минимум 5 символов)' });
-    const dispute = await prisma.housingServiceDispute.findUnique({ where: { id } });
+    const dispute = await prisma.serviceDispute.findUnique({ where: { id } });
     if (!dispute || dispute.status !== 'open') return res.status(400).json({ success: false, message: 'Спор не найден или уже решён' });
+    if (dispute.moduleId !== 'housing') return res.status(400).json({ success: false, message: 'Спор не относится к модулю жилья' });
     await prisma.$transaction(async (tx) => {
-      await tx.housingServiceDispute.update({ where: { id }, data: { status: 'resolved', resolution: String(resolution).trim(), resolvedBy: req.user.userId } });
+      await tx.serviceDispute.update({ where: { id }, data: { status: 'resolved', resolution: String(resolution).trim(), resolvedBy: req.user.userId } });
       if (requestStatus && ['completed', 'cancelled'].includes(requestStatus)) {
         await tx.housingServiceRequest.update({ where: { id: dispute.requestId }, data: { status: requestStatus } });
       }
@@ -204,7 +210,6 @@ router.post('/housing-service/users/:userId/master-profile', async (req: any, re
     const userId = Number(req.params.userId);
     const adminId = req.user.userId;
     const { cityId, categories, experience } = req.body;
-
     const target = await prisma.user.findUnique({ where: { id: userId } });
     if (!target) return res.status(404).json({ success: false, message: 'Пользователь не найден' });
     if (!cityId || !Array.isArray(categories) || categories.length === 0) {
@@ -221,12 +226,10 @@ router.post('/housing-service/users/:userId/master-profile', async (req: any, re
     if (validCats !== catIds.length) return res.status(400).json({ success: false, message: 'Некоторые категории не найдены или неактивны' });
     const exp = experience ? String(experience).trim() : null;
     if (exp && exp.length > 500) return res.status(400).json({ success: false, message: 'Опыт — не более 500 символов' });
-
     const existing = await prisma.housingMasterProfile.findUnique({ where: { userId } });
     if (existing && existing.status === 'approved') {
       return res.status(409).json({ success: false, message: 'У пользователя уже есть активный профиль мастера' });
     }
-
     const ratePerHour = Math.round(norm.reduce((s: number, c: any) => s + c.pricePerHour, 0) / norm.length);
     const profile = await prisma.$transaction(async (tx) => {
       const p = await tx.housingMasterProfile.upsert({
@@ -245,7 +248,6 @@ router.post('/housing-service/users/:userId/master-profile', async (req: any, re
       });
       return p;
     });
-    // Подход 3: user.role НЕ меняем
     res.json({ success: true, profileId: profile.id });
   } catch (err) {
     console.error('Direct assign master error:', err);
@@ -274,7 +276,6 @@ router.post('/housing-service/master-profiles/:id/revoke', async (req: any, res:
         },
       });
     });
-    // Подход 3: user.role НЕ меняем
     res.json({ success: true });
   } catch (err) {
     console.error('Revoke master error:', err);

@@ -66,6 +66,15 @@ model User {
   housingApplications  HousingMasterApplication[]
   housingCategoryRequests HousingCategoryRequest[]
 
+  // 🆕 Репетиторы
+  tutorProfile       TutorProfile?
+  tutorResponses     TutorResponse[]
+  tutorRequests      TutorRequest[]
+
+  // 🆕 Организатор мероприятий (модульная роль)
+  eventOrganizer     EventOrganizer?
+  eventsAsOrganizer  Event[] @relation("EventAuthor")
+
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
   serviceAccessQrsClient ServiceAccessQR[] @relation("ServiceAccessQRClient")
@@ -126,6 +135,10 @@ model Event {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
   
+  // 🆕 Организатор мероприятия (модульная роль)
+  organizerId    Int?
+  organizer      User?     @relation("EventAuthor", fields: [organizerId], references: [id])
+  
   tickets        Ticket[]
   controllers    EventController[]
 }
@@ -160,6 +173,19 @@ model EventController {
   user      User      @relation(fields: [userId], references: [id])
   
   @@unique([eventId, userId])
+}
+
+// 🆕 Организатор мероприятий (модульная роль)
+model EventOrganizer {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique
+  status    String   @default("approved") // approved | revoked
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@index([status])
 }
 
 model RcbRequest {
@@ -520,7 +546,6 @@ model HousingServiceRequest {
   category  HousingServiceCategory @relation(fields: [categoryId], references: [id])
   responses HousingServiceResponse[]
   photos    HousingServicePhoto[]
-  disputes  HousingServiceDispute[]
 
   @@index([userId])
   @@index([cityId, status])
@@ -609,17 +634,124 @@ model HousingMasterApplication {
   @@index([userId])
 }
 
-model HousingServiceDispute {
+// 🆕 Общая таблица споров (вместо HousingServiceDispute)
+model ServiceDispute {
   id         Int      @id @default(autoincrement())
+  moduleId   String   // 'housing' | 'tutor'
   requestId  Int
   raisedBy   Int
   reason     String
-  status     String   @default("open")
+  status     String   @default("open")  // open | resolved
   resolution String?
   resolvedBy Int?
   createdAt  DateTime @default(now())
 
-  request HousingServiceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  @@index([moduleId, status])
+  @@index([requestId])
+}
 
+// ==========================================
+// 🆕 МОДУЛЬ "РЕПЕТИТОРЫ"
+// ==========================================
+
+model TutorSubject {
+  id       Int    @id @default(autoincrement())
+  name     String @unique
+  isActive Boolean @default(true)
+
+  parentId Int?
+  parent   TutorSubject? @relation("SubjectHierarchy", fields: [parentId], references: [id])
+  children TutorSubject[] @relation("SubjectHierarchy")
+
+  tutors   TutorSubjectProfile[]
+  requests TutorRequest[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([parentId])
+}
+
+model TutorProfile {
+  id           Int      @id @default(autoincrement())
+  userId       Int      @unique
+  status       String   @default("pending")  // pending | approved | revoked
+
+  education    String?
+  experience   String?
+  about        String?
+
+  formatOnline  Boolean @default(true)
+  formatOffline Boolean @default(false)
+  offlineCityId Int?
+  offlineDistricts String?
+
+  ratePerHour  Int      @default(1000)
+
+  user         User     @relation(fields: [userId], references: [id])
+  subjects     TutorSubjectProfile[]
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId])
   @@index([status])
+}
+
+model TutorSubjectProfile {
+  id          Int @id @default(autoincrement())
+  profileId   Int
+  subjectId   Int
+  ratePerHour Int @default(1000)
+
+  profile     TutorProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  subject     TutorSubject @relation(fields: [subjectId], references: [id])
+
+  @@unique([profileId, subjectId])
+}
+
+model TutorRequest {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+
+  subjectId   Int
+  grade       Int?
+  goal        String?
+  format      String   @default("online")  // online | offline
+  address     String?  // если offline
+  description String
+  budget      Int
+
+  status      String   @default("created")  // created | in_contact | awaiting_confirmation | completed | cancelled | disputed
+
+  completedAt DateTime?
+  confirmedAt DateTime?
+
+  user        User     @relation(fields: [userId], references: [id])
+  subject     TutorSubject @relation(fields: [subjectId], references: [id])
+  responses   TutorResponse[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId])
+  @@index([subjectId, status])
+  @@index([status])
+}
+
+model TutorResponse {
+  id        Int      @id @default(autoincrement())
+  requestId Int
+  tutorId   Int
+  message   String?
+  rate      Int
+  status    String   @default("pending")  // pending | accepted | rejected
+
+  request   TutorRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  tutor     User         @relation(fields: [tutorId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@unique([requestId, tutorId])
+  @@index([tutorId])
 }

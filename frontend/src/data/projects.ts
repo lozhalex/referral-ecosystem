@@ -113,9 +113,9 @@ export const projects: Project[] = [
     icon: '📚',
     title: 'Репетиторы',
     description: 'Знания, которые возвращаются бумерангом.',
-    status: 'development',
-    route: '/roadmap/tutor',
-    stage: 2,
+    status: 'available',
+    route: '/tutor',
+    stage: 1,
     votes: 0,
   },
   {

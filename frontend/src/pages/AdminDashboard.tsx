@@ -29,6 +29,8 @@ interface UserDetail extends User {
   eventsAsController?: { id: number; eventId: number }[];
   scannedTicketsCount?: number;
   pendingHousingApplication?: { id: number; status: string } | null;
+  eventOrganizer?: { id: number; status: string } | null;
+  tutorProfile?: { id: number; status: string } | null;
 }
 
 interface AuditLog {
@@ -66,7 +68,7 @@ const ROLE_LABELS: { [key: string]: string } = {
   cashier: 'Кассир',
   controller: 'Контроллер',
   service_master: 'Сервисмен СТО',
-  event_organizer: 'Организатор мероприятий'
+  event_organizer: 'Организатор мероприятий',
 };
 
 const ROLE_BADGE_CLASS: { [key: string]: string } = {
@@ -76,19 +78,19 @@ const ROLE_BADGE_CLASS: { [key: string]: string } = {
   cashier: 'bg-blue-500/20 text-blue-300',
   controller: 'bg-indigo-500/20 text-indigo-300',
   service_master: 'bg-cyan-500/20 text-cyan-300',
-  event_organizer: 'bg-pink-500/20 text-pink-300'
+  event_organizer: 'bg-pink-500/20 text-pink-300',
 };
 
 const RCB_TARIFF_LABELS: { [key: string]: string } = {
   none: 'Не активен',
   free: 'Free',
-  smart: 'СМАРТ'
+  smart: 'СМАРТ',
 };
 
 const RCB_TARIFF_BADGE: { [key: string]: string } = {
   none: 'bg-gray-500/20 text-gray-400',
   free: 'bg-blue-500/20 text-blue-300',
-  smart: 'bg-green-500/20 text-green-300'
+  smart: 'bg-green-500/20 text-green-300',
 };
 
 const BASE_ROLES = ['user', 'admin', 'SUPER_ADMIN'];
@@ -154,9 +156,10 @@ export default function AdminDashboard() {
   const [showRevokeMaster, setShowRevokeMaster] = useState(false);
   const [revokeReason, setRevokeReason] = useState('');
   const [revokeLoading, setRevokeLoading] = useState(false);
-
-  // 🆕 Счётчик открытых обращений в поддержку (бейдж на вкладке)
   const [supportOpenCount, setSupportOpenCount] = useState(0);
+  const [showAssignMasterSTO, setShowAssignMasterSTO] = useState(false);
+  const [assignMasterSTOForm, setAssignMasterSTOForm] = useState({ name: '', contact: '' });
+  const [assignMasterSTOLoading, setAssignMasterSTOLoading] = useState(false);
 
   const token = localStorage.getItem('token');
 
@@ -177,7 +180,7 @@ export default function AdminDashboard() {
         setCurrentUser({
           userId: res.data.user.id,
           role: res.data.user.role,
-          phone: res.data.user.phone
+          phone: res.data.user.phone,
         });
       }
     } catch (err) {
@@ -185,7 +188,6 @@ export default function AdminDashboard() {
     }
   };
 
-  // 🆕 Загрузка количества открытых тикетов
   const loadSupportCount = async () => {
     try {
       const res = await apiClient.get('/api/support/admin/tickets');
@@ -193,7 +195,7 @@ export default function AdminDashboard() {
         setSupportOpenCount(res.data.tickets.filter((t: any) => t.status === 'open').length);
       }
     } catch (err) {
-      // тихо игнорируем — поддержка не критична для остальной админки
+      // тихо игнорируем
     }
   };
 
@@ -268,7 +270,7 @@ export default function AdminDashboard() {
     setAdjustLoading(true);
     try {
       await apiClient.post(`/api/admin/users/${selectedUser.id}/wallet/adjust`, {
-        amount: numAmount, type: adjustForm.type, description: adjustForm.description.trim()
+        amount: numAmount, type: adjustForm.type, description: adjustForm.description.trim(),
       });
       alert('Баланс успешно обновлен!');
       setShowAdjustModal(false);
@@ -350,7 +352,7 @@ export default function AdminDashboard() {
       setAssignCities(c.data.cities || []);
       setAssignCategories(cat.data.categories || []);
       if (c.data.cities?.length) setAssignCityId(c.data.cities[0].id);
-    } catch { /* справочники не загрузились — форма покажет пустые списки */ }
+    } catch { /* справочники не загрузились */ }
   };
 
   const handleAssignMaster = async () => {
@@ -388,6 +390,84 @@ export default function AdminDashboard() {
       const e = err as { response?: { data?: { message?: string } } };
       alert(e.response?.data?.message || 'Ошибка сервера');
     } finally { setRevokeLoading(false); }
+  };
+
+  // 🆕 Назначение мастера СТО
+  const handleAssignMasterSTO = async () => {
+    if (!selectedUser) return;
+    if (!assignMasterSTOForm.name.trim() || assignMasterSTOForm.name.trim().length < 2) {
+      return alert('Укажите имя мастера (минимум 2 символа)');
+    }
+    setAssignMasterSTOLoading(true);
+    try {
+      const res = await apiClient.post(`/api/admin/auto/users/${selectedUser.id}/master`, {
+        name: assignMasterSTOForm.name.trim(),
+        contact: assignMasterSTOForm.contact.trim(),
+      });
+      if (res.data.success) {
+        alert('Мастер СТО назначен');
+        setShowAssignMasterSTO(false);
+        setAssignMasterSTOForm({ name: '', contact: '' });
+        await loadUserDetail(selectedUser.id);
+      } else {
+        alert(res.data.message || 'Ошибка назначения');
+      }
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Ошибка сервера');
+    } finally {
+      setAssignMasterSTOLoading(false);
+    }
+  };
+
+  // 🆕 Отзыв мастера СТО
+  const handleRevokeMasterSTO = async () => {
+    if (!selectedUser) return;
+    if (!window.confirm(`Отозвать мастера СТО у ${selectedUser.phone}?`)) return;
+    try {
+      const res = await apiClient.delete(`/api/admin/auto/users/${selectedUser.id}/master`);
+      if (res.data.success) {
+        alert('Мастер СТО отозван');
+        await loadUserDetail(selectedUser.id);
+      } else {
+        alert(res.data.message || 'Ошибка отзыва');
+      }
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Ошибка сервера');
+    }
+  };
+
+  // 🆕 Назначение организатора мероприятий
+  const handleAssignOrganizer = async () => {
+    if (!selectedUser) return;
+    if (!window.confirm(`Назначить ${selectedUser.phone} организатором мероприятий? Он сможет создавать и редактировать свои события.`)) return;
+    try {
+      const res = await apiClient.post(`/api/admin/events/users/${selectedUser.id}/organizer`);
+      if (res.data.success) {
+        alert('Организатор мероприятий назначен');
+        await loadUserDetail(selectedUser.id);
+      } else {
+        alert(res.data.message || 'Ошибка назначения');
+      }
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Ошибка сервера');
+    }
+  };
+
+  // 🆕 Отзыв организатора мероприятий
+  const handleRevokeOrganizer = async () => {
+    if (!selectedUser) return;
+    if (!window.confirm(`Отозвать организатора мероприятий у ${selectedUser.phone}? Его права на создание событий будут сняты.`)) return;
+    try {
+      const res = await apiClient.post(`/api/admin/events/organizers/${selectedUser.id}/revoke`);
+      if (res.data.success) {
+        alert('Организатор мероприятий отозван');
+        await loadUserDetail(selectedUser.id);
+      } else {
+        alert(res.data.message || 'Ошибка отзыва');
+      }
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Ошибка сервера');
+    }
   };
 
   const handleSubscriptionSubmit = async (e: React.FormEvent) => {
@@ -511,6 +591,10 @@ export default function AdminDashboard() {
               <span className="text-2xl">🛠️</span>
               <span>Обслуживание жилья</span>
             </button>
+            <button onClick={() => navigate('/admin/tutor')} className="flex flex-col items-center justify-center gap-2 p-4 bg-emerald-600 text-white rounded-xl shadow-md hover:bg-emerald-700 transition font-bold text-base">
+              <span className="text-2xl">📚</span>
+              <span>Репетиторы</span>
+            </button>
             <button onClick={() => { setActiveTab('support'); navigate('/admin'); }} className="relative flex flex-col items-center justify-center gap-2 p-4 bg-cyan-700 text-white rounded-xl shadow-md hover:bg-cyan-600 transition font-bold text-base">
               <span className="text-2xl">🎧</span>
               <span>Поддержка</span>
@@ -608,7 +692,6 @@ export default function AdminDashboard() {
         )}
 
         {activeTab === 'tree' && <ReferralTree />}
-
         {activeTab === 'support' && <AdminSupport />}
 
         {activeTab === 'rcb' && (
@@ -719,12 +802,14 @@ export default function AdminDashboard() {
                     <label className="text-sm font-medium text-gray-400 block">Модульные роли (по профилям)</label>
                     <div className="text-sm text-gray-300 space-y-1">
                       <div>{selectedUser.housingMasterProfile?.status === 'approved' ? '✅ Мастер жилья' : '❌ Мастер жилья'}</div>
-                      <div>{(selectedUser.masters?.length ?? 0) > 0 ? '✅ Мастер авто' : '❌ Мастер авто'}</div>
+                      <div>{(selectedUser.masters?.length ?? 0) > 0 ? '✅ Мастер СТО' : '❌ Мастер СТО'}</div>
                       <div>{(selectedUser.eventsAsController?.length ?? 0) > 0 ? '✅ Контролёр событий' : '❌ Контролёр событий'}</div>
                       <div>{(selectedUser.scannedTicketsCount ?? 0) > 0 ? '✅ Кассир (сканы билетов)' : '❌ Кассир'}</div>
+                      <div>{selectedUser.eventOrganizer?.status === 'approved' ? '✅ Организатор мероприятий' : '❌ Организатор мероприятий'}</div>
+                      <div>{selectedUser.tutorProfile?.status === 'approved' ? '✅ Репетитор' : '❌ Репетитор'}</div>
                       <div>{selectedUser.rcbTariff === 'smart' ? '✅ СМАРТ' : '❌ СМАРТ'}</div>
                     </div>
-                    <div className="flex flex-wrap gap-2 pt-2">
+                    <div className="flex flex-wrap gap-2 pt-2 border-t border-white/10 mt-2">
                       {selectedUser.pendingHousingApplication && (
                         <button onClick={() => navigate('/admin/housing')} className="px-3 py-1.5 bg-green-600 text-white rounded-lg text-xs font-bold hover:bg-green-700 transition">Одобрить мастера жилья</button>
                       )}
@@ -733,8 +818,19 @@ export default function AdminDashboard() {
                       ) : (
                         <button onClick={openAssignMaster} className="px-3 py-1.5 bg-cyan-600 text-white rounded-lg text-xs font-bold hover:bg-cyan-700 transition">Назначить мастером жилья</button>
                       )}
+                      {(selectedUser.masters?.length ?? 0) > 0 ? (
+                        <button onClick={handleRevokeMasterSTO} className="px-3 py-1.5 bg-red-500/10 border border-red-500/30 text-red-400 rounded-lg text-xs font-medium hover:bg-red-500/20 transition">Отозвать мастера СТО</button>
+                      ) : (
+                        <button onClick={() => setShowAssignMasterSTO(true)} className="px-3 py-1.5 bg-orange-600 text-white rounded-lg text-xs font-bold hover:bg-orange-700 transition">Назначить мастером СТО</button>
+                      )}
+                      {selectedUser.eventOrganizer?.status === 'approved' ? (
+                        <button onClick={handleRevokeOrganizer} className="px-3 py-1.5 bg-red-500/10 border border-red-500/30 text-red-400 rounded-lg text-xs font-medium hover:bg-red-500/20 transition">Отозвать организатора</button>
+                      ) : (
+                        <button onClick={handleAssignOrganizer} className="px-3 py-1.5 bg-pink-600 text-white rounded-lg text-xs font-bold hover:bg-pink-700 transition">Назначить организатором</button>
+                      )}
                     </div>
                   </div>
+
                   {isSuperAdmin && (
                     <div className="bg-slate-800/50 border border-white/10 rounded-lg p-4">
                       <label className="text-sm font-medium text-gray-400 block mb-2">Тариф РЦБ</label>
@@ -764,6 +860,7 @@ export default function AdminDashboard() {
                       )}
                     </div>
                   )}
+
                   {isSuperAdmin && (
                     <div className="bg-slate-800/50 border border-white/10 rounded-lg p-4">
                       <label className="text-sm font-medium text-gray-400 block mb-2">Абонплата</label>
@@ -798,6 +895,7 @@ export default function AdminDashboard() {
                       )}
                     </div>
                   )}
+
                   <div><label className="text-sm font-medium text-gray-400">Баланс</label><p className="text-gray-100">{selectedUser.balance} ₽</p></div>
                   <div><label className="text-sm font-medium text-gray-400">Дата регистрации</label><p className="text-gray-100">{formatDate(selectedUser.createdAt)}</p></div>
                   <div className="pt-4 border-t border-white/10 grid grid-cols-2 gap-3">
@@ -966,6 +1064,44 @@ export default function AdminDashboard() {
               <div className="flex gap-3">
                 <button onClick={() => setShowRevokeMaster(false)} className="flex-1 py-2 px-4 border border-white/10 text-gray-300 rounded-lg hover:bg-slate-800" disabled={revokeLoading}>Отмена</button>
                 <button onClick={handleRevokeMaster} disabled={revokeLoading} className="flex-1 py-2 px-4 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 font-bold">{revokeLoading ? '...' : 'Отозвать'}</button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {showAssignMasterSTO && selectedUser && (
+          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+            <div className="bg-slate-900 border border-white/10 rounded-lg shadow-xl max-w-md w-full p-6">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-xl font-bold text-gray-100">Назначить мастером СТО</h3>
+                <button onClick={() => setShowAssignMasterSTO(false)} className="text-gray-400 hover:text-gray-200 text-2xl">✕</button>
+              </div>
+              <p className="text-sm text-gray-400 mb-3">Пользователь: <strong className="text-gray-200">{selectedUser.phone}</strong></p>
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-sm font-medium text-gray-400 mb-1">Имя мастера *</label>
+                  <input
+                    type="text"
+                    value={assignMasterSTOForm.name}
+                    onChange={(e) => setAssignMasterSTOForm({ ...assignMasterSTOForm, name: e.target.value })}
+                    placeholder="Например: Иван Петров"
+                    className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-400 mb-1">Контакт (телефон/Telegram)</label>
+                  <input
+                    type="text"
+                    value={assignMasterSTOForm.contact}
+                    onChange={(e) => setAssignMasterSTOForm({ ...assignMasterSTOForm, contact: e.target.value })}
+                    placeholder="Например: +79001234567"
+                    className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg outline-none"
+                  />
+                </div>
+                <div className="flex gap-3 pt-2">
+                  <button onClick={() => setShowAssignMasterSTO(false)} className="flex-1 py-2 px-4 border border-white/10 text-gray-300 rounded-lg hover:bg-slate-800" disabled={assignMasterSTOLoading}>Отмена</button>
+                  <button onClick={handleAssignMasterSTO} disabled={assignMasterSTOLoading} className="flex-1 py-2 px-4 bg-orange-600 text-white rounded-lg hover:bg-orange-700 disabled:opacity-50 font-bold">{assignMasterSTOLoading ? '...' : 'Назначить'}</button>
+                </div>
               </div>
             </div>
           </div>

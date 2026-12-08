@@ -35,7 +35,7 @@ async function cleanup() {
   await prisma.housingMasterCategory.deleteMany({});
   await prisma.housingServiceResponse.deleteMany({});
   await prisma.housingServicePhoto.deleteMany({});
-  await prisma.housingServiceDispute.deleteMany({});
+  await prisma.serviceDispute.deleteMany({ where: { moduleId: 'housing' } });
   await prisma.housingServiceRequest.deleteMany({});
   await prisma.housingMasterProfile.deleteMany({});
   await prisma.housingMasterApplication.deleteMany({});

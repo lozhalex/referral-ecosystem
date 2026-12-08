@@ -5,7 +5,7 @@ import { BottomNav } from './BottomNav';
 import { TabContent } from '../ui/TabContent';
 
 interface ModuleLayoutProps {
-  module: 'domovoy' | 'auto' | 'tickets';
+  module: 'domovoy' | 'auto' | 'tickets' | 'tutor';
   children: ReactNode;
 }
 
@@ -13,6 +13,7 @@ const DEEP_ROUTES: Record<string, string[]> = {
   domovoy: ['/domovoy/settings', '/domovoy/add-meter'],
   auto: ['/auto/cars/', '/auto/journal/', '/auto/add-record', '/auto/settings'],
   tickets: ['/tickets/settings', '/tickets/events/'],
+  tutor: ['/tutor/settings', '/tutor/create', '/tutor/requests/'],
 };
 
 function isDeepRoute(pathname: string, module: string): boolean {

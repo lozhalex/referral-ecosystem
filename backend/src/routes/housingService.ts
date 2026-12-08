@@ -22,12 +22,13 @@ const upload = multer({
 });
 
 const startOfDay = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
-// Подход 3: мастер = наличие профиля (для операций — со статусом approved), а не роль User
+
 const getMasterProfile = (userId: number) =>
   prisma.housingMasterProfile.findUnique({ where: { userId } });
+
 const maskPhone = (p: string) => (p ? `${p.slice(0, 2)}*******${p.slice(-2)}` : '');
 
-// GET /categories — активные категории (доступно всем)
+// GET /categories — активные категории
 router.get('/categories', async (_req: Request, res: Response) => {
   try {
     const categories = await prisma.housingServiceCategory.findMany({ where: { isActive: true }, orderBy: { id: 'asc' } });
@@ -38,7 +39,7 @@ router.get('/categories', async (_req: Request, res: Response) => {
   }
 });
 
-// POST /upload — загрузка фото (multer)
+// POST /upload — загрузка фото
 router.post('/upload', authenticateToken, upload.single('photo'), async (req: any, res: Response) => {
   try {
     if (!req.file) return res.status(400).json({ success: false, message: 'Файл не загружен' });
@@ -51,7 +52,7 @@ router.post('/upload', authenticateToken, upload.single('photo'), async (req: an
   }
 });
 
-// POST /requests — создать заявку (лимиты: 2/день, срочно+критично 1/день)
+// POST /requests — создать заявку
 router.post('/requests', authenticateToken, async (req: any, res: Response) => {
   try {
     const userId = req.user.userId;
@@ -89,7 +90,7 @@ router.post('/requests', authenticateToken, async (req: any, res: Response) => {
   }
 });
 
-// GET /requests — мои заявки (?status=active → только created/has_responses/accepted)
+// GET /requests — мои заявки
 router.get('/requests', authenticateToken, async (req: any, res: Response) => {
   try {
     const where: any = { userId: req.user.userId };
@@ -108,7 +109,7 @@ router.get('/requests', authenticateToken, async (req: any, res: Response) => {
   }
 });
 
-// GET /requests/:id — детали заявки (владелец или откликнувшийся мастер)
+// GET /requests/:id — детали заявки
 router.get('/requests/:id', authenticateToken, async (req: any, res: Response) => {
   try {
     const id = Number(req.params.id);
@@ -116,27 +117,41 @@ router.get('/requests/:id', authenticateToken, async (req: any, res: Response) =
     const request = await prisma.housingServiceRequest.findUnique({
       where: { id },
       include: {
-        category: true, city: true, photos: true,
+        category: true,
+        city: true,
+        photos: true,
         user: { select: { id: true, phone: true } },
         responses: {
           include: {
             master: {
               select: {
-                id: true, phone: true, phoneShareConsent: true,
-                housingMasterProfile: { select: { experience: true, status: true, ratePerHour: true, categories: { select: { pricePerHour: true, category: { select: { id: true, name: true } } } } } },
-              },
-            },
+                id: true,
+                phone: true,
+                phoneShareConsent: true,
+                housingMasterProfile: {
+                  select: {
+                    experience: true,
+                    status: true,
+                    ratePerHour: true,
+                    categories: {
+                      select: {
+                        pricePerHour: true,
+                        category: { select: { id: true, name: true } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
-          orderBy: { createdAt: 'asc' },
-        },
-      },
+          orderBy: { createdAt: 'asc' }
+        }
+      }
     });
     if (!request) return res.status(404).json({ success: false, message: 'Заявка не найдена' });
     const isOwner = request.userId === userId;
     const myResponse = request.responses.find((r) => r.masterId === userId);
     if (!isOwner && !myResponse) return res.status(403).json({ success: false, message: 'Нет доступа' });
-
-    // Вариант 1: телефон мастера виден владельцу только после accept И при согласии мастера
     const responses = request.responses.map((r) => {
       const phoneVisible = request.acceptedMasterId === r.masterId && !!r.master.phoneShareConsent;
       return {
@@ -151,7 +166,6 @@ router.get('/requests/:id', authenticateToken, async (req: any, res: Response) =
         },
       };
     });
-
     res.json({
       success: true,
       request: { ...request, responses, user: undefined },
@@ -165,7 +179,7 @@ router.get('/requests/:id', authenticateToken, async (req: any, res: Response) =
   }
 });
 
-// POST /requests/:id/accept-response — выбрать мастера (по responseId; остальные отклики → rejected)
+// POST /requests/:id/accept-response — выбрать мастера
 router.post('/requests/:id/accept-response', authenticateToken, async (req: any, res: Response) => {
   try {
     const id = Number(req.params.id);
@@ -195,7 +209,7 @@ router.post('/requests/:id/accept-response', authenticateToken, async (req: any,
   }
 });
 
-// POST /requests/:id/confirm — владелец подтверждает выполнение (awaiting_user_confirmation → completed)
+// POST /requests/:id/confirm — владелец подтверждает выполнение
 router.post('/requests/:id/confirm', authenticateToken, async (req: any, res: Response) => {
   try {
     const id = Number(req.params.id);
@@ -210,7 +224,7 @@ router.post('/requests/:id/confirm', authenticateToken, async (req: any, res: Re
   }
 });
 
-// POST /requests/:id/complete — отметить выполненной
+// POST /requests/:id/complete — отметить выполненной (дублирует confirm для совместимости)
 router.post('/requests/:id/complete', authenticateToken, async (req: any, res: Response) => {
   try {
     const id = Number(req.params.id);
@@ -224,7 +238,7 @@ router.post('/requests/:id/complete', authenticateToken, async (req: any, res: R
   }
 });
 
-// POST /requests/:id/reject-master — жалоба → модерация
+// POST /requests/:id/reject-master — жалоба → спор
 router.post('/requests/:id/reject-master', authenticateToken, async (req: any, res: Response) => {
   try {
     const id = Number(req.params.id);
@@ -233,7 +247,14 @@ router.post('/requests/:id/reject-master', authenticateToken, async (req: any, r
     if (!request || request.userId !== req.user.userId) return res.status(403).json({ success: false, message: 'Нет доступа' });
     if (!['accepted', 'awaiting_user_confirmation'].includes(request.status)) return res.status(400).json({ success: false, message: 'Отклонить можно только после выбора мастера' });
     if (!reason || String(reason).trim().length < 5) return res.status(400).json({ success: false, message: 'Опишите причину (минимум 5 символов)' });
-    const dispute = await prisma.housingServiceDispute.create({ data: { requestId: id, raisedBy: req.user.userId, reason: String(reason).trim() } });
+    const dispute = await prisma.serviceDispute.create({
+      data: {
+        moduleId: 'housing',
+        requestId: id,
+        raisedBy: req.user.userId,
+        reason: String(reason).trim()
+      }
+    });
     res.json({ success: true, dispute });
   } catch (err) {
     console.error('Reject master error:', err);
@@ -242,7 +263,7 @@ router.post('/requests/:id/reject-master', authenticateToken, async (req: any, r
 });
 
 // === МАСТЕР ===
-// GET /master/requests — заявки в городе мастера (?count=1 → счётчик заявок без отклика мастера)
+// GET /master/requests — заявки в городе мастера
 router.get('/master/requests', authenticateToken, async (req: any, res: Response) => {
   try {
     const profile = await getMasterProfile(req.user.userId);
@@ -271,7 +292,7 @@ router.get('/master/requests', authenticateToken, async (req: any, res: Response
   }
 });
 
-// POST /master/requests/:id/respond — откликнуться (лимит 5/день, не своя заявка)
+// POST /master/requests/:id/respond — откликнуться
 router.post('/master/requests/:id/respond', authenticateToken, async (req: any, res: Response) => {
   try {
     const masterId = req.user.userId;
@@ -297,7 +318,7 @@ router.post('/master/requests/:id/respond', authenticateToken, async (req: any, 
   }
 });
 
-// POST /master/requests/:id/complete — мастер отметил выполнение → awaiting_user_confirmation + 48ч
+// POST /master/requests/:id/complete — мастер отметил выполнение
 router.post('/master/requests/:id/complete', authenticateToken, async (req: any, res: Response) => {
   try {
     const masterId = req.user.userId;
@@ -332,7 +353,7 @@ router.get('/master/profile', authenticateToken, async (req: any, res: Response)
   }
 });
 
-// PUT /master/profile — обновление (лимит 12ч, редактирование → pending)
+// PUT /master/profile — обновление
 router.put('/master/profile', authenticateToken, async (req: any, res: Response) => {
   try {
     const profile = await getMasterProfile(req.user.userId);
@@ -361,12 +382,11 @@ router.put('/master/profile', authenticateToken, async (req: any, res: Response)
   }
 });
 
-// POST /master/apply — заявка на верификацию (категории с расценками, Подход 3)
+// POST /master/apply — заявка на верификацию
 router.post('/master/apply', authenticateToken, async (req: any, res: Response) => {
   try {
     const userId = req.user.userId;
     const { cityId, categories, categoryIds, ratePerHour, experience, phoneShareConsent } = req.body;
-
     const rawCats = Array.isArray(categories) ? categories : (Array.isArray(categoryIds) ? categoryIds : null);
     if (!cityId || !rawCats || rawCats.length === 0) {
       return res.status(400).json({ success: false, message: 'Укажите город и хотя бы одну категорию' });
@@ -384,14 +404,12 @@ router.post('/master/apply', authenticateToken, async (req: any, res: Response) 
     if (validCats !== catIds.length) return res.status(400).json({ success: false, message: 'Некоторые категории не найдены или неактивны' });
     const exp = experience ? String(experience).trim() : null;
     if (exp && exp.length > 500) return res.status(400).json({ success: false, message: 'Опыт — не более 500 символов' });
-
     const existingProfile = await prisma.housingMasterProfile.findUnique({ where: { userId } });
     if (existingProfile && existingProfile.status === 'approved') {
       return res.status(400).json({ success: false, message: 'Вы уже мастер — редактируйте профиль' });
     }
     const pending = await prisma.housingMasterApplication.findFirst({ where: { userId, status: 'pending' } });
     if (pending) return res.status(400).json({ success: false, message: 'У вас уже есть заявка на рассмотрении' });
-
     const application = await prisma.housingMasterApplication.create({
       data: {
         userId, cityId: Number(cityId),
@@ -410,7 +428,7 @@ router.post('/master/apply', authenticateToken, async (req: any, res: Response) 
   }
 });
 
-// GET /master/application-status — статус заявки на верификацию (pending/approved/rejected/none)
+// GET /master/application-status
 router.get('/master/application-status', authenticateToken, async (req: any, res: Response) => {
   try {
     const application = await prisma.housingMasterApplication.findFirst({ where: { userId: req.user.userId }, orderBy: { createdAt: 'desc' } });
@@ -427,7 +445,7 @@ router.get('/master/application-status', authenticateToken, async (req: any, res
   }
 });
 
-// POST /category-request — заявка на добавление новой категории (модерация в админке)
+// POST /category-request — заявка на добавление категории
 router.post('/category-request', authenticateToken, async (req: any, res: Response) => {
   try {
     const { name, description } = req.body;

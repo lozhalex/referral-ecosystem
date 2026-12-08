@@ -13,7 +13,6 @@ const VOTING_MODULES = [
   { id: 'housing', title: 'Аренда и коливинг' },
   { id: 'travel', title: 'Совместные путешествия' },
   { id: 'glamping', title: 'Глэмпинги' },
-  { id: 'tutor', title: 'Репетиторы' },
   { id: 'job', title: 'Работа' },
   { id: 'clubs', title: 'Кружки и секции' },
   { id: 'quest', title: 'Квесты-прогулки' },

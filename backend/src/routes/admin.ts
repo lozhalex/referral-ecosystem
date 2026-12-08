@@ -2,23 +2,18 @@ import { Router, Request, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { requireAdmin } from '../middleware/requireAdmin';
 import { protectFounder } from '../middleware/protectFounder';
-import { authenticateToken } from '../middleware/authenticateToken'; // 🆕 ДОБАВЛЕНО
+import { authenticateToken } from '../middleware/authenticateToken';
 import bcrypt from 'bcryptjs';
 import { protectSelf } from '../middleware/auth';
 
 const router = Router();
 const prisma = new PrismaClient();
 
-// 🆕 Подключаем аутентификацию ко ВСЕМ роутам админки
 router.use(authenticateToken);
 
-// 🆕 Защита ДВУХ ключевых аккаунтов
-const SUPER_ADMIN_PHONE = '+79274204313'; // SUPER_ADMIN
-const ADMIN_PHONE = '+79503278027';       // ADMIN
+const SUPER_ADMIN_PHONE = '+79274204313';
+const ADMIN_PHONE = '+79503278027';
 
-// ==========================================
-// 🆕 БЕЗОПАСНЫЙ ПАРСЕР JSON (для старых битых записей в БД)
-// ==========================================
 const safeParse = (str: string | null): any => {
   if (!str) return null;
   try {
@@ -28,9 +23,6 @@ const safeParse = (str: string | null): any => {
   }
 };
 
-// ==========================================
-// Защита от циклических ссылок
-// ==========================================
 const checkForCycle = async (tx: any, targetUserId: number, newReferredById: number): Promise<boolean> => {
   if (newReferredById === null) return false;
   const queue: number[] = [newReferredById];
@@ -104,7 +96,9 @@ router.get('/users/:id', requireAdmin, async (req: Request, res: Response) => {
         masters: { select: { id: true, name: true } },
         eventsAsController: { select: { id: true, eventId: true } },
         scannedTickets: { select: { id: true } },
-        housingApplications: { where: { status: 'pending' }, select: { id: true, status: true } }
+        housingApplications: { where: { status: 'pending' }, select: { id: true, status: true } },
+        eventOrganizer: true,
+        tutorProfile: { select: { id: true, status: true } }
       }
     });
     if (!user) return res.status(404).json({ success: false, message: 'Пользователь не найден' });
@@ -126,7 +120,9 @@ router.get('/users/:id', requireAdmin, async (req: Request, res: Response) => {
         masters: user.masters,
         eventsAsController: user.eventsAsController,
         scannedTicketsCount: user.scannedTickets.length,
-        pendingHousingApplication: user.housingApplications[0] ?? null
+        pendingHousingApplication: user.housingApplications[0] ?? null,
+        eventOrganizer: user.eventOrganizer,
+        tutorProfile: user.tutorProfile
       }
     });
   } catch (err) {
@@ -191,7 +187,6 @@ router.put('/users/:id/role', requireAdmin, protectFounder, async (req: Request,
     const { role } = req.body;
     const admin = (req as any).user!;
     const adminId = admin.userId;
-    // Подход 3: базовых ролей только три; модульные «роли» — через профили модулей
     const validRoles = ['user', 'admin', 'SUPER_ADMIN'];
     if (!validRoles.includes(role)) {
       return res.status(400).json({ success: false, message: 'Недопустимая роль. Базовые роли: user, admin, SUPER_ADMIN.' });
@@ -201,15 +196,12 @@ router.put('/users/:id/role', requireAdmin, protectFounder, async (req: Request,
     }
     const targetUser = await prisma.user.findUnique({ where: { id: userId } });
     if (!targetUser) return res.status(404).json({ success: false, message: 'Пользователь не найден' });
-    
-    // 🆕 Защита ДВУХ ключевых номеров
     if (targetUser.phone === SUPER_ADMIN_PHONE || targetUser.phone === ADMIN_PHONE) {
       return res.status(403).json({ success: false, message: 'Нельзя изменить роль защищённого администратора.' });
     }
     if (targetUser.role === 'SUPER_ADMIN') {
       return res.status(403).json({ success: false, message: 'Роль SUPER_ADMIN не может быть изменена.' });
     }
-    
     const oldRole = targetUser.role;
     await prisma.$transaction(async (tx) => {
       await tx.user.update({
@@ -239,12 +231,9 @@ router.post('/users/:id/reset-password', requireAdmin, protectFounder, async (re
     const adminId = (req as any).user!.userId;
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) return res.status(404).json({ success: false, message: 'Пользователь не найден' });
-    
-    // 🆕 Защита ДВУХ ключевых номеров
     if (user.phone === SUPER_ADMIN_PHONE || user.phone === ADMIN_PHONE) {
       return res.status(403).json({ success: false, message: 'Нельзя сбросить пароль защищённого администратора' });
     }
-    
     const newPassword = Math.floor(100000 + Math.random() * 900000).toString();
     const newPasswordHash = await bcrypt.hash(newPassword, 10);
     await prisma.$transaction(async (tx) => {
@@ -589,6 +578,65 @@ router.delete('/auto/records/:id', requireAdmin, async (req: Request, res: Respo
   }
 });
 
+// 🆕 Назначение мастера СТО (модульная роль через таблицу Master)
+router.post('/auto/users/:userId/master', requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const userId = Number(req.params.userId);
+    const adminId = (req as any).user!.userId;
+    const { name, contact } = req.body;
+    if (!name || String(name).trim().length < 2) {
+      return res.status(400).json({ success: false, message: 'Укажите имя мастера (минимум 2 символа)' });
+    }
+    const target = await prisma.user.findUnique({ where: { id: userId } });
+    if (!target) return res.status(404).json({ success: false, message: 'Пользователь не найден' });
+    await prisma.$transaction(async (tx) => {
+      await tx.master.deleteMany({ where: { userId } });
+      await tx.master.create({
+        data: { userId, name: String(name).trim(), contact: contact ? String(contact).trim() : '' },
+      });
+      await tx.treeAuditLog.create({
+        data: {
+          adminId,
+          targetUserId: userId,
+          action: 'ASSIGN_MASTER_STO',
+          oldData: null,
+          newData: JSON.stringify({ name: String(name).trim(), contact: contact ? String(contact).trim() : '' }),
+        },
+      });
+    });
+    res.json({ success: true, message: 'Мастер СТО назначен' });
+  } catch (err) {
+    console.error('Assign master STO error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+// 🆕 Отзыв мастера СТО
+router.delete('/auto/users/:userId/master', requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const userId = Number(req.params.userId);
+    const adminId = (req as any).user!.userId;
+    const existing = await prisma.master.findFirst({ where: { userId } });
+    if (!existing) return res.status(400).json({ success: false, message: 'Пользователь не является мастером СТО' });
+    await prisma.$transaction(async (tx) => {
+      await tx.master.deleteMany({ where: { userId } });
+      await tx.treeAuditLog.create({
+        data: {
+          adminId,
+          targetUserId: userId,
+          action: 'REVOKE_MASTER_STO',
+          oldData: JSON.stringify({ name: existing.name }),
+          newData: null,
+        },
+      });
+    });
+    res.json({ success: true, message: 'Мастер СТО отозван' });
+  } catch (err) {
+    console.error('Revoke master STO error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
 // ==========================================
 // ВИЗУАЛЬНОЕ ДЕРЕВО РЕФЕРАЛОВ
 // ==========================================
@@ -813,7 +861,6 @@ router.get('/export/events', requireAdmin, async (req: Request, res: Response) =
   }
 });
 
-// 🆕 Экспорт данных модуля Домовой
 router.get('/export/domovoy', requireAdmin, async (req: Request, res: Response) => {
   try {
     const [apartments, meters, readings, userAchievements] = await Promise.all([
@@ -835,7 +882,6 @@ router.get('/export/domovoy', requireAdmin, async (req: Request, res: Response) 
   }
 });
 
-// 🆕 Импорт данных модуля Домовой (только SUPER_ADMIN)
 router.post('/import/domovoy', requireAdmin, async (req: Request, res: Response) => {
   try {
     if ((req as any).user!.role !== 'SUPER_ADMIN') {

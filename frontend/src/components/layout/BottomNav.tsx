@@ -1,8 +1,10 @@
+import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Home, BarChart3, ScrollText, User, Car, BookOpen, Ticket, Theater } from 'lucide-react';
+import { Home, BarChart3, ScrollText, User, Car, BookOpen, Ticket, Theater, GraduationCap } from 'lucide-react';
+import { apiClient } from '../../api/client';
 
 interface BottomNavProps {
-  module: 'domovoy' | 'auto' | 'tickets';
+  module: 'domovoy' | 'auto' | 'tickets' | 'tutor';
 }
 
 interface Tab {
@@ -31,12 +33,32 @@ const NAV_CONFIG: Record<string, Tab[]> = {
     { id: 'my', icon: Ticket, label: 'Мои билеты', path: '/tickets/my' },
     { id: 'profile', icon: User, label: 'Профиль', path: '/tickets/profile' },
   ],
+  tutor: [
+    { id: 'home', icon: Home, label: 'Главная', path: '/tutor' },
+    { id: 'requests', icon: ScrollText, label: 'Заявки', path: '/tutor/requests' },
+    { id: 'profile', icon: User, label: 'Профиль', path: '/tutor/profile' },
+  ],
+  tutorTeacher: [
+    { id: 'home', icon: Home, label: 'Главная', path: '/tutor' },
+    { id: 'requests', icon: ScrollText, label: 'Заявки', path: '/tutor/requests' },
+    { id: 'teacher', icon: GraduationCap, label: 'Учительская', path: '/tutor/teacher' },
+    { id: 'profile', icon: User, label: 'Профиль', path: '/tutor/profile' },
+  ],
 };
 
 export function BottomNav({ module }: BottomNavProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const tabs = NAV_CONFIG[module] || [];
+  const [isTutor, setIsTutor] = useState(false);
+
+  useEffect(() => {
+    if (module !== 'tutor') return;
+    apiClient.get('/api/tutor/profile')
+      .then((res) => setIsTutor(res.data.profile?.status === 'approved'))
+      .catch(() => setIsTutor(false));
+  }, [module, location.pathname]);
+
+  const tabs = module === 'tutor' && isTutor ? NAV_CONFIG.tutorTeacher : (NAV_CONFIG[module] || []);
 
   const activeTab = tabs.find((tab) => {
     if (tab.path === location.pathname) return true;
