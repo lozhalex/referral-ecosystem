@@ -3,6 +3,7 @@ import Dashboard from './Dashboard';
 import MyTickets from './MyTickets';
 import Events from './Events';
 import Profile from './Profile';
+import Settings from './Settings';
 
 export default function Tickets() {
   const location = useLocation();

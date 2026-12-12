@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../api/client';
 import QrScanner from '../../components/QrScanner';
 import {
-  ArrowLeft, Ticket, CheckCircle2, XCircle, AlertTriangle, Calendar
+  ArrowLeft, Ticket, CheckCircle2, XCircle, Calendar
 } from 'lucide-react';
 
 interface Event {
@@ -27,7 +27,7 @@ export default function TicketsScanner() {
   const [scanned, setScanned] = useState(false);
   const [result, setResult] = useState<ScanResult | null>(null);
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [, setLoading] = useState(false);
 
   useEffect(() => {
     loadEvents();
@@ -37,7 +37,6 @@ export default function TicketsScanner() {
     try {
       const res = await apiClient.get('/api/events');
       if (res.data.success) {
-        // Фильтруем только будущие мероприятия
         const now = new Date();
         const upcoming = res.data.events
           .filter((e: Event) => new Date(e.eventDate) >= now)
@@ -101,7 +100,6 @@ export default function TicketsScanner() {
           </div>
         )}
 
-        {/* Выбор мероприятия */}
         <div className="bg-slate-900 border border-white/10 rounded-xl p-6 mb-6">
           <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
             <Calendar className="w-5 h-5 text-purple-400" />
@@ -125,7 +123,6 @@ export default function TicketsScanner() {
           )}
         </div>
 
-        {/* Результат сканирования */}
         {scanned && result && (
           <div className={`border rounded-xl p-6 mb-6 ${result.success ? 'bg-green-500/10 border-green-500/30' : 'bg-red-500/10 border-red-500/30'}`}>
             <div className="flex items-center gap-3 mb-3">
@@ -162,7 +159,6 @@ export default function TicketsScanner() {
           </div>
         )}
 
-        {/* Сканер QR */}
         {!scanned && (
           <QrScanner
             onScan={handleScan}

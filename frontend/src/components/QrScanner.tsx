@@ -35,21 +35,18 @@ export default function QrScanner({
     setError('');
     try {
       if (!containerRef.current) return;
-      
       const scanner = new Html5Qrcode('qr-reader');
       scannerRef.current = scanner;
-
       await scanner.start(
         { facingMode: 'environment' },
         { fps: 10, qrbox: { width: 250, height: 250 } },
         (decodedText) => {
-          // Успешное сканирование
           scanner.stop().catch(() => {});
           scanner.clear();
           setIsScanning(false);
           onScan(decodedText);
         },
-        (errorMessage) => {
+        (_errorMessage) => {
           // Ошибка распознавания — игнорируем (это нормально при каждом кадре)
         }
       );
@@ -106,7 +103,6 @@ export default function QrScanner({
         </div>
       )}
 
-      {/* Область камеры */}
       <div
         ref={containerRef}
         id="qr-reader"
@@ -114,7 +110,6 @@ export default function QrScanner({
         style={{ minHeight: isScanning ? '300px' : '0' }}
       />
 
-      {/* Кнопки управления */}
       <div className="flex gap-3">
         {!isScanning ? (
           <button
@@ -141,7 +136,6 @@ export default function QrScanner({
         </button>
       </div>
 
-      {/* Ручной ввод */}
       {showManual && (
         <form onSubmit={handleManualSubmit} className="space-y-3 pt-3 border-t border-white/10">
           <div>

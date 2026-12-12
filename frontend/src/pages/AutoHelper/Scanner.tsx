@@ -1,11 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { apiClient } from '../../api/client';
 import QrScanner from '../../components/QrScanner';
 import { validateServiceQR, recordViaServiceQR } from '../../api/auto';
 import {
   ArrowLeft, Car, User, Wrench, CheckCircle2, XCircle,
-  AlertTriangle, FileText, Clock
+  AlertTriangle, FileText
 } from 'lucide-react';
 
 interface CarInfo {
@@ -32,15 +31,6 @@ interface ServiceRecord {
   comment: string;
   source: string;
   author?: { phone: string };
-}
-
-interface QRValidationResult {
-  success: boolean;
-  car?: CarInfo;
-  client?: ClientInfo;
-  recentRecords?: ServiceRecord[];
-  qrId?: number;
-  message?: string;
 }
 
 export default function AutoScanner() {
@@ -150,7 +140,6 @@ export default function AutoScanner() {
           </div>
         )}
 
-        {/* Если QR ещё не отсканирован — показываем сканер */}
         {!token ? (
           <QrScanner
             onScan={handleScan}
@@ -158,9 +147,7 @@ export default function AutoScanner() {
             description="Наведите камеру на QR-код, который показывает клиент на СТО"
           />
         ) : (
-          /* Если QR отсканирован — показываем данные авто и форму */
           <div className="space-y-6">
-            {/* Данные авто */}
             <div className="bg-slate-900 border border-white/10 rounded-xl p-6">
               <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
                 <Car className="w-5 h-5 text-cyan-400" />
@@ -190,7 +177,6 @@ export default function AutoScanner() {
               </div>
             </div>
 
-            {/* Данные клиента */}
             <div className="bg-slate-900 border border-white/10 rounded-xl p-6">
               <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
                 <User className="w-5 h-5 text-purple-400" />
@@ -199,7 +185,6 @@ export default function AutoScanner() {
               <p className="text-gray-300">{client?.phone}</p>
             </div>
 
-            {/* Последние записи */}
             {recentRecords.length > 0 && (
               <div className="bg-slate-900 border border-white/10 rounded-xl p-6">
                 <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
@@ -226,7 +211,6 @@ export default function AutoScanner() {
               </div>
             )}
 
-            {/* Форма добавления записи */}
             {!showForm ? (
               <button
                 onClick={() => setShowForm(true)}
@@ -313,7 +297,6 @@ export default function AutoScanner() {
               </form>
             )}
 
-            {/* Закрыть доступ */}
             <button
               onClick={handleCloseAccess}
               className="w-full py-3 bg-red-500/20 text-red-400 border border-red-500/30 rounded-lg font-medium hover:bg-red-500/30 transition flex items-center justify-center gap-2"
