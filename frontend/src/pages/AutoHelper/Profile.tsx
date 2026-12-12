@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../api/client';
 import {
   User, Trophy, Lock, BarChart3, Users, Gift, Puzzle,
-  Home, Ticket
+  Home, Car, Wrench, QrCode
 } from 'lucide-react';
 
 interface Achievement {
@@ -15,24 +15,18 @@ interface Achievement {
   unlockedAt: string | null;
 }
 
-interface Stats {
-  cars: number;
-  records: number;
-  mileageChecks: number;
-}
-
 interface MeUser {
   phone: string;
   registeredAt: string;
   rcbTariff: string;
   subscriptionPaid: boolean;
+  isAutoMaster?: boolean;
   referrals: { id: number; phone: string; createdAt: string }[];
 }
 
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
-// Хардкод ачивок Автохелпера (пока бэкенд не готов)
 const AUTO_ACHIEVEMENTS: Achievement[] = [
   { code: 'FIRST_CAR', title: 'Первый автомобиль', description: 'Добавлен 1-й авто', icon: '🚗', unlocked: false, unlockedAt: null },
   { code: 'FIRST_SERVICE', title: 'Первое ТО', description: 'Внесена 1-я сервисная запись', icon: '🔧', unlocked: false, unlockedAt: null },
@@ -45,7 +39,6 @@ const AUTO_ACHIEVEMENTS: Achievement[] = [
 export default function Profile() {
   const navigate = useNavigate();
   const [achievements] = useState<Achievement[]>(AUTO_ACHIEVEMENTS);
-  const [stats] = useState<Stats>({ cars: 0, records: 0, mileageChecks: 0 });
   const [me, setMe] = useState<MeUser | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -55,9 +48,6 @@ export default function Profile() {
     try {
       const meRes = await apiClient.get('/api/auth/me');
       if (meRes.data.success) setMe(meRes.data.user);
-      // TODO: когда бэкенд ачивок будет готов — заменить на запрос
-      // const achRes = await apiClient.get('/api/auto/achievements');
-      // if (achRes.data.success) { setAchievements(achRes.data.achievements); setStats(achRes.data.stats); }
     } catch (err) {
       console.error('Ошибка загрузки профиля:', err);
     } finally {
@@ -88,6 +78,23 @@ export default function Profile() {
           Достижений открыто: {unlockedCount} из {achievements.length}
         </p>
       </div>
+
+      {/* 🆕 Кнопка сканера для мастера СТО */}
+      {me?.isAutoMaster && (
+        <div className="glass rounded-xl p-6 border border-white/5">
+          <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
+            <Wrench className="w-5 h-5 text-orange-400" />
+            Мастер СТО
+          </h3>
+          <button
+            onClick={() => navigate('/auto/scanner')}
+            className="w-full py-3 bg-gradient-to-r from-orange-600 to-red-600 text-white rounded-xl font-medium hover:shadow-lg transition flex items-center justify-center gap-2"
+          >
+            <QrCode className="w-5 h-5" />
+            Сканировать QR-код клиента
+          </button>
+        </div>
+      )}
 
       {/* Ачивки */}
       <div className="glass rounded-xl p-6 border border-white/5">
@@ -123,15 +130,15 @@ export default function Profile() {
         <div className="space-y-2 text-sm">
           <div className="flex justify-between">
             <span className="text-slate-400">Автомобилей добавлено:</span>
-            <span className="text-white font-mono">{stats.cars}</span>
+            <span className="text-white font-mono">0</span>
           </div>
           <div className="flex justify-between">
             <span className="text-slate-400">Записей в журнале:</span>
-            <span className="text-white font-mono">{stats.records}</span>
+            <span className="text-white font-mono">0</span>
           </div>
           <div className="flex justify-between">
             <span className="text-slate-400">Проверок пробега:</span>
-            <span className="text-white font-mono">{stats.mileageChecks}</span>
+            <span className="text-white font-mono">0</span>
           </div>
         </div>
       </div>
@@ -183,11 +190,11 @@ export default function Profile() {
             <div className="text-sm text-white font-medium">Домовой</div>
           </button>
           <button
-            onClick={() => navigate('/events')}
+            onClick={() => navigate('/tickets')}
             className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-neon-cyan/30 transition text-center"
           >
-            <Ticket className="w-6 h-6 text-cyan-400 mx-auto mb-1" />
-            <div className="text-sm text-white font-medium">Афиша</div>
+            <Car className="w-6 h-6 text-cyan-400 mx-auto mb-1" />
+            <div className="text-sm text-white font-medium">Билеты</div>
           </button>
         </div>
       </div>

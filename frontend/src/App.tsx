@@ -25,9 +25,11 @@ import Rcb from './pages/Rcb';
 import ProtectedRoute from './components/ProtectedRoute';
 import ReferralCapture from './components/ReferralCapture';
 import { ModuleLayout } from './components/layout/ModuleLayout';
-import EventsManager from './pages/EventsManager';
+import EventsManager from './pages/Tickets/EventsManager';
 import Support from './pages/Support';
 import TicketsSettings from './pages/Tickets/Settings';
+import AutoScanner from './pages/AutoHelper/Scanner';
+import TicketsScanner from './pages/Tickets/Scanner';
 
 const HomeRouter = () => {
   const token = localStorage.getItem('token');
@@ -99,6 +101,7 @@ function App() {
             }
           />
           <Route path="/tickets/settings" element={<TicketsSettings />} />
+          <Route path="/tickets/scanner" element={<TicketsScanner />} />
           <Route path="/events" element={<Navigate to="/tickets/events" replace />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/support" element={<Support />} />
@@ -110,6 +113,7 @@ function App() {
           <Route path="/admin/housing" element={<AdminHousing />} />
           <Route path="/admin/tutor" element={<AdminTutor />} />
           <Route path="/scanner" element={<Scanner />} />
+          <Route path="/auto/scanner" element={<AutoScanner />} />
         </Route>
       </Routes>
     </BrowserRouter>

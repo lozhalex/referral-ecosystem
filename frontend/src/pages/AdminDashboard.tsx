@@ -18,6 +18,8 @@ interface User {
   housingMasterStatus?: string | null;
   mastersCount?: number;
   controllerCount?: number;
+  eventOrganizerStatus?: string | null;  // 🆕
+  tutorProfileStatus?: string | null;    // 🆕
 }
 
 interface UserDetail extends User {
@@ -101,8 +103,10 @@ function ModuleRoles({ user }: { user: User }) {
   }
   const badges: { label: string; cls: string }[] = [];
   if (user.housingMasterStatus === 'approved') badges.push({ label: 'Мастер жилья', cls: 'bg-cyan-500/20 text-cyan-300' });
-  if ((user.mastersCount ?? 0) > 0) badges.push({ label: 'Мастер авто', cls: 'bg-orange-500/20 text-orange-300' });
+  if ((user.mastersCount ?? 0) > 0) badges.push({ label: 'Мастер СТО', cls: 'bg-orange-500/20 text-orange-300' });
   if ((user.controllerCount ?? 0) > 0) badges.push({ label: 'Контролёр', cls: 'bg-purple-500/20 text-purple-300' });
+  if (user.eventOrganizerStatus === 'approved') badges.push({ label: 'Организатор', cls: 'bg-pink-500/20 text-pink-300' });  // 🆕
+  if (user.tutorProfileStatus === 'approved') badges.push({ label: 'Репетитор', cls: 'bg-emerald-500/20 text-emerald-300' });  // 🆕
   if (user.rcbTariff === 'smart') badges.push({ label: 'СМАРТ', cls: 'bg-green-500/20 text-green-300' });
   if (badges.length === 0) return <span className="text-gray-600">—</span>;
   return (

@@ -45,21 +45,23 @@ export default function MyTickets() {
     return <span className={`text-xs px-2 py-1 rounded-full ${c.bg} ${c.text}`}>{c.label}</span>;
   };
 
-  // 🆕 Фильтрация на лету: просроченные ACTIVE уходят в «Использованные», «Отменённые» = CANCELLED
+  // 🆕 Исправленная фильтрация по ТЗ
   const isActiveTicket = (t: Ticket) => t.status === 'ACTIVE' && !t.isExpired;
-  const isUsedTicket = (t: Ticket) => t.status === 'USED' || !!t.isExpired;
-  const isCancelledTicket = (t: Ticket) => t.status === 'CANCELLED';
+  const isUsedTicket = (t: Ticket) => t.status === 'USED';
+  const isExpiredTicket = (t: Ticket) => t.status === 'EXPIRED' || t.isExpired;
 
   let filtered = tickets.filter(t =>
-    filter === 'ACTIVE' ? isActiveTicket(t) : filter === 'USED' ? isUsedTicket(t) : isCancelledTicket(t)
+    filter === 'ACTIVE' ? isActiveTicket(t) : filter === 'USED' ? isUsedTicket(t) : isExpiredTicket(t)
   );
+
   if (filter === 'USED') {
     filtered = [...filtered].sort((a, b) => new Date(b.event.eventDate).getTime() - new Date(a.event.eventDate).getTime());
   }
+
   const counts = {
     ACTIVE: tickets.filter(isActiveTicket).length,
     USED: tickets.filter(isUsedTicket).length,
-    EXPIRED: tickets.filter(isCancelledTicket).length,
+    EXPIRED: tickets.filter(isExpiredTicket).length,
   };
 
   if (loading) {
@@ -71,7 +73,7 @@ export default function MyTickets() {
       {/* Переключатель статусов */}
       <div className="flex gap-2 bg-slate-900 border border-white/10 rounded-xl p-1">
         {(['ACTIVE', 'USED', 'EXPIRED'] as StatusFilter[]).map((s) => {
-          const labels = { ACTIVE: 'Активные', USED: 'Использованные', EXPIRED: 'Отменённые' };
+          const labels = { ACTIVE: 'Активные', USED: 'Использованные', EXPIRED: 'Истёкшие' };
           const isActive = filter === s;
           return (
             <button

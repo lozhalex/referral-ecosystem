@@ -650,8 +650,9 @@ router.post('/service-access/qr/validate', async (req: any, res: Response) => {
   try {
     const { token } = req.body;
     if (!token) return res.status(400).json({ success: false, message: 'Не указан токен' });
-    if (req.user.role !== 'service_master') {
-      return res.status(403).json({ success: false, message: 'Доступ запрещён: требуется роль сервисмена' });
+    const master = await prisma.master.findFirst({ where: { userId: req.user.userId } });
+    if (!master) {
+      return res.status(403).json({ success: false, message: 'Доступ запрещён: требуется роль мастера СТО' });
     }
     const qr = await prisma.serviceAccessQR.findUnique({
       where: { token },
@@ -682,8 +683,9 @@ router.post('/service-access/qr/record', async (req: any, res: Response) => {
   try {
     const { token, date, category, work, cost, comment } = req.body;
     if (!token) return res.status(400).json({ success: false, message: 'Не указан токен' });
-    if (req.user.role !== 'service_master') {
-      return res.status(403).json({ success: false, message: 'Доступ запрещён' });
+    const master = await prisma.master.findFirst({ where: { userId: req.user.userId } });
+    if (!master) {
+      return res.status(403).json({ success: false, message: 'Доступ запрещён: требуется роль мастера СТО' });
     }
     const qr = await prisma.serviceAccessQR.findUnique({
       where: { token },

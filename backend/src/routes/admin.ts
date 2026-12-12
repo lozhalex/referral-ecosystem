@@ -57,7 +57,9 @@ router.get('/users', requireAdmin, async (req: Request, res: Response) => {
         _count: { select: { referrals: true } },
         housingMasterProfile: { select: { status: true } },
         masters: { select: { id: true } },
-        eventsAsController: { select: { id: true } }
+        eventsAsController: { select: { id: true } },
+        eventOrganizer: { select: { status: true } },  // 🆕
+        tutorProfile: { select: { status: true } }     // 🆕
       },
       orderBy: { createdAt: 'desc' },
       take: 100
@@ -74,7 +76,9 @@ router.get('/users', requireAdmin, async (req: Request, res: Response) => {
       createdAt: u.createdAt,
       housingMasterStatus: u.housingMasterProfile?.status ?? null,
       mastersCount: u.masters.length,
-      controllerCount: u.eventsAsController.length
+      controllerCount: u.eventsAsController.length,
+      eventOrganizerStatus: u.eventOrganizer?.status ?? null,  // 🆕
+      tutorProfileStatus: u.tutorProfile?.status ?? null       // 🆕
     }));
     res.json({ success: true, users: result });
   } catch (err) {

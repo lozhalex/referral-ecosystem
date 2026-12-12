@@ -4,6 +4,7 @@ import { authenticateToken } from '../middleware/authenticateToken';
 import { requireAdmin } from '../middleware/requireAdmin';
 import { randomUUID } from 'crypto';
 import { sendPushToUser } from '../utils/pushSender';
+import { checkAndUnlockAchievements } from '../utils/achievements';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -17,7 +18,6 @@ router.post('/', authenticateToken, async (req: Request, res: Response) => {
     if (typeof bonusAmount !== 'number' || bonusAmount < 0) {
       return res.status(400).json({ success: false, message: 'Некорректная сумма бонусов' });
     }
-
     const event = await prisma.event.findUnique({ 
       where: { id: eventId },
       include: { _count: { select: { tickets: true } } }
@@ -25,37 +25,30 @@ router.post('/', authenticateToken, async (req: Request, res: Response) => {
     if (!event || !event.isActive) {
       return res.status(404).json({ success: false, message: 'Мероприятие не найдено или не активно' });
     }
-
-    // Проверка лимита мест
     if (event.maxTickets !== null && event.maxTickets !== undefined && event.maxTickets > 0) {
       if (event._count.tickets >= event.maxTickets) {
         return res.status(400).json({ success: false, message: 'Места закончились' });
       }
     }
-
-    const ticketPrice = event.price;
+    const ticketPrice = event.cashbackAmount;
     if (bonusAmount > ticketPrice) {
       return res.status(400).json({ success: false, message: 'Сумма бонусов не может превышать стоимость билета' });
     }
     const realMoneyAmount = ticketPrice - bonusAmount;
     const referrerBonusAmount = Math.round(event.referrerBonus * (realMoneyAmount / ticketPrice));
-
     const result = await prisma.$transaction(async (tx) => {
       const existingTicket = await tx.ticket.findUnique({
         where: { userId_eventId: { userId, eventId } }
       });
       if (existingTicket) throw new Error('У вас уже есть билет на это мероприятие');
-
       let wallet = await tx.wallet.findUnique({ where: { userId } });
       if (!wallet) wallet = await tx.wallet.create({ data: { userId, balance: 0 } });
-
       if (bonusAmount > 0) {
         const updatedWallet = await tx.wallet.update({
           where: { userId, balance: { gte: bonusAmount } },
           data: { balance: { decrement: bonusAmount } }
         });
         if (!updatedWallet) throw new Error('Недостаточно бонусов на балансе');
-        
         await tx.transaction.create({
           data: {
             walletId: wallet.id, amount: -bonusAmount, type: 'TICKET_PURCHASE',
@@ -65,11 +58,9 @@ router.post('/', authenticateToken, async (req: Request, res: Response) => {
           }
         });
       }
-
       const ticket = await tx.ticket.create({
         data: { userId, eventId, qrCode: randomUUID(), status: 'ACTIVE' }
       });
-
       const buyer = await tx.user.findUnique({ where: { id: userId }, select: { referredById: true } });
       if (buyer?.referredById && referrerBonusAmount > 0) {
         const referrerWallet = await tx.wallet.findUnique({ where: { userId: buyer.referredById } });
@@ -92,13 +83,18 @@ router.post('/', authenticateToken, async (req: Request, res: Response) => {
       }
       return ticket;
     });
-
-    // 🆕 Push-уведомление о полученном билете
     await sendPushToUser(userId, 'Билеты', 'Вы получили билет на мероприятие: ' + event.title);
-
+    
+    // 🆕 Проверка и разблокировка ачивок
+    const unlocked = await checkAndUnlockAchievements(userId, 'ticket_purchased');
+    if (unlocked.length > 0) {
+      console.log(`🏆 Ачивки разблокированы:`, unlocked.map(a => a.title).join(', '));
+    }
+    
     res.json({
       success: true, message: 'Билет успешно приобретен', ticket: result,
-      details: { ticketPrice, paidWithBonuses: bonusAmount, realMoneyCharged: realMoneyAmount, referrerBonusAccrued: referrerBonusAmount }
+      details: { ticketPrice, paidWithBonuses: bonusAmount, realMoneyCharged: realMoneyAmount, referrerBonusAccrued: referrerBonusAmount },
+      unlockedAchievements: unlocked
     });
   } catch (err: any) {
     console.error('Ticket purchase error:', err);
@@ -118,7 +114,6 @@ router.get('/my', authenticateToken, async (req: Request, res: Response) => {
       include: { event: { select: { id: true, title: true, eventDate: true, location: true, price: true } } },
       orderBy: { createdAt: 'desc' }
     });
-    // 🆕 Фильтрация просроченных на лету: ACTIVE с прошедшей датой → isExpired
     const now = new Date();
     const ticketsWithExpired = tickets.map(t => ({
       ...t,
@@ -131,7 +126,7 @@ router.get('/my', authenticateToken, async (req: Request, res: Response) => {
   }
 });
 
-// 🆕 GET /api/events/:eventId/tickets — список билетов мероприятия (admin)
+// GET /api/events/:eventId/tickets — список билетов мероприятия (admin)
 router.get('/events/:eventId/tickets', requireAdmin, async (req: Request, res: Response) => {
   try {
     const eventId = Number(req.params.eventId);
@@ -147,26 +142,18 @@ router.get('/events/:eventId/tickets', requireAdmin, async (req: Request, res: R
   }
 });
 
-// 🆕 DELETE /api/events/:eventId/tickets/:ticketId — удаление билета админом (возврат места)
+// DELETE /api/events/:eventId/tickets/:ticketId — удаление билета админом
 router.delete('/events/:eventId/tickets/:ticketId', requireAdmin, async (req: Request, res: Response) => {
   try {
     const ticketId = Number(req.params.ticketId);
     const eventId = Number(req.params.eventId);
-    
     await prisma.$transaction(async (tx) => {
       const ticket = await tx.ticket.findUnique({ where: { id: ticketId } });
-      if (!ticket || ticket.eventId !== eventId) {
-        throw new Error('Билет не найден');
-      }
+      if (!ticket || ticket.eventId !== eventId) throw new Error('Билет не найден');
       await tx.ticket.delete({ where: { id: ticketId } });
-      
-      // Возвращаем место, если был лимит
       const event = await tx.event.findUnique({ where: { id: eventId } });
       if (event && event.maxTickets !== null && event.maxTickets !== undefined && event.maxTickets >= 0) {
-        await tx.event.update({
-          where: { id: eventId },
-          data: { maxTickets: { increment: 1 } }
-        });
+        await tx.event.update({ where: { id: eventId }, data: { maxTickets: { increment: 1 } } });
       }
     });
     res.json({ success: true, message: 'Билет удален, место освобождено' });
@@ -176,7 +163,7 @@ router.delete('/events/:eventId/tickets/:ticketId', requireAdmin, async (req: Re
   }
 });
 
-// 🆕 GET /api/events/:eventId/tickets/export — экспорт в CSV (admin)
+// GET /api/events/:eventId/tickets/export — экспорт в CSV (admin)
 router.get('/events/:eventId/tickets/export', requireAdmin, async (req: Request, res: Response) => {
   try {
     const eventId = Number(req.params.eventId);
@@ -185,24 +172,90 @@ router.get('/events/:eventId/tickets/export', requireAdmin, async (req: Request,
       include: { user: { select: { phone: true } } },
       orderBy: { createdAt: 'desc' }
     });
-    
     const csvRows = [['ID', 'Телефон', 'Статус', 'Дата получения', 'Дата использования']];
     tickets.forEach(t => {
       csvRows.push([
-        t.id.toString(),
-        t.user.phone,
-        t.status,
-        t.createdAt.toISOString(),
-        t.scannedAt ? t.scannedAt.toISOString() : ''
+        t.id.toString(), t.user.phone, t.status,
+        t.createdAt.toISOString(), t.scannedAt ? t.scannedAt.toISOString() : ''
       ]);
     });
-    
     const csvContent = csvRows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename=tickets_event_${eventId}.csv`);
     res.send('\uFEFF' + csvContent);
   } catch (err) {
     console.error('Tickets export error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+// ==========================================
+// НАСТРОЙКИ МОДУЛЯ БИЛЕТЫ
+// ==========================================
+
+router.get('/settings', authenticateToken, async (req: any, res: Response) => {
+  try {
+    const settings = await prisma.userTicketsSettings.findUnique({ where: { userId: req.user.userId } });
+    res.json({ success: true, settings: settings || { pushEnabled: true, cityId: null } });
+  } catch (err) {
+    console.error('Tickets settings get error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+router.put('/settings', authenticateToken, async (req: any, res: Response) => {
+  try {
+    const { pushEnabled, cityId } = req.body;
+    await prisma.userTicketsSettings.upsert({
+      where: { userId: req.user.userId },
+      update: {
+        pushEnabled: typeof pushEnabled === 'boolean' ? pushEnabled : true,
+        cityId: cityId ? Number(cityId) : null
+      },
+      create: {
+        userId: req.user.userId,
+        pushEnabled: typeof pushEnabled === 'boolean' ? pushEnabled : true,
+        cityId: cityId ? Number(cityId) : null
+      }
+    });
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Tickets settings save error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+// ==========================================
+// АЧИВКИ МОДУЛЯ БИЛЕТЫ
+// ==========================================
+router.get('/achievements', authenticateToken, async (req: any, res: Response) => {
+  try {
+    const userId = req.user.userId;
+
+    // 🆕 Пересчёт счётчиковых ачивок по факту данных в БД
+    // (покупка могла произойти до подключения хелпера)
+    await checkAndUnlockAchievements(userId, 'sync');
+
+    const allAchievements = await prisma.achievement.findMany({
+      where: { module: 'tickets' },
+      orderBy: { id: 'asc' },
+    });
+    const unlocked = await prisma.userAchievement.findMany({
+      where: { userId },
+      select: { achievementId: true, unlockedAt: true },
+    });
+    const unlockedMap = new Map(unlocked.map(u => [u.achievementId, u.unlockedAt]));
+    const result = allAchievements.map(a => ({
+      code: a.code,
+      title: a.title,
+      description: a.description,
+      icon: a.icon,
+      unlocked: unlockedMap.has(a.id),
+      unlockedAt: unlockedMap.get(a.id) ?? null,
+    }));
+    res.json({ success: true, achievements: result });
+  } catch (err) {
+    console.error('Tickets achievements error:', err);
     res.status(500).json({ success: false, message: 'Ошибка сервера' });
   }
 });

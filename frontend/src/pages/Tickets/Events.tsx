@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../api/client';
 import ShareModal from '../../components/ShareModal';
 import {
-  Ticket, MapPin, Calendar, XCircle, Coins, Gift, X
+  Ticket, MapPin, Calendar, XCircle, Coins, Gift, X, Wallet
 } from 'lucide-react';
 
 interface Event {
@@ -29,6 +29,11 @@ export default function Events() {
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
   const [showShareModal, setShowShareModal] = useState(false);
 
+  // 🆕 Состояния для бонусов
+  const [balance, setBalance] = useState(0);
+  const [bonusAmount, setBonusAmount] = useState(0);
+  const [bonusError, setBonusError] = useState('');
+
   const userPhone = (() => {
     try {
       const user = JSON.parse(localStorage.getItem('user') || '{}');
@@ -40,6 +45,7 @@ export default function Events() {
 
   useEffect(() => {
     loadEvents();
+    loadBalance();
   }, []);
 
   const loadEvents = async () => {
@@ -60,14 +66,79 @@ export default function Events() {
     }
   };
 
+  // 🆕 Загрузка баланса
+  const loadBalance = async () => {
+    try {
+      const meRes = await apiClient.get('/api/auth/me');
+      if (meRes.data.success && meRes.data.user.wallet) {
+        setBalance(meRes.data.user.wallet.balance || 0);
+      }
+    } catch (err) {
+      console.error('Ошибка загрузки баланса:', err);
+    }
+  };
+
+  // 🆕 Сброс бонусов при закрытии модалки
+  const closeEventModal = () => {
+    setSelectedEvent(null);
+    setBonusAmount(0);
+    setBonusError('');
+  };
+
+  // 🆕 Максимум бонусов
+  const handleMaxBonus = () => {
+    if (!selectedEvent) return;
+    const max = Math.min(balance, selectedEvent.cashbackAmount);
+    setBonusAmount(max);
+    setBonusError('');
+  };
+
+  // 🆕 Валидация бонусов
+  const validateBonus = (value: number): boolean => {
+    if (!selectedEvent) return false;
+    if (value < 0) {
+      setBonusError('Сумма не может быть отрицательной');
+      return false;
+    }
+    if (value > balance) {
+      setBonusError('Недостаточно бонусов на балансе');
+      return false;
+    }
+    if (value > selectedEvent.cashbackAmount) {
+      setBonusError(`Нельзя оплатить бонусами больше стоимости билета (${selectedEvent.cashbackAmount} ₽)`);
+      return false;
+    }
+    setBonusError('');
+    return true;
+  };
+
+  const handleBonusChange = (value: string) => {
+    const num = Number(value);
+    if (value === '') {
+      setBonusAmount(0);
+      setBonusError('');
+      return;
+    }
+    if (isNaN(num)) return;
+    setBonusAmount(num);
+    validateBonus(num);
+  };
+
   const handleGetTicket = async (eventId: number) => {
+    if (bonusError) {
+      setError('Исправьте ошибку в поле бонусов');
+      return;
+    }
     setGettingTicket(eventId);
     setError('');
     try {
-      const response = await apiClient.post('/api/tickets', { eventId });
+      const response = await apiClient.post('/api/tickets', {
+        eventId,
+        bonusAmount: bonusAmount || 0
+      });
       if (response.data.success) {
         alert('Билет успешно получен!');
-        setSelectedEvent(null);
+        closeEventModal();
         navigate('/tickets');
       }
     } catch (err: any) {
@@ -97,7 +168,6 @@ export default function Events() {
 
   return (
     <div className="min-h-screen bg-slate-950">
-      {/* Контент — без вкладок, навигация через BottomNav */}
       <div className="max-w-6xl mx-auto px-4 py-8">
         {error && (
           <div className="bg-red-500/10 border border-red-500/30 text-red-400 px-4 py-3 rounded-lg mb-6 flex justify-between">
@@ -107,6 +177,7 @@ export default function Events() {
             </button>
           </div>
         )}
+
         {events.length === 0 ? (
           <div className="text-center py-12">
             <p className="text-gray-400 text-lg mb-4">Пока нет доступных мероприятий</p>
@@ -128,9 +199,7 @@ export default function Events() {
                 <div
                   key={event.id}
                   onClick={() => !isSoldOut && setSelectedEvent(event)}
-                  className={`bg-slate-900 border border-white/10 rounded-xl overflow-hidden transition-all group flex flex-col relative ${
-                    isSoldOut ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer hover:border-cyan-500/30'
-                  }`}
+                  className={`bg-slate-900 border border-white/10 rounded-xl overflow-hidden transition-all group flex flex-col relative ${isSoldOut ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer hover:border-cyan-500/30'}`}
                 >
                   {isSoldOut && (
                     <div className="absolute top-2 left-2 z-10 px-2 py-1 bg-red-500/80 text-white text-xs font-bold rounded-lg border border-red-400/50">
@@ -150,9 +219,7 @@ export default function Events() {
                       />
                     ) : null}
                     <div
-                      className={`absolute inset-0 flex items-center justify-center bg-gradient-to-br from-purple-600 to-cyan-600 ${
-                        event.posterUrl ? 'hidden' : ''
-                      }`}
+                      className={`absolute inset-0 flex items-center justify-center bg-gradient-to-br from-purple-600 to-cyan-600 ${event.posterUrl ? 'hidden' : ''}`}
                     >
                       <span className="text-white font-bold text-center px-2 text-sm">{event.title}</span>
                     </div>
@@ -200,7 +267,7 @@ export default function Events() {
       {selectedEvent && (
         <div
           className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4"
-          onClick={() => setSelectedEvent(null)}
+          onClick={closeEventModal}
         >
           <div
             className="bg-slate-900 border border-white/10 rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto overflow-x-hidden"
@@ -219,14 +286,12 @@ export default function Events() {
                 />
               ) : null}
               <div
-                className={`absolute inset-0 flex items-center justify-center bg-gradient-to-br from-purple-600 to-cyan-600 ${
-                  selectedEvent.posterUrl ? 'hidden' : ''
-                }`}
+                className={`absolute inset-0 flex items-center justify-center bg-gradient-to-br from-purple-600 to-cyan-600 ${selectedEvent.posterUrl ? 'hidden' : ''}`}
               >
                 <span className="text-white font-bold text-center px-4">{selectedEvent.title}</span>
               </div>
               <button
-                onClick={() => setSelectedEvent(null)}
+                onClick={closeEventModal}
                 className="absolute top-3 right-3 p-2 bg-black/50 text-white rounded-full hover:bg-black/70 transition"
               >
                 <X className="w-4 h-4" />
@@ -247,14 +312,8 @@ export default function Events() {
                 </p>
               </div>
               {selectedEvent.maxTickets !== null && selectedEvent.maxTickets !== undefined && selectedEvent.maxTickets > 0 && (
-                <div className={`p-3 rounded-lg border ${
-                  selectedEvent.ticketsCount >= selectedEvent.maxTickets
-                    ? 'bg-red-500/10 border-red-500/30'
-                    : 'bg-cyan-500/10 border-cyan-500/30'
-                }`}>
-                  <p className={`text-sm font-medium flex items-center gap-2 ${
-                    selectedEvent.ticketsCount >= selectedEvent.maxTickets ? 'text-red-400' : 'text-cyan-400'
-                  }`}>
+                <div className={`p-3 rounded-lg border ${selectedEvent.ticketsCount >= selectedEvent.maxTickets ? 'bg-red-500/10 border-red-500/30' : 'bg-cyan-500/10 border-cyan-500/30'}`}>
+                  <p className={`text-sm font-medium flex items-center gap-2 ${selectedEvent.ticketsCount >= selectedEvent.maxTickets ? 'text-red-400' : 'text-cyan-400'}`}>
                     {selectedEvent.ticketsCount >= selectedEvent.maxTickets ? (
                       <>
                         <XCircle className="w-4 h-4" />
@@ -300,6 +359,56 @@ export default function Events() {
                   <span className="font-bold text-cyan-400">{selectedEvent.referrerBonus} ₽</span>
                 </div>
               </div>
+
+              {/* 🆕 Блок оплаты бонусами */}
+              {!selectedEvent.isFree && (
+                <div className="bg-slate-800/50 border border-white/10 rounded-lg p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Wallet className="w-4 h-4 text-purple-400" />
+                      <span className="text-sm text-gray-400">Ваш баланс бонусов:</span>
+                    </div>
+                    <span className="font-bold text-purple-400">{balance} ₽</span>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-400 mb-1">
+                      Оплатить бонусами (макс. {Math.min(balance, selectedEvent.cashbackAmount)} ₽)
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="number"
+                        min="0"
+                        max={Math.min(balance, selectedEvent.cashbackAmount)}
+                        value={bonusAmount || ''}
+                        onChange={(e) => handleBonusChange(e.target.value)}
+                        placeholder="0"
+                        className="flex-1 px-3 py-2 bg-slate-900/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-purple-500/50 outline-none"
+                      />
+                      <button
+                        onClick={handleMaxBonus}
+                        disabled={balance === 0}
+                        className="px-4 py-2 bg-purple-600/20 text-purple-300 border border-purple-500/30 rounded-lg hover:bg-purple-600/30 transition text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        Максимум
+                      </button>
+                    </div>
+                    {bonusError && (
+                      <p className="text-xs text-red-400 mt-1">{bonusError}</p>
+                    )}
+                  </div>
+                  <div className="pt-2 border-t border-white/10 space-y-1">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-400">Спишется с баланса:</span>
+                      <span className="text-purple-400 font-mono">{bonusAmount} ₽</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-400">К оплате деньгами:</span>
+                      <span className="text-green-400 font-mono font-bold">{selectedEvent.cashbackAmount - bonusAmount} ₽</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {selectedEvent.maxTickets !== null && selectedEvent.maxTickets !== undefined && selectedEvent.maxTickets > 0 && selectedEvent.ticketsCount >= selectedEvent.maxTickets ? (
                 <button
                   disabled
@@ -312,11 +421,7 @@ export default function Events() {
                 <button
                   onClick={() => handleGetTicket(selectedEvent.id)}
                   disabled={gettingTicket === selectedEvent.id}
-                  className={`w-full py-3 rounded-lg font-semibold transition flex items-center justify-center gap-2 ${
-                    gettingTicket === selectedEvent.id
-                      ? 'bg-slate-700 text-gray-500 cursor-not-allowed border border-white/10'
-                      : 'bg-gradient-to-r from-purple-600 to-cyan-600 text-white hover:shadow-lg hover:shadow-purple-500/25'
-                  }`}
+                  className={`w-full py-3 rounded-lg font-semibold transition flex items-center justify-center gap-2 ${gettingTicket === selectedEvent.id ? 'bg-slate-700 text-gray-500 cursor-not-allowed border border-white/10' : 'bg-gradient-to-r from-purple-600 to-cyan-600 text-white hover:shadow-lg hover:shadow-purple-500/25'}`}
                 >
                   {gettingTicket === selectedEvent.id ? 'Получение...' : 'Получить билет'}
                 </button>

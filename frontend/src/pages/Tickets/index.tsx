@@ -31,7 +31,7 @@ export default function Tickets() {
       case 'profile':
         return <Profile />;
       case 'settings':
-        return <Profile />;
+        return <Settings />;
       default:
         return <Dashboard onNavigate={(path: string) => navigate(path)} />;
     }

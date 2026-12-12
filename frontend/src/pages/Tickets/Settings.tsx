@@ -1,95 +1,144 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { apiClient } from '../../api/client';
+import { Bell, MapPin, Save, ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Bell, MapPin, CheckCircle2 } from 'lucide-react';
+
+
+interface City {
+  id: number;
+  name: string;
+}
+
+interface Settings {
+  pushEnabled: boolean;
+  cityId: number | null;
+}
 
 export default function Settings() {
   const navigate = useNavigate();
-  const [pushEnabled, setPushEnabled] = useState(false);
-  const [city, setCity] = useState('');
-  const [saved, setSaved] = useState(false);
+  const [settings, setSettings] = useState<Settings>({ pushEnabled: true, cityId: null });
+  const [cities, setCities] = useState<City[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [success, setSuccess] = useState('');
+  const [error, setError] = useState('');
 
-  const handleSave = () => {
-    // TODO: отправить настройки на бэкенд
-    // await apiClient.put('/api/tickets/settings', { pushEnabled, city });
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadData = async () => {
+    try {
+      const [settingsRes, citiesRes] = await Promise.all([
+        apiClient.get('/api/tickets/settings'),
+        apiClient.get('/api/cities')
+      ]);
+      if (settingsRes.data.success) setSettings(settingsRes.data.settings);
+      if (citiesRes.data.success) setCities(citiesRes.data.cities);
+    } catch (err) {
+      setError('Не удалось загрузить настройки');
+    } finally {
+      setLoading(false);
+    }
   };
 
+  const handleSave = async () => {
+    setSaving(true);
+    setError('');
+    setSuccess('');
+    try {
+      const res = await apiClient.put('/api/tickets/settings', settings);
+      if (res.data.success) {
+        setSuccess('✅ Настройки сохранены');
+        setTimeout(() => setSuccess(''), 3000);
+      }
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Ошибка сохранения');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return <div className="text-center text-slate-400 py-8">Загрузка...</div>;
+  }
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <button
-          onClick={() => navigate('/tickets')}
-          className="w-9 h-9 flex items-center justify-center rounded-xl bg-white/5 border border-white/10 text-gray-300 hover:text-white transition"
-        >
-          <ArrowLeft className="w-4 h-4" />
-        </button>
-        <h2 className="text-xl font-bold text-white">Настройки Билетов</h2>
-      </div>
-
-      {/* Push-уведомления */}
-      <div className="bg-slate-900 border border-white/10 rounded-xl p-5">
-        <div className="flex items-start gap-3">
-          <Bell className="w-5 h-5 text-cyan-400 mt-0.5" />
-          <div className="flex-1">
-            <h3 className="font-bold text-white mb-1">Push-уведомления о новых мероприятиях</h3>
-            <p className="text-sm text-gray-400 mb-3">
-              Получайте уведомления, когда появляются новые события в вашем городе.
-            </p>
-            <button
-              onClick={() => setPushEnabled(!pushEnabled)}
-              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                pushEnabled ? 'bg-green-600' : 'bg-slate-700'
-              }`}
-            >
-              <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                pushEnabled ? 'translate-x-6' : 'translate-x-1'
-              }`} />
-            </button>
-            <span className="ml-2 text-sm text-gray-300">
-              {pushEnabled ? '✅ Включены' : '⚪ Выключены'}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Фильтр по городу */}
-      <div className="bg-slate-900 border border-white/10 rounded-xl p-5">
-        <div className="flex items-start gap-3">
-          <MapPin className="w-5 h-5 text-purple-400 mt-0.5" />
-          <div className="flex-1">
-            <h3 className="font-bold text-white mb-1">Мой город</h3>
-            <p className="text-sm text-gray-400 mb-3">
-              Показывать только мероприятия в этом городе.
-            </p>
-            <input
-              type="text"
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-              placeholder="Например: Казань"
-              className="w-full px-3 py-2.5 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 focus:border-cyan-500 outline-none"
-            />
-          </div>
-        </div>
-      </div>
-
+    <div>
       <button
-        onClick={handleSave}
-        className="w-full py-3 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-xl font-medium hover:shadow-lg transition flex items-center justify-center gap-2"
+        onClick={() => navigate('/tickets')}
+        className="flex items-center gap-2 text-gray-400 hover:text-white mb-6 transition"
       >
-        {saved ? (
-          <>
-            <CheckCircle2 className="w-5 h-5" />
-            Сохранено
-          </>
-        ) : (
-          'Сохранить настройки'
-        )}
+        <ArrowLeft className="w-4 h-4" />
+        Назад
       </button>
 
-      <p className="text-xs text-gray-500 text-center">
-        ⚠️ Настройки пока не сохраняются на сервере — это заглушка.
-      </p>
+    <div className="space-y-6">
+      {/* Уведомления */}
+      <div className="glass rounded-xl p-6 border border-white/5">
+        <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
+          <Bell className="w-5 h-5 text-cyan-400" />
+          Уведомления
+        </h3>
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm text-gray-300">Push-уведомления о новых мероприятиях</p>
+            <p className="text-xs text-gray-500 mt-1">Получать уведомления о мероприятиях в вашем городе</p>
+          </div>
+          <label className="relative inline-flex items-center cursor-pointer">
+            <input
+              type="checkbox"
+              checked={settings.pushEnabled}
+              onChange={(e) => setSettings({ ...settings, pushEnabled: e.target.checked })}
+              className="sr-only peer"
+            />
+            <div className="w-11 h-6 bg-gray-700 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-cyan-500/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-600"></div>
+          </label>
+        </div>
+      </div>
+</div>
+      {/* Город */}
+      <div className="glass rounded-xl p-6 border border-white/5">
+        <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
+          <MapPin className="w-5 h-5 text-purple-400" />
+          Мой город
+        </h3>
+        <select
+          value={settings.cityId || ''}
+          onChange={(e) => setSettings({ ...settings, cityId: e.target.value ? Number(e.target.value) : null })}
+          className="w-full px-4 py-2.5 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none"
+        >
+          <option value="">-- Выберите город --</option>
+          {cities.map(city => (
+            <option key={city.id} value={city.id}>{city.name}</option>
+          ))}
+        </select>
+        <p className="text-xs text-gray-500 mt-2">
+          Показывать только мероприятия в выбранном городе
+        </p>
+      </div>
+
+      {/* Сообщения */}
+      {error && (
+        <div className="bg-red-500/10 border border-red-500/30 text-red-400 px-4 py-3 rounded-lg">
+          {error}
+        </div>
+      )}
+      {success && (
+        <div className="bg-green-500/10 border border-green-500/30 text-green-400 px-4 py-3 rounded-lg">
+          {success}
+        </div>
+      )}
+
+      {/* Кнопка сохранения */}
+      <button
+        onClick={handleSave}
+        disabled={saving}
+        className="w-full py-3 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-xl font-medium hover:shadow-lg transition flex items-center justify-center gap-2 disabled:opacity-50"
+      >
+        <Save className="w-5 h-5" />
+        {saving ? 'Сохранение...' : 'Сохранить настройки'}
+      </button>
     </div>
   );
 }
