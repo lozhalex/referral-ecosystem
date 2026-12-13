@@ -24,30 +24,40 @@ interface MeUser {
   referrals: { id: number; phone: string; createdAt: string }[];
 }
 
+interface CarItem {
+  id: number;
+  isDeleted: boolean;
+}
+
+interface RecordItem {
+  id: number;
+}
+
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
-const AUTO_ACHIEVEMENTS: Achievement[] = [
-  { code: 'FIRST_CAR', title: 'Первый автомобиль', description: 'Добавлен 1-й авто', icon: '🚗', unlocked: false, unlockedAt: null },
-  { code: 'FIRST_SERVICE', title: 'Первое ТО', description: 'Внесена 1-я сервисная запись', icon: '🔧', unlocked: false, unlockedAt: null },
-  { code: 'CAR_LOVER', title: 'Автолюбитель', description: '3+ авто', icon: '🚙', unlocked: false, unlockedAt: null },
-  { code: 'SAFE_DRIVER', title: 'Безопасный водитель', description: 'ОСАГО продлено вовремя', icon: '✅', unlocked: false, unlockedAt: null },
-  { code: 'MILEAGE_MASTER', title: 'Мастер пробега', description: '10 проверок одометра', icon: '📏', unlocked: false, unlockedAt: null },
-  { code: 'EXPORT_GURU', title: 'Экспортёр', description: 'Выгрузил PDF для продажи', icon: '📄', unlocked: false, unlockedAt: null },
-];
-
 export default function Profile() {
   const navigate = useNavigate();
-  const [achievements] = useState<Achievement[]>(AUTO_ACHIEVEMENTS);
+  const [achievements, setAchievements] = useState<Achievement[]>([]);
   const [me, setMe] = useState<MeUser | null>(null);
+  const [cars, setCars] = useState<CarItem[]>([]);
+  const [records, setRecords] = useState<RecordItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => { load(); }, []);
 
   const load = async () => {
     try {
-      const meRes = await apiClient.get('/api/auth/me');
+      const [meRes, achRes, carsRes, recordsRes] = await Promise.all([
+        apiClient.get('/api/auth/me'),
+        apiClient.get('/api/auto/achievements'),
+        apiClient.get('/api/auto/cars'),
+        apiClient.get('/api/auto/journal'),
+      ]);
       if (meRes.data.success) setMe(meRes.data.user);
+      if (achRes.data.success) setAchievements(achRes.data.achievements);
+      if (carsRes.data.success) setCars(carsRes.data.cars || []);
+      if (recordsRes.data.success) setRecords(recordsRes.data.records || []);
     } catch (err) {
       console.error('Ошибка загрузки профиля:', err);
     } finally {
@@ -58,6 +68,10 @@ export default function Profile() {
   const unlockedCount = achievements.filter(a => a.unlocked).length;
   const rcbTariff = me?.rcbTariff || 'none';
   const referralCount = me?.referrals?.length ?? 0;
+
+  // 🆕 Статистика модуля
+  const carCount = cars.filter(c => !c.isDeleted).length;
+  const recordCount = records.length;
 
   if (loading) {
     return <div className="text-center text-slate-400 py-8">Загрузка...</div>;
@@ -79,7 +93,7 @@ export default function Profile() {
         </p>
       </div>
 
-      {/* 🆕 Кнопка сканера для мастера СТО */}
+      {/* Кнопка сканера для мастера СТО */}
       {me?.isAutoMaster && (
         <div className="glass rounded-xl p-6 border border-white/5">
           <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
@@ -102,23 +116,27 @@ export default function Profile() {
           <Trophy className="w-5 h-5 text-yellow-400" />
           Мои достижения
         </h3>
-        <div className="grid grid-cols-2 gap-3">
-          {achievements.map(ach => (
-            <div
-              key={ach.code}
-              className={`p-3 rounded-lg border flex flex-col items-center text-center transition ${
-                ach.unlocked ? 'bg-neon-cyan/10 border-neon-cyan/30' : 'bg-white/5 border-white/10 opacity-60'
-              }`}
-            >
-              <span className="text-2xl mb-1">{ach.unlocked ? ach.icon : <Lock className="w-6 h-6 text-slate-500" />}</span>
-              <span className="text-sm font-medium text-white">{ach.title}</span>
-              <span className="text-xs text-slate-400 mt-1">{ach.description}</span>
-              {ach.unlocked && ach.unlockedAt && (
-                <span className="text-[10px] text-neon-cyan mt-1">{formatDate(ach.unlockedAt)}</span>
-              )}
-            </div>
-          ))}
-        </div>
+        {achievements.length === 0 ? (
+          <p className="text-sm text-slate-500 text-center py-4">Ачивки не загружены</p>
+        ) : (
+          <div className="grid grid-cols-2 gap-3">
+            {achievements.map(ach => (
+              <div
+                key={ach.code}
+                className={`p-3 rounded-lg border flex flex-col items-center text-center transition ${
+                  ach.unlocked ? 'bg-neon-cyan/10 border-neon-cyan/30' : 'bg-white/5 border-white/10 opacity-60'
+                }`}
+              >
+                <span className="text-2xl mb-1">{ach.unlocked ? ach.icon : <Lock className="w-6 h-6 text-slate-500" />}</span>
+                <span className="text-sm font-medium text-white">{ach.title}</span>
+                <span className="text-xs text-slate-400 mt-1">{ach.description}</span>
+                {ach.unlocked && ach.unlockedAt && (
+                  <span className="text-[10px] text-neon-cyan mt-1">{formatDate(ach.unlockedAt)}</span>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Статистика модуля */}
@@ -130,15 +148,11 @@ export default function Profile() {
         <div className="space-y-2 text-sm">
           <div className="flex justify-between">
             <span className="text-slate-400">Автомобилей добавлено:</span>
-            <span className="text-white font-mono">0</span>
+            <span className="text-white font-mono">{carCount}</span>
           </div>
           <div className="flex justify-between">
             <span className="text-slate-400">Записей в журнале:</span>
-            <span className="text-white font-mono">0</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-slate-400">Проверок пробега:</span>
-            <span className="text-white font-mono">0</span>
+            <span className="text-white font-mono">{recordCount}</span>
           </div>
         </div>
       </div>

@@ -8,21 +8,22 @@ type Action =
   | 'event_created'
   | 'referral_discount_used'
   | 'free_ticket_obtained'
+  | 'car_added'
+  | 'service_record_added'
+  | 'master_record_added'
+  | 'photo_uploaded'
   | 'sync';
 
 /**
- * Проверяет условия ачивок module='tickets' и разблокирует выполненные.
- * Возвращает список только что разблокированных.
- *
- * action='sync' — пересчёт только счётчиковых ачивок (FIRST_TICKET, CULTURE_VULTURE, ORGANIZER).
- * Событийные ачивки (EARLY_ACCESS, SAVVY_BUYER, FREE_TICKET) при 'sync' НЕ разблокируются.
+ * Проверяет условия ачивок и разблокирует выполненные.
+ * action='sync' — пересчёт только счётчиковых ачивок.
  */
 export async function checkAndUnlockAchievements(
   userId: number,
   action: Action
 ): Promise<{ code: string; title: string }[]> {
   const allAchievements = await prisma.achievement.findMany({
-    where: { module: 'tickets' },
+    orderBy: { id: 'asc' },
   });
 
   const unlocked = await prisma.userAchievement.findMany({
@@ -38,31 +39,74 @@ export async function checkAndUnlockAchievements(
 
     let shouldUnlock = false;
 
-    switch (ach.code) {
-      case 'FIRST_TICKET': {
-        const count = await prisma.ticket.count({ where: { userId } });
-        shouldUnlock = count >= 1;
-        break;
+    // === МОДУЛЬ БИЛЕТЫ ===
+    if (ach.module === 'tickets') {
+      switch (ach.code) {
+        case 'FIRST_TICKET': {
+          const count = await prisma.ticket.count({ where: { userId } });
+          shouldUnlock = count >= 1;
+          break;
+        }
+        case 'CULTURE_VULTURE': {
+          const count = await prisma.ticket.count({ where: { userId } });
+          shouldUnlock = count >= 10;
+          break;
+        }
+        case 'ORGANIZER': {
+          const count = await prisma.event.count({ where: { organizerId: userId } });
+          shouldUnlock = count >= 1;
+          break;
+        }
+        case 'EARLY_ACCESS':
+          shouldUnlock = action === 'ticket_purchased';
+          break;
+        case 'SAVVY_BUYER':
+          shouldUnlock = action === 'referral_discount_used';
+          break;
+        case 'FREE_TICKET':
+          shouldUnlock = action === 'free_ticket_obtained';
+          break;
       }
-      case 'CULTURE_VULTURE': {
-        const count = await prisma.ticket.count({ where: { userId } });
-        shouldUnlock = count >= 10;
-        break;
+    }
+
+    // === МОДУЛЬ АВТО ===
+    if (ach.module === 'auto') {
+      switch (ach.code) {
+        case 'FIRST_CAR': {
+          const count = await prisma.car.count({ where: { userId, isDeleted: false } });
+          shouldUnlock = count >= 1;
+          break;
+        }
+        case 'GARAGE_MASTER': {
+          const count = await prisma.car.count({ where: { userId, isDeleted: false } });
+          shouldUnlock = count >= 3;
+          break;
+        }
+        case 'FIRST_SERVICE_RECORD': {
+          const count = await prisma.serviceRecord.count({ where: { userId } });
+          shouldUnlock = count >= 1;
+          break;
+        }
+        case 'SERVICE_DIARY': {
+          const count = await prisma.serviceRecord.count({ where: { userId } });
+          shouldUnlock = count >= 10;
+          break;
+        }
+        case 'MASTER_PRO': {
+          const count = await prisma.serviceRecord.count({
+            where: { authorId: userId, source: 'service_master' },
+          });
+          shouldUnlock = count >= 10;
+          break;
+        }
+        case 'PHOTO_EVIDENCE': {
+          const count = await prisma.servicePhoto.count({
+            where: { record: { userId } },
+          });
+          shouldUnlock = count >= 5;
+          break;
+        }
       }
-      case 'ORGANIZER': {
-        const count = await prisma.event.count({ where: { organizerId: userId } });
-        shouldUnlock = count >= 1;
-        break;
-      }
-      case 'EARLY_ACCESS':
-        shouldUnlock = action === 'ticket_purchased';
-        break;
-      case 'SAVVY_BUYER':
-        shouldUnlock = action === 'referral_discount_used';
-        break;
-      case 'FREE_TICKET':
-        shouldUnlock = action === 'free_ticket_obtained';
-        break;
     }
 
     if (shouldUnlock) {

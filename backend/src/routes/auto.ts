@@ -1,7 +1,8 @@
-import { Router, Response } from 'express';
+import { Router, Request, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { authenticateToken } from '../middleware/authenticateToken';
 import { sendPushToUser } from '../utils/pushSender';
+import { checkAndUnlockAchievements } from '../utils/achievements';
 import { v4 as uuidv4 } from 'uuid';
 import multer from 'multer';
 import fs from 'fs';
@@ -16,6 +17,7 @@ router.use(authenticateToken);
 // 🆕 Д1: фото к сервисным записям (СМАРТ / абонплата)
 const UPLOADS_DIR = path.join(__dirname, '../../uploads');
 if (!fs.existsSync(UPLOADS_DIR)) fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 2 * 1024 * 1024, files: 1 },
@@ -24,6 +26,7 @@ const upload = multer({
     else cb(new Error('Только JPG/PNG'));
   },
 });
+
 const PHOTO_MAX_PER_RECORD = 3;
 const PHOTO_MAX_PER_MONTH_SMART = 50;
 const PHOTO_MAX_PER_HOUR = 10;
@@ -59,6 +62,13 @@ router.post('/cars', async (req: any, res: Response) => {
         mileage: Number(mileage) || 0
       }
     });
+
+    // 🆕 Ачивки
+    const unlocked = await checkAndUnlockAchievements(req.user.userId, 'car_added');
+    if (unlocked.length > 0) {
+      console.log(`🏆 Ачивки авто:`, unlocked.map(a => a.title).join(', '));
+    }
+
     res.json({ success: true, car });
   } catch (err) {
     console.error('Auto car create error:', err);
@@ -142,6 +152,7 @@ router.post('/journal', async (req: any, res: Response) => {
         authorId: authorId || req.user.userId
       }
     });
+
     if (carId && mileage && (!source || source === 'owner')) {
       await prisma.car.updateMany({
         where: {
@@ -152,6 +163,13 @@ router.post('/journal', async (req: any, res: Response) => {
         data: { mileage: Number(mileage) }
       });
     }
+
+    // 🆕 Ачивки
+    const unlocked = await checkAndUnlockAchievements(req.user.userId, 'service_record_added');
+    if (unlocked.length > 0) {
+      console.log(`🏆 Ачивки авто:`, unlocked.map(a => a.title).join(', '));
+    }
+
     res.json({ success: true, record });
   } catch (err) {
     console.error('Auto journal create error:', err);
@@ -269,10 +287,18 @@ router.post('/journal/:id/photos', upload.single('photo'), async (req: any, res:
       quality -= 10;
       compressed = await sharp(req.file.buffer).rotate().jpeg({ quality }).toBuffer();
     }
+
     const filename = `${uuidv4()}.jpg`;
     fs.writeFileSync(path.join(UPLOADS_DIR, filename), compressed);
     const expiresAt = new Date(Date.now() + PHOTO_STORAGE_MONTHS * 30 * 86400000);
     const photo = await prisma.servicePhoto.create({ data: { recordId, filename, hash, size: compressed.length, expiresAt } });
+
+    // 🆕 Ачивки
+    const unlocked = await checkAndUnlockAchievements(req.user.userId, 'photo_uploaded');
+    if (unlocked.length > 0) {
+      console.log(`🏆 Ачивки авто:`, unlocked.map(a => a.title).join(', '));
+    }
+
     res.json({ success: true, photo });
   } catch (err) {
     console.error('Photo upload error:', err);
@@ -512,6 +538,7 @@ router.get('/notifications', async (req: any, res: Response) => {
     });
     const checkedCarIds = new Set(mileageStatus.map(m => m.carId));
     const carsWithoutMileage = cars.filter(car => !checkedCarIds.has(car.id));
+
     if (carsWithoutMileage.length > 0) {
       notifications.push({
         type: 'mileage',
@@ -520,6 +547,7 @@ router.get('/notifications', async (req: any, res: Response) => {
         carNames: carsWithoutMileage.map(c => `${c.marka} ${c.model}`).join(', ')
       });
     }
+
     const records = await prisma.serviceRecord.findMany({
       where: { userId: req.user.userId }
     });
@@ -533,6 +561,7 @@ router.get('/notifications', async (req: any, res: Response) => {
         byCategory[rec.category] = rec;
       }
     }
+
     const timeBasedCats = ['brake_fluid', 'antifreeze', 'ac_recharge', 'osago'];
     for (const catKey of timeBasedCats) {
       const lastRec = byCategory[catKey];
@@ -550,11 +579,12 @@ router.get('/notifications', async (req: any, res: Response) => {
         });
       }
     }
+
     const filteredNotifications = disableOsago
       ? notifications.filter(n => n.type !== 'service' || n.category !== 'osago')
       : notifications;
 
-    // 🆕 Push с guard от спама: пропускаем типы, уже отправленные в текущей сессии (pushSent)
+    // 🆕 Push с guard от спама
     const pushSentStr = (req.query.pushSent as string) || '';
     const pushSentTypes = new Set(pushSentStr.split(',').filter(Boolean));
     const notificationsForPush = filteredNotifications.filter(n => !pushSentTypes.has(n.type));
@@ -625,15 +655,18 @@ router.post('/service-access/qr/generate', async (req: any, res: Response) => {
       where: { id: Number(carId), userId: req.user.userId, isDeleted: false }
     });
     if (!car) return res.status(404).json({ success: false, message: 'Автомобиль не найден' });
+
     await prisma.serviceAccessQR.updateMany({
       where: { carId: Number(carId), clientId: req.user.userId, usedAt: null, expiresAt: { gt: new Date() } },
       data: { expiresAt: new Date() }
     });
+
     const token = uuidv4();
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
     const qr = await prisma.serviceAccessQR.create({
       data: { token, carId: Number(carId), clientId: req.user.userId, expiresAt }
     });
+
     res.json({
       success: true,
       token: qr.token,
@@ -650,22 +683,26 @@ router.post('/service-access/qr/validate', async (req: any, res: Response) => {
   try {
     const { token } = req.body;
     if (!token) return res.status(400).json({ success: false, message: 'Не указан токен' });
+
     const master = await prisma.master.findFirst({ where: { userId: req.user.userId } });
     if (!master) {
       return res.status(403).json({ success: false, message: 'Доступ запрещён: требуется роль мастера СТО' });
     }
+
     const qr = await prisma.serviceAccessQR.findUnique({
       where: { token },
       include: { car: true, client: { select: { id: true, phone: true } } }
     });
     if (!qr) return res.status(404).json({ success: false, message: 'QR-код не найден' });
     if (qr.expiresAt < new Date()) return res.status(410).json({ success: false, message: 'QR-код истёк' });
+
     const recentRecords = await prisma.serviceRecord.findMany({
       where: { carId: qr.carId, userId: qr.clientId },
       orderBy: { date: 'desc' },
       take: 3,
       include: { author: { select: { phone: true } } }
     });
+
     res.json({
       success: true,
       car: qr.car,
@@ -683,16 +720,19 @@ router.post('/service-access/qr/record', async (req: any, res: Response) => {
   try {
     const { token, date, category, work, cost, comment } = req.body;
     if (!token) return res.status(400).json({ success: false, message: 'Не указан токен' });
+
     const master = await prisma.master.findFirst({ where: { userId: req.user.userId } });
     if (!master) {
       return res.status(403).json({ success: false, message: 'Доступ запрещён: требуется роль мастера СТО' });
     }
+
     const qr = await prisma.serviceAccessQR.findUnique({
       where: { token },
       include: { car: true, client: true }
     });
     if (!qr) return res.status(404).json({ success: false, message: 'QR-код не найден' });
     if (qr.expiresAt < new Date()) return res.status(410).json({ success: false, message: 'QR-код истёк' });
+
     const record = await prisma.serviceRecord.create({
       data: {
         userId: qr.clientId,
@@ -707,7 +747,15 @@ router.post('/service-access/qr/record', async (req: any, res: Response) => {
         authorId: req.user.userId
       }
     });
+
     await sendPushToUser(qr.clientId, 'Помощник автомобилиста', 'Мастер внёс запись в журнал ТО');
+
+    // 🆕 Ачивки для мастера
+    const unlocked = await checkAndUnlockAchievements(req.user.userId, 'master_record_added');
+    if (unlocked.length > 0) {
+      console.log(`🏆 Ачивки авто:`, unlocked.map(a => a.title).join(', '));
+    }
+
     res.json({ success: true, record });
   } catch (err) {
     console.error('QR record error:', err);
@@ -730,6 +778,40 @@ router.post('/service-access/qr/revoke', async (req: any, res: Response) => {
     res.json({ success: true });
   } catch (err) {
     console.error('QR revoke error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+// ==========================================
+// АЧИВКИ МОДУЛЯ АВТО
+// ==========================================
+router.get('/achievements', async (req: any, res: Response) => {
+  try {
+    const userId = req.user.userId;
+
+    // 🆕 Пересчёт счётчиковых ачивок по факту данных в БД
+    await checkAndUnlockAchievements(userId, 'sync');
+
+    const allAchievements = await prisma.achievement.findMany({
+      where: { module: 'auto' },
+      orderBy: { id: 'asc' },
+    });
+    const unlocked = await prisma.userAchievement.findMany({
+      where: { userId },
+      select: { achievementId: true, unlockedAt: true },
+    });
+    const unlockedMap = new Map(unlocked.map(u => [u.achievementId, u.unlockedAt]));
+    const result = allAchievements.map(a => ({
+      code: a.code,
+      title: a.title,
+      description: a.description,
+      icon: a.icon,
+      unlocked: unlockedMap.has(a.id),
+      unlockedAt: unlockedMap.get(a.id) ?? null,
+    }));
+    res.json({ success: true, achievements: result });
+  } catch (err) {
+    console.error('Auto achievements error:', err);
     res.status(500).json({ success: false, message: 'Ошибка сервера' });
   }
 });
