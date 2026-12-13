@@ -25,6 +25,12 @@ interface MeUser {
   referrals: { id: number; phone: string; createdAt: string }[];
 }
 
+interface TicketItem {
+  id: number;
+  status: string;
+  isExpired?: boolean;
+}
+
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
@@ -32,18 +38,21 @@ export default function Profile() {
   const navigate = useNavigate();
   const [achievements, setAchievements] = useState<Achievement[]>([]);
   const [me, setMe] = useState<MeUser | null>(null);
+  const [tickets, setTickets] = useState<TicketItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => { load(); }, []);
 
   const load = async () => {
     try {
-      const [meRes, achRes] = await Promise.all([
+      const [meRes, achRes, ticketsRes] = await Promise.all([
         apiClient.get('/api/auth/me'),
-        apiClient.get('/api/tickets/achievements')
+        apiClient.get('/api/tickets/achievements'),
+        apiClient.get('/api/tickets/my'),
       ]);
       if (meRes.data.success) setMe(meRes.data.user);
       if (achRes.data.success) setAchievements(achRes.data.achievements);
+      if (ticketsRes.data.success) setTickets(ticketsRes.data.tickets || []);
     } catch (err) {
       console.error('Ошибка загрузки профиля:', err);
     } finally {
@@ -54,6 +63,10 @@ export default function Profile() {
   const unlockedCount = achievements.filter(a => a.unlocked).length;
   const rcbTariff = me?.rcbTariff || 'none';
   const referralCount = me?.referrals?.length ?? 0;
+
+  // 🆕 Статистика модуля из купленных билетов
+  const purchasedCount = tickets.length;
+  const visitedCount = tickets.filter(t => t.status === 'USED').length;
 
   if (loading) {
     return <div className="text-center text-slate-400 py-8">Загрузка...</div>;
@@ -147,11 +160,11 @@ export default function Profile() {
         <div className="space-y-2 text-sm">
           <div className="flex justify-between">
             <span className="text-slate-400">Билетов куплено:</span>
-            <span className="text-white font-mono">0</span>
+            <span className="text-white font-mono">{purchasedCount}</span>
           </div>
           <div className="flex justify-between">
             <span className="text-slate-400">Мероприятий посещено:</span>
-            <span className="text-white font-mono">0</span>
+            <span className="text-white font-mono">{visitedCount}</span>
           </div>
         </div>
       </div>
