@@ -12,6 +12,9 @@ type Action =
   | 'service_record_added'
   | 'master_record_added'
   | 'photo_uploaded'
+  | 'meter_added'
+  | 'reading_submitted'
+  | 'report_exported'
   | 'sync';
 
 /**
@@ -109,6 +112,45 @@ export async function checkAndUnlockAchievements(
       }
     }
 
+    // === МОДУЛЬ ЖКХ (ДОМОВОЙ) ===
+    if (ach.module === 'zhkh') {
+      switch (ach.code) {
+        case 'FIRST_METER': {
+          const count = await prisma.meter.count({ where: { userId, isActive: true } });
+          shouldUnlock = count >= 1;
+          break;
+        }
+        case 'FIRST_READING': {
+          const count = await prisma.meterReading.count({
+            where: { meter: { userId, isActive: true } },
+          });
+          shouldUnlock = count >= 1;
+          break;
+        }
+        case 'RESPONSIBLE_3': {
+          // Проверяем показания за 3 последних месяца подряд
+          const now = new Date();
+          const currentPeriodKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+          const keys = [
+            currentPeriodKey,
+            shiftPeriodKey(currentPeriodKey, 1),
+            shiftPeriodKey(currentPeriodKey, 2),
+          ];
+          const monthsWithReadings = await prisma.meterReading.findMany({
+            where: { meter: { userId, isActive: true }, periodKey: { in: keys } },
+            select: { periodKey: true },
+          });
+          const uniqueMonths = new Set(monthsWithReadings.map(r => r.periodKey)).size;
+          shouldUnlock = uniqueMonths >= 3;
+          break;
+        }
+        case 'REPORT_EXPORTED':
+          // Событийная ачивка — при sync не разблокируется
+          shouldUnlock = false;
+          break;
+      }
+    }
+
     if (shouldUnlock) {
       await prisma.userAchievement.create({
         data: { userId, achievementId: ach.id },
@@ -118,4 +160,11 @@ export async function checkAndUnlockAchievements(
   }
 
   return newlyUnlocked;
+}
+
+// Вспомогательная функция для сдвига периода
+function shiftPeriodKey(key: string, monthsBack: number): string {
+  const [y, m] = key.split('-').map(Number);
+  const d = new Date(y, m - 1 - monthsBack, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
