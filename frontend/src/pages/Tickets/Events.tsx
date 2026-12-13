@@ -211,7 +211,7 @@ export default function Events() {
                       <img
                         src={event.posterUrl}
                         alt={event.title}
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-contain"
                         onError={(e) => {
                           e.currentTarget.style.display = 'none';
                           e.currentTarget.nextElementSibling?.classList.remove('hidden');
@@ -278,7 +278,7 @@ export default function Events() {
                 <img
                   src={selectedEvent.posterUrl}
                   alt={selectedEvent.title}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain"
                   onError={(e) => {
                     e.currentTarget.style.display = 'none';
                     e.currentTarget.nextElementSibling?.classList.remove('hidden');
