@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { GraduationCap, Search, BookOpen, Award } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { GraduationCap, MessageCircle, BookOpen, Award } from 'lucide-react';
 import { apiClient } from '../../api/client';
+import { useToast } from '../../hooks/useToast';
 
 interface Tutor {
   id: number;
@@ -16,10 +17,46 @@ interface Tutor {
 }
 
 export default function TutorPublicProfile({ userId, onBack }: { userId: number; onBack: () => void }) {
-  const navigate = useNavigate();
+  const toast = useToast();
+  const [searchParams] = useSearchParams();
   const [tutor, setTutor] = useState<Tutor | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [contactOpen, setContactOpen] = useState(false);
+  const [messageText, setMessageText] = useState('');
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState('');
+
+  // Предмет: из ?subject=ID (переход со страницы предмета) или первый предмет репетитора
+  const subjectParam = Number(searchParams.get('subject')) || null;
+  const contactSubject = tutor
+    ? (tutor.subjects.find((s) => s.subjectId === subjectParam) || tutor.subjects[0] || null)
+    : null;
+
+  const openContact = () => {
+    const name = contactSubject?.name || 'вашему предмету';
+    setMessageText(`Здравствуйте! Меня интересуют занятия по ${name}. Подскажите, есть ли свободное время?`);
+    setSendError('');
+    setContactOpen(true);
+  };
+
+  const sendMessage = async () => {
+    setSendError('');
+    setSending(true);
+    try {
+      const res = await apiClient.post(`/api/tutor/${userId}/messages`, {
+        text: messageText.trim(),
+        subjectId: contactSubject?.subjectId ?? null,
+      });
+      if (res.data.success) {
+        setContactOpen(false);
+        toast.success('Сообщение отправлено. Репетитор получит уведомление и ответит в чате.');
+      } else setSendError(res.data.message || 'Ошибка отправки');
+    } catch (err) {
+      const e = err as { response?: { data?: { message?: string } } };
+      setSendError(e.response?.data?.message || 'Ошибка сервера');
+    } finally { setSending(false); }
+  };
 
   useEffect(() => {
     apiClient.get(`/api/tutor/tutors/${userId}`)
@@ -59,10 +96,10 @@ export default function TutorPublicProfile({ userId, onBack }: { userId: number;
       </div>
 
       <button
-        onClick={() => navigate(`/tutor/create?subject=${tutor.subjects[0]?.subjectId ?? ''}`)}
+        onClick={openContact}
         className="w-full py-3.5 bg-emerald-600 text-white font-bold rounded-xl hover:bg-emerald-700 transition flex items-center justify-center gap-2"
       >
-        <Search className="w-5 h-5" /> Создать заявку
+        <MessageCircle className="w-5 h-5" /> Связаться с репетитором
       </button>
 
       <div className="glass rounded-xl p-5 border border-white/5">
@@ -108,8 +145,43 @@ export default function TutorPublicProfile({ userId, onBack }: { userId: number;
       </div>
 
       <p className="text-xs text-slate-500 text-center">
-        Телефон репетитора откроется после принятия отклика на вашу заявку.
+        Телефон репетитора остаётся скрытым. Для связи используйте сообщения или создайте заявку на главной модуля.
       </p>
+
+      {/* Модалка «Написать репетитору» */}
+      {contactOpen && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-[100] p-4" onClick={() => setContactOpen(false)}>
+          <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-md p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-lg font-bold text-white font-display flex items-center gap-2">
+              <MessageCircle className="w-5 h-5 text-emerald-400" /> Написать репетитору
+            </h3>
+            {contactSubject && (
+              <div className="text-xs text-slate-500">Предмет: <span className="text-emerald-300">{contactSubject.name}</span></div>
+            )}
+            <textarea
+              value={messageText}
+              onChange={(e) => setMessageText(e.target.value.slice(0, 500))}
+              rows={5}
+              className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-white outline-none focus:border-emerald-500 transition text-sm resize-none"
+              autoFocus
+            />
+            <div className="text-xs text-slate-600 text-right">{messageText.length}/500</div>
+            {sendError && <div className="bg-red-500/10 border border-red-500/30 text-red-400 rounded-lg p-3 text-sm">{sendError}</div>}
+            <div className="flex gap-2">
+              <button
+                onClick={sendMessage}
+                disabled={sending || messageText.trim().length < 10}
+                className="flex-1 py-3 bg-emerald-600 text-white font-bold rounded-xl disabled:opacity-50 hover:bg-emerald-700 transition"
+              >
+                {sending ? 'Отправка…' : 'Отправить'}
+              </button>
+              <button onClick={() => setContactOpen(false)} className="px-4 py-3 bg-white/5 border border-white/10 text-slate-300 rounded-xl hover:bg-white/10 transition">
+                Отмена
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

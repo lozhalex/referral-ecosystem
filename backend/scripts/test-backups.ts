@@ -38,6 +38,7 @@ async function mkUser(phone: string, role = 'user') {
 async function cleanup() {
   const users = await prisma.user.findMany({ where: { phone: { in: Object.values(PHONES) } }, select: { id: true } });
   const ids = users.map((u) => u.id);
+  await prisma.tutorMessage.deleteMany({ where: { OR: [{ studentId: { in: ids } }, { tutorUserId: { in: ids } }] } });
   await prisma.projectMessage.deleteMany({ where: { OR: [{ fromUserId: { in: ids } }, { toUserId: { in: ids } }, { project: { authorId: { in: ids } } }] } });
   await prisma.projectModerationLog.deleteMany({ where: { OR: [{ userId: { in: ids } }, { adminId: { in: ids } }, { project: { authorId: { in: ids } } }] } });
   await prisma.projectPledge.deleteMany({ where: { OR: [{ userId: { in: ids } }, { project: { authorId: { in: ids } } }] } });
@@ -67,6 +68,7 @@ async function main() {
   await prisma.tutorSubjectProfile.create({ data: { profileId: profile.id, subjectId: subject.id, ratePerHour: 1500 } });
   const request = await prisma.tutorRequest.create({ data: { userId: owner.id, subjectId: subject.id, description: 'Тестовая заявка для бэкапа', budget: 1500, format: 'online' } });
   await prisma.tutorResponse.create({ data: { requestId: request.id, tutorId: owner.id, rate: 1500, status: 'pending' } });
+  const tutorMsg = await prisma.tutorMessage.create({ data: { studentId: owner.id, tutorUserId: superAdmin.id, subjectId: subject.id, text: 'Сообщение для бэкапа переписки', isFromTutor: false } });
 
   const project = await prisma.project.create({
     data: { authorId: owner.id, title: 'Бэкап-проект 16docx', description: 'Проект для проверки бэкапа и восстановления.', goalAmount: 10000, deadline: new Date(Date.now() + 7 * DAY), status: 'active', submittedAt: new Date() },
@@ -80,19 +82,39 @@ async function main() {
 
   // --- Экспорт Репетиторов ---
   const tExport = await api('GET', '/api/admin/export/tutor', { token: superAdmin.token });
-  check('GET /export/tutor — все коллекции', tExport.status === 200 && ['subjects', 'profiles', 'subjectProfiles', 'requests', 'responses', 'achievements'].every((k) => Array.isArray(tExport.data?.[k])), Object.keys(tExport.data || {}));
+  check('GET /export/tutor — все коллекции', tExport.status === 200 && ['subjects', 'profiles', 'subjectProfiles', 'requests', 'responses', 'tutorMessages', 'achievements'].every((k) => Array.isArray(tExport.data?.[k])), Object.keys(tExport.data || {}));
   check('Экспорт содержит созданные данные', tExport.data.subjects.some((s: any) => s.id === subject.id) && tExport.data.requests.some((r: any) => r.id === request.id));
+  check('Экспорт содержит tutorMessages (18.docx)', tExport.data.tutorMessages.some((m: any) => m.id === tutorMsg.id), tExport.data.tutorMessages);
   const tBackup = tExport.data;
 
   // --- Restore Репетиторов: правка + импорт возвращает ---
   await prisma.tutorRequest.update({ where: { id: request.id }, data: { budget: 9999 } });
+  await prisma.tutorMessage.update({ where: { id: tutorMsg.id }, data: { text: 'ИСПОРЧЕНО' } });
   const tImport = await api('POST', '/api/admin/import/tutor', { token: superAdmin.token, body: tBackup });
   check('POST /import/tutor — успех', tImport.status === 200 && tImport.data?.success === true, tImport.data);
   const restoredReq = await prisma.tutorRequest.findUnique({ where: { id: request.id } });
   check('Restore вернул исходный бюджет', restoredReq?.budget === 1500, restoredReq);
+  const restoredMsg = await prisma.tutorMessage.findUnique({ where: { id: tutorMsg.id } });
+  check('Restore вернул текст сообщения (18.docx)', restoredMsg?.text === 'Сообщение для бэкапа переписки', restoredMsg);
 
   const tBadStruct = await api('POST', '/api/admin/import/tutor', { token: superAdmin.token, body: { subjects: 'не массив' } });
   check('Неверная структура → 400', tBadStruct.status === 400, tBadStruct.data);
+
+  // --- Битые tutorMessages: валидация и атомарность (18.docx) ---
+  const tBadMsg = JSON.parse(JSON.stringify(tBackup));
+  tBadMsg.tutorMessages = [{ id: 999998, studentId: owner.id, text: 'без обязательных полей' }];
+  const tBadMsgRes = await api('POST', '/api/admin/import/tutor', { token: superAdmin.token, body: tBadMsg });
+  check('Битая запись tutorMessages → 400', tBadMsgRes.status === 400, tBadMsgRes.data);
+  const tFkMsg = JSON.parse(JSON.stringify(tBackup));
+  const reqEntry = tFkMsg.requests.find((r: any) => r.id === request.id);
+  if (reqEntry) reqEntry.description = 'НЕ ДОЛЖНО ПРИМЕНИТЬСЯ';
+  tFkMsg.tutorMessages.push({ id: 999999, studentId: 999999, tutorUserId: superAdmin.id, text: 'битый FK', isFromTutor: false, createdAt: new Date().toISOString() });
+  const tFkRes = await api('POST', '/api/admin/import/tutor', { token: superAdmin.token, body: tFkMsg });
+  check('tutorMessages с несуществующим user → 500', tFkRes.status === 500, tFkRes.data);
+  const afterFk = await prisma.tutorRequest.findUnique({ where: { id: request.id } });
+  check('Транзакция: заявка не изменена при битом импорте', afterFk?.description === 'Тестовая заявка для бэкапа', afterFk?.description);
+  const ghostMsg = await prisma.tutorMessage.findUnique({ where: { id: 999999 } });
+  check('Транзакция: битое сообщение не создано', ghostMsg === null);
   const tByAdmin = await api('POST', '/api/admin/import/tutor', { token: admin.token, body: tBackup });
   check('Импорт не-SUPER_ADMIN → 403', tByAdmin.status === 403, tByAdmin.data);
   const tExportByAdmin = await api('GET', '/api/admin/export/tutor', { token: admin.token });

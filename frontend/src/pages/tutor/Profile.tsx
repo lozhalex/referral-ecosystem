@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../api/client';
-import { GraduationCap, CheckCircle2, Award, Lock } from 'lucide-react';
+import { GraduationCap, CheckCircle2, Award, Lock, MessageCircle } from 'lucide-react';
 import TryAlso from './TryAlso';
+import MessagesPanel, { Dialog } from './Messages';
 
 interface Achievement {
   code: string;
@@ -39,6 +40,9 @@ export default function Profile() {
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({ created: 0, completed: 0 });
   const [achievements, setAchievements] = useState<Achievement[]>([]);
+  const [dialogs, setDialogs] = useState<{ tutorDialogs: Dialog[]; studentDialogs: Dialog[] }>({ tutorDialogs: [], studentDialogs: [] });
+  const [myUserId, setMyUserId] = useState<number | null>(null);
+  const [msgTab, setMsgTab] = useState<'profile' | 'messages'>('profile');
 
   const [education, setEducation] = useState('');
   const [experience, setExperience] = useState('');
@@ -51,18 +55,29 @@ export default function Profile() {
 
   const load = useCallback(async () => {
     try {
-      const [p, s, r, a] = await Promise.all([
+      const [p, s, r, a, m, me] = await Promise.all([
         apiClient.get('/api/tutor/profile'),
         apiClient.get('/api/tutor/subjects'),
         apiClient.get('/api/tutor/requests'),
         apiClient.get('/api/tutor/achievements'),
+        apiClient.get('/api/tutor/messages'),
+        apiClient.get('/api/auth/me'),
       ]);
       setProfile(p.data.profile || null);
       setSubjects(s.data.subjects || []);
       const reqs = r.data.requests || [];
       setStats({ created: reqs.length, completed: reqs.filter((x: { status: string }) => x.status === 'completed').length });
       if (a.data.success) setAchievements(a.data.achievements || []);
+      if (m.data.success) setDialogs({ tutorDialogs: m.data.tutorDialogs || [], studentDialogs: m.data.studentDialogs || [] });
+      if (me.data.success) setMyUserId(me.data.user?.id ?? null);
     } catch { /* ignore */ } finally { setLoading(false); }
+  }, []);
+
+  const reloadMessages = useCallback(async () => {
+    try {
+      const m = await apiClient.get('/api/tutor/messages');
+      if (m.data.success) setDialogs({ tutorDialogs: m.data.tutorDialogs || [], studentDialogs: m.data.studentDialogs || [] });
+    } catch { /* ignore */ }
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -179,31 +194,51 @@ export default function Profile() {
   // ===== Профиль репетитора =====
   if (profile) {
     const badge = STATUS_BADGE[profile.status] || STATUS_BADGE.pending;
+    const unread = dialogs.tutorDialogs.filter((d) => d.hasUnread).length;
+    const tabCls = (active: boolean) =>
+      `flex-1 py-2 px-3 rounded-lg text-sm font-medium border transition flex items-center justify-center gap-1.5 relative ${
+        active ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300' : 'bg-white/5 border-white/10 text-slate-400 hover:text-white'
+      }`;
     return (
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-lg font-bold text-white font-display">Профиль репетитора</h2>
           <span className={`text-xs px-3 py-1 rounded-full border font-medium ${badge.cls}`}>{badge.label}</span>
         </div>
-        <div className="glass rounded-xl p-4 border border-white/5 space-y-2">
-          {profile.education && <div className="text-sm text-slate-300"><span className="text-slate-500">Образование:</span> {profile.education}</div>}
-          {profile.experience && <div className="text-sm text-slate-300"><span className="text-slate-500">Опыт:</span> {profile.experience}</div>}
-          {profile.about && <div className="text-sm text-slate-300"><span className="text-slate-500">О себе:</span> {profile.about}</div>}
-          <div className="text-sm text-slate-300"><span className="text-slate-500">Форматы:</span> {[profile.formatOnline && 'Онлайн', profile.formatOffline && 'Офлайн'].filter(Boolean).join(', ') || '—'}</div>
+        <div className="flex gap-2">
+          <button onClick={() => setMsgTab('profile')} className={tabCls(msgTab === 'profile')}>Профиль</button>
+          <button onClick={() => setMsgTab('messages')} className={tabCls(msgTab === 'messages')}>
+            <MessageCircle className="w-4 h-4" /> Сообщения
+            {unread > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center bg-emerald-500 text-white text-[10px] font-bold rounded-full">{unread}</span>
+            )}
+          </button>
         </div>
-        <div className="glass rounded-xl p-4 border border-white/5">
-          <h3 className="text-sm font-bold text-white mb-2">Предметы и ставки</h3>
-          <div className="space-y-1">
-            {profile.subjects.map((s) => (
-              <div key={s.subjectId} className="flex justify-between text-sm text-slate-300"><span>{s.subject.name}</span><span className="text-emerald-300">{s.ratePerHour} ₽/час</span></div>
-            ))}
-          </div>
-        </div>
-        <button onClick={startEdit} className="w-full py-3 bg-emerald-600 text-white font-bold rounded-xl hover:bg-emerald-700 transition">Редактировать профиль</button>
-        {profile.status !== 'approved' && (
-          <button onClick={apply} disabled={busy} className="w-full py-3 bg-white/5 border border-emerald-500/30 text-emerald-300 font-bold rounded-xl disabled:opacity-50 hover:bg-emerald-500/10 transition">Подать на верификацию</button>
+        {msgTab === 'messages' ? (
+          <MessagesPanel mode="tutor" dialogs={dialogs.tutorDialogs} myUserId={myUserId} onChanged={reloadMessages} />
+        ) : (
+          <>
+            <div className="glass rounded-xl p-4 border border-white/5 space-y-2">
+              {profile.education && <div className="text-sm text-slate-300"><span className="text-slate-500">Образование:</span> {profile.education}</div>}
+              {profile.experience && <div className="text-sm text-slate-300"><span className="text-slate-500">Опыт:</span> {profile.experience}</div>}
+              {profile.about && <div className="text-sm text-slate-300"><span className="text-slate-500">О себе:</span> {profile.about}</div>}
+              <div className="text-sm text-slate-300"><span className="text-slate-500">Форматы:</span> {[profile.formatOnline && 'Онлайн', profile.formatOffline && 'Офлайн'].filter(Boolean).join(', ') || '—'}</div>
+            </div>
+            <div className="glass rounded-xl p-4 border border-white/5">
+              <h3 className="text-sm font-bold text-white mb-2">Предметы и ставки</h3>
+              <div className="space-y-1">
+                {profile.subjects.map((s) => (
+                  <div key={s.subjectId} className="flex justify-between text-sm text-slate-300"><span>{s.subject.name}</span><span className="text-emerald-300">{s.ratePerHour} ₽/час</span></div>
+                ))}
+              </div>
+            </div>
+            <button onClick={startEdit} className="w-full py-3 bg-emerald-600 text-white font-bold rounded-xl hover:bg-emerald-700 transition">Редактировать профиль</button>
+            {profile.status !== 'approved' && (
+              <button onClick={apply} disabled={busy} className="w-full py-3 bg-white/5 border border-emerald-500/30 text-emerald-300 font-bold rounded-xl disabled:opacity-50 hover:bg-emerald-500/10 transition">Подать на верификацию</button>
+            )}
+            {error && <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-3 text-red-400 text-sm">{error}</div>}
+          </>
         )}
-        {error && <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-3 text-red-400 text-sm">{error}</div>}
         <TryAlso />
       </div>
     );
@@ -239,6 +274,16 @@ export default function Profile() {
           </div>
         </div>
       </div>
+
+      {/* Мои сообщения (ученик) */}
+      {dialogs.studentDialogs.length > 0 && (
+        <div className="space-y-3">
+          <h3 className="text-sm font-bold text-white flex items-center gap-2">
+            <MessageCircle className="w-4 h-4 text-emerald-400" /> Мои сообщения
+          </h3>
+          <MessagesPanel mode="student" dialogs={dialogs.studentDialogs} myUserId={myUserId} onChanged={reloadMessages} />
+        </div>
+      )}
 
       <button onClick={startEdit} className="w-full py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold rounded-xl hover:shadow-lg hover:shadow-emerald-500/25 transition flex items-center justify-center gap-2">
         <GraduationCap className="w-5 h-5" /> Стать репетитором

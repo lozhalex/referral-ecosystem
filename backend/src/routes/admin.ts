@@ -935,17 +935,18 @@ router.post('/import/domovoy', requireAdmin, async (req: Request, res: Response)
 
 router.get('/export/tutor', requireAdmin, async (req: Request, res: Response) => {
   try {
-    const [subjects, profiles, subjectProfiles, requests, responses, userAchievements] = await Promise.all([
+    const [subjects, profiles, subjectProfiles, requests, responses, tutorMessages, userAchievements] = await Promise.all([
       prisma.tutorSubject.findMany({ orderBy: { id: 'asc' } }),
       prisma.tutorProfile.findMany({ orderBy: { id: 'asc' } }),
       prisma.tutorSubjectProfile.findMany({ orderBy: { id: 'asc' } }),
       prisma.tutorRequest.findMany({ orderBy: { id: 'asc' } }),
       prisma.tutorResponse.findMany({ orderBy: { id: 'asc' } }),
+      prisma.tutorMessage.findMany({ orderBy: { createdAt: 'asc' } }),
       prisma.userAchievement.findMany({ where: { achievement: { module: 'tutor' } }, include: { achievement: true } }),
     ]);
     res.json({
       success: true,
-      subjects, profiles, subjectProfiles, requests, responses,
+      subjects, profiles, subjectProfiles, requests, responses, tutorMessages,
       achievements: userAchievements.map(ua => ({ userId: ua.userId, code: ua.achievement.code, unlockedAt: ua.unlockedAt })),
     });
   } catch (err) {
@@ -959,9 +960,18 @@ router.post('/import/tutor', requireAdmin, async (req: Request, res: Response) =
     if ((req as any).user!.role !== 'SUPER_ADMIN') {
       return res.status(403).json({ success: false, message: 'Импорт доступен только SUPER_ADMIN' });
     }
-    const { subjects, profiles, subjectProfiles, requests, responses, achievements } = req.body;
+    const { subjects, profiles, subjectProfiles, requests, responses, tutorMessages, achievements } = req.body;
     for (const [name, arr] of Object.entries({ subjects, profiles, subjectProfiles, requests, responses })) {
       if (!Array.isArray(arr)) return res.status(400).json({ success: false, message: `Неверная структура бэкапа: отсутствует массив ${name}` });
+    }
+    // tutorMessages — необязательное поле (совместимость со старыми бэкапами), но если есть — валидируем
+    if (tutorMessages !== undefined) {
+      if (!Array.isArray(tutorMessages)) return res.status(400).json({ success: false, message: 'Неверная структура бэкапа: tutorMessages не массив' });
+      for (const m of tutorMessages) {
+        if (!m || typeof m.studentId !== 'number' || typeof m.tutorUserId !== 'number' || typeof m.text !== 'string' || typeof m.isFromTutor !== 'boolean' || !m.createdAt) {
+          return res.status(400).json({ success: false, message: 'Неверная структура бэкапа: запись tutorMessages без studentId/tutorUserId/text/isFromTutor/createdAt' });
+        }
+      }
     }
     const ACH_META: Record<string, { title: string; description: string; icon: string }> = {
       FIRST_REQUEST: { title: 'Первая заявка', description: 'Создана 1-я заявка на репетитора', icon: '📝' },
@@ -969,7 +979,7 @@ router.post('/import/tutor', requireAdmin, async (req: Request, res: Response) =
       FIRST_LESSON: { title: 'Первый урок', description: 'Завершена 1-я заявка', icon: '📚' },
       TEN_COMPLETED: { title: '10 завершённых заявок', description: 'Завершено 10 заявок', icon: '🎓' },
     };
-    const counts = { subjects: 0, profiles: 0, subjectProfiles: 0, requests: 0, responses: 0, achievements: 0 };
+    const counts = { subjects: 0, profiles: 0, subjectProfiles: 0, requests: 0, responses: 0, tutorMessages: 0, achievements: 0 };
     await prisma.$transaction(async (tx) => {
       for (const s of subjects) {
         const data = { name: s.name, parentId: s.parentId ?? null, isActive: s.isActive ?? true };
@@ -1002,6 +1012,11 @@ router.post('/import/tutor', requireAdmin, async (req: Request, res: Response) =
         await tx.tutorResponse.upsert({ where: { id: r.id }, update: data, create: { id: r.id, ...data, createdAt: r.createdAt ? new Date(r.createdAt) : undefined } });
         counts.responses++;
       }
+      for (const m of tutorMessages || []) {
+        const data = { studentId: m.studentId, tutorUserId: m.tutorUserId, subjectId: m.subjectId ?? null, text: m.text, isFromTutor: m.isFromTutor };
+        await tx.tutorMessage.upsert({ where: { id: m.id }, update: data, create: { id: m.id, ...data, createdAt: new Date(m.createdAt) } });
+        counts.tutorMessages++;
+      }
       for (const ach of achievements || []) {
         const meta = ACH_META[ach.code];
         if (!meta) continue;
@@ -1011,7 +1026,7 @@ router.post('/import/tutor', requireAdmin, async (req: Request, res: Response) =
       }
     });
     console.log('[ADMIN] Импорт Репетиторов:', counts);
-    res.json({ success: true, message: `Импорт Репетиторов: предметов ${counts.subjects}, профилей ${counts.profiles}, связок ${counts.subjectProfiles}, заявок ${counts.requests}, откликов ${counts.responses}, ачивок ${counts.achievements}` });
+    res.json({ success: true, message: `Импорт Репетиторов: предметов ${counts.subjects}, профилей ${counts.profiles}, связок ${counts.subjectProfiles}, заявок ${counts.requests}, откликов ${counts.responses}, сообщений ${counts.tutorMessages}, ачивок ${counts.achievements}` });
   } catch (err) {
     console.error('Import tutor error:', err);
     res.status(500).json({ success: false, message: 'Ошибка сервера (проверьте, что пользователи уже в базе). Данные не изменены.' });

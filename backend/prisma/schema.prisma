@@ -70,6 +70,8 @@ model User {
   tutorProfile       TutorProfile?
   tutorResponses     TutorResponse[]
   tutorRequests      TutorRequest[]
+  tutorMessagesAsStudent TutorMessage[] @relation("TutorMessageStudent")
+  tutorMessagesAsTutor   TutorMessage[] @relation("TutorMessageTutor")
 
   // 🆕 Совместные проекты
   projectsAsAuthor   Project[]        @relation("ProjectAuthor")
@@ -678,6 +680,7 @@ model TutorSubject {
 
   tutors   TutorSubjectProfile[]
   requests TutorRequest[]
+  messages TutorMessage[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -767,6 +770,25 @@ model TutorResponse {
 
   @@unique([requestId, tutorId])
   @@index([tutorId])
+}
+
+// 🆕 Переписка «Связаться с репетитором» (17.docx)
+model TutorMessage {
+  id          Int      @id @default(autoincrement())
+  studentId   Int
+  tutorUserId Int
+  subjectId   Int?
+  text        String
+  isFromTutor Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  student User          @relation("TutorMessageStudent", fields: [studentId], references: [id])
+  tutor   User          @relation("TutorMessageTutor", fields: [tutorUserId], references: [id])
+  subject TutorSubject? @relation(fields: [subjectId], references: [id])
+
+  @@index([studentId, tutorUserId])
+  @@index([tutorUserId])
+  @@index([createdAt])
 }
 
 // Настройки модуля Билеты

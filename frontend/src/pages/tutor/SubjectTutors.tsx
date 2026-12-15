@@ -68,7 +68,7 @@ export default function SubjectTutors({ subjectId, onBack }: { subjectId: number
             return (
               <button
                 key={t.id}
-                onClick={() => navigate(`/tutor/tutor/${t.userId}`)}
+                onClick={() => navigate(`/tutor/tutor/${t.userId}?subject=${subjectId}`)}
                 className="w-full glass rounded-xl border border-white/5 p-4 text-left hover:border-emerald-500/30 transition space-y-1.5"
               >
                 <div className="flex items-center justify-between gap-2">
