@@ -1,7 +1,17 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../api/client';
-import { GraduationCap, CheckCircle2, Award } from 'lucide-react';
+import { GraduationCap, CheckCircle2, Award, Lock } from 'lucide-react';
 import TryAlso from './TryAlso';
+
+interface Achievement {
+  code: string;
+  title: string;
+  description: string;
+  icon: string;
+  unlocked: boolean;
+  unlockedAt: string | null;
+}
 
 interface Subject { id: number; name: string; parentId: number | null; children: Subject[] }
 interface ProfileData {
@@ -22,11 +32,13 @@ const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
 };
 
 export default function Profile() {
+  const navigate = useNavigate();
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({ created: 0, completed: 0 });
+  const [achievements, setAchievements] = useState<Achievement[]>([]);
 
   const [education, setEducation] = useState('');
   const [experience, setExperience] = useState('');
@@ -39,15 +51,17 @@ export default function Profile() {
 
   const load = useCallback(async () => {
     try {
-      const [p, s, r] = await Promise.all([
+      const [p, s, r, a] = await Promise.all([
         apiClient.get('/api/tutor/profile'),
         apiClient.get('/api/tutor/subjects'),
         apiClient.get('/api/tutor/requests'),
+        apiClient.get('/api/tutor/achievements'),
       ]);
       setProfile(p.data.profile || null);
       setSubjects(s.data.subjects || []);
       const reqs = r.data.requests || [];
       setStats({ created: reqs.length, completed: reqs.filter((x: { status: string }) => x.status === 'completed').length });
+      if (a.data.success) setAchievements(a.data.achievements || []);
     } catch { /* ignore */ } finally { setLoading(false); }
   }, []);
 
@@ -103,12 +117,6 @@ export default function Profile() {
 
   if (loading) return <div className="text-center text-slate-400 py-10">Загрузка...</div>;
 
-  const achievements = [
-    { title: 'Первый урок', unlocked: stats.completed >= 1 },
-    { title: '10 завершённых заявок', unlocked: stats.completed >= 10 },
-    { title: 'Рейтинг 5 звёзд', unlocked: false },
-  ];
-
   // ===== Редактирование / создание профиля =====
   if (editing) {
     return (
@@ -153,6 +161,12 @@ export default function Profile() {
             })}
           </div>
         </div>
+        <button
+          onClick={() => navigate('/support?subject=tutor_subject_request&text=' + encodeURIComponent('Прошу добавить в список предметов репетиторов: '))}
+          className="text-xs text-emerald-400 hover:text-emerald-300 underline underline-offset-2 transition text-left"
+        >
+          Не нашли свой предмет в списке предметов? Напишите заявку в техподдержку
+        </button>
         {error && <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-3 text-red-400 text-sm">{error}</div>}
         <button onClick={save} disabled={busy} className="w-full py-3.5 bg-emerald-600 text-white font-bold rounded-xl disabled:opacity-50 hover:bg-emerald-700 transition">{busy ? 'Сохранение…' : 'Сохранить профиль'}</button>
         {profile && profile.status !== 'approved' && (
@@ -214,10 +228,15 @@ export default function Profile() {
         <h3 className="text-sm font-bold text-white mb-3 flex items-center gap-2"><Award className="w-4 h-4 text-emerald-400" /> Ачивки модуля</h3>
         <div className="space-y-2">
           {achievements.map((a) => (
-            <div key={a.title} className={`flex items-center gap-2 text-sm ${a.unlocked ? 'text-emerald-300' : 'text-slate-500'}`}>
-              <CheckCircle2 className={`w-4 h-4 ${a.unlocked ? 'text-emerald-400' : 'text-slate-600'}`} /> {a.title}
+            <div key={a.code} className={`flex items-center gap-2 text-sm ${a.unlocked ? 'text-emerald-300' : 'text-slate-500'}`} title={a.description}>
+              <CheckCircle2 className={`w-4 h-4 shrink-0 ${a.unlocked ? 'text-emerald-400' : 'text-slate-600'}`} />
+              <span>{a.icon} {a.title}</span>
             </div>
           ))}
+          <div className="flex items-center gap-2 text-sm text-slate-500">
+            <Lock className="w-4 h-4 shrink-0 text-slate-600" />
+            <span>Рейтинг 5 звёзд — скоро (после запуска системы рейтинга)</span>
+          </div>
         </div>
       </div>
 

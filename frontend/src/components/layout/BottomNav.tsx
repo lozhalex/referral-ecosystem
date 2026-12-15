@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Home, BarChart3, ScrollText, User, Car, BookOpen, Ticket, Theater, GraduationCap } from 'lucide-react';
+import { Home, BarChart3, ScrollText, User, Car, BookOpen, Ticket, Theater, GraduationCap, Compass, Briefcase } from 'lucide-react';
 import { apiClient } from '../../api/client';
 
 interface BottomNavProps {
-  module: 'domovoy' | 'auto' | 'tickets' | 'tutor';
+  module: 'domovoy' | 'auto' | 'tickets' | 'tutor' | 'projects';
 }
 
 interface Tab {
@@ -43,6 +43,12 @@ const NAV_CONFIG: Record<string, Tab[]> = {
     { id: 'requests', icon: ScrollText, label: 'Заявки', path: '/tutor/requests' },
     { id: 'teacher', icon: GraduationCap, label: 'Учительская', path: '/tutor/teacher' },
     { id: 'profile', icon: User, label: 'Профиль', path: '/tutor/profile' },
+  ],
+  projects: [
+    { id: 'home', icon: Home, label: 'Главная', path: '/projects' },
+    { id: 'explore', icon: Compass, label: 'Проекты', path: '/projects/explore' },
+    { id: 'my', icon: Briefcase, label: 'Мои', path: '/projects/my' },
+    { id: 'profile', icon: User, label: 'Профиль', path: '/projects/profile' },
   ],
 };
 

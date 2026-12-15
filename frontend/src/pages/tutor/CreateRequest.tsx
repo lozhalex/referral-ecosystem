@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { apiClient } from '../../api/client';
 import { CheckCircle2 } from 'lucide-react';
 
@@ -13,6 +14,7 @@ const GOALS = ['ЕГЭ / ОГЭ', 'Школьная программа', 'Оли
 const ACTIVE = ['created', 'in_contact', 'awaiting_confirmation'];
 
 export default function CreateRequest({ onBack }: { onBack: () => void }) {
+  const [searchParams] = useSearchParams();
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [subjectId, setSubjectId] = useState<number | ''>('');
   const [grade, setGrade] = useState<number | ''>('');
@@ -27,11 +29,18 @@ export default function CreateRequest({ onBack }: { onBack: () => void }) {
   const [success, setSuccess] = useState(false);
 
   useEffect(() => {
-    apiClient.get('/api/tutor/subjects').then((res) => { if (res.data.success) setSubjects(res.data.subjects || []); }).catch(() => {});
+    apiClient.get('/api/tutor/subjects').then((res) => {
+      if (res.data.success) {
+        setSubjects(res.data.subjects || []);
+        // Предзаполнение предмета из ?subject=ID (клик по карточке предмета)
+        const pre = Number(searchParams.get('subject'));
+        if (pre) setSubjectId(pre);
+      }
+    }).catch(() => {});
     apiClient.get('/api/tutor/requests').then((res) => {
       if (res.data.success) setActiveCount((res.data.requests || []).filter((r: { status: string }) => ACTIVE.includes(r.status)).length);
     }).catch(() => {});
-  }, []);
+  }, [searchParams]);
 
   const subjectOptions = subjects.flatMap((s) => [
     { id: s.id, name: s.name },

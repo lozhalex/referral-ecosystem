@@ -26,6 +26,9 @@ import adminHousingRoutes from './routes/adminHousing';
 import { registerHousingCron } from './cron/housingCron';
 import tutorRoutes, { adminTutorRouter } from './routes/tutor';
 import { registerTutorCron } from './cron/tutorAutoConfirm';
+import projectsRoutes from './routes/projects';
+import adminProjectsRoutes from './routes/adminProjects';
+import { registerProjectsCron } from './cron/projectsCron';
 import adminEventOrganizers from './routes/adminEventOrganizers';
 
 const app = express();
@@ -109,6 +112,8 @@ app.use('/api/housing-service', housingServiceRoutes);
 app.use('/api/admin', adminHousingRoutes);
 app.use('/api/tutor', tutorRoutes);
 app.use('/api/admin/tutor', adminTutorRouter);
+app.use('/api/projects', projectsRoutes);
+app.use('/api/admin/projects', adminProjectsRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ success: true, message: 'OK', timestamp: new Date().toISOString() });
@@ -207,6 +212,9 @@ registerHousingCron();
 
 // 🆕 Репетиторы: автоподтверждение заявок через 48 часов
 registerTutorCron();
+
+// 🆕 Совместные проекты: проверка дедлайнов, возвраты при провале
+registerProjectsCron();
 
 // =================================================================
 // 🆕 GLOBAL ERROR HANDLER

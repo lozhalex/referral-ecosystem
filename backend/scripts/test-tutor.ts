@@ -33,7 +33,8 @@ async function cleanup() {
   await prisma.tutorProfile.deleteMany({});
   await prisma.serviceDispute.deleteMany({ where: { moduleId: 'tutor' } });
   await prisma.tutorSubject.deleteMany({});
-  await prisma.user.deleteMany({ where: { phone: TUTOR_PHONE } });
+  // Пользователь TUTOR_PHONE не удаляется: телефон общий с тестами других модулей
+  // (wallet/ticket/event/master и т.п.), удаление ломает FK. Переиспользуется через upsert.
 }
 
 async function main() {
@@ -57,7 +58,11 @@ async function main() {
   const loginS = await api('POST', '/api/auth/login', { body: { phone: STUDENT_PHONE, password: '1234' } });
   const tokenS = loginS.data?.token;
   const hash = await bcrypt.hash('1234', 10);
-  const tutorUser = await prisma.user.create({ data: { phone: TUTOR_PHONE, passwordHash: hash } });
+  const tutorUser = await prisma.user.upsert({
+    where: { phone: TUTOR_PHONE },
+    update: { passwordHash: hash },
+    create: { phone: TUTOR_PHONE, passwordHash: hash },
+  });
   const loginT = await api('POST', '/api/auth/login', { body: { phone: TUTOR_PHONE, password: '1234' } });
   const tokenT = loginT.data?.token;
 
@@ -145,7 +150,11 @@ async function main() {
   check('Cron 48ч автоподтверждение → completed', cronCount >= 1 && req3After?.status === 'completed', req3After);
 
   // Админ: прямое назначение + отзыв + статистика
-  const directUser = await prisma.user.create({ data: { phone: '+79000000003', passwordHash: hash } });
+  const directUser = await prisma.user.upsert({
+    where: { phone: '+79000000003' },
+    update: { passwordHash: hash },
+    create: { phone: '+79000000003', passwordHash: hash },
+  });
   const direct = await api('POST', `/api/admin/tutor/users/${directUser.id}/master-profile`, { token: tokenS, body: { subjects: [{ subjectId: algebra.id, ratePerHour: 1500 }], experience: 'Эксперт' } });
   check('POST /users/:id/master-profile — прямое назначение', direct.status === 200 && !!direct.data?.profileId, direct.data);
   const directRole = await prisma.user.findUnique({ where: { id: directUser.id } });
@@ -163,6 +172,35 @@ async function main() {
   const studentAdmin = await api('GET', '/api/admin/tutor/applications', { token: tokenT });
   check('Репетитор без прав админа — 403', studentAdmin.status === 403, studentAdmin.status);
 
+  // --- Кликабельные предметы (16.docx, задача 5) ---
+  await prisma.tutorProfile.update({ where: { userId: tutorUser.id }, data: { status: 'approved' } });
+  const tutorsList = await api('GET', `/api/tutor/tutors?subject=${algebra.id}`, { token: tokenS });
+  check('GET /tutors?subject — 1 одобренный (<10 → список)', tutorsList.status === 200 && tutorsList.data?.tutors?.length === 1, tutorsList.data);
+  check('Телефон в списке замаскирован', String(tutorsList.data?.tutors?.[0]?.phone || '').includes('*******'), tutorsList.data?.tutors?.[0]);
+  const pubProfile = await api('GET', `/api/tutor/tutors/${tutorUser.id}`, { token: tokenS });
+  check('GET /tutors/:userId — публичный профиль approved', pubProfile.status === 200 && (pubProfile.data?.tutor?.subjects || []).length >= 1, pubProfile.data);
+  const studentUser = await prisma.user.findUnique({ where: { phone: STUDENT_PHONE } });
+  const pub404 = await api('GET', `/api/tutor/tutors/${studentUser!.id}`, { token: tokenS });
+  check('Публичный профиль не-репетитора → 404', pub404.status === 404, pub404.data);
+
+  // ≥10 репетиторов по предмету (фронт покажет модалку «создайте заявку»)
+  const extraUsers: number[] = [];
+  for (let i = 0; i < 9; i++) {
+    const u = await prisma.user.create({ data: { phone: `+790000002${String(i).padStart(2, '0')}`, passwordHash: hash } });
+    const p = await prisma.tutorProfile.create({ data: { userId: u.id, status: 'approved' } });
+    await prisma.tutorSubjectProfile.create({ data: { profileId: p.id, subjectId: algebra.id, ratePerHour: 1000 } });
+    extraUsers.push(u.id);
+  }
+  const count10 = await api('GET', `/api/tutor/subjects/${algebra.id}/tutors-count`, { token: tokenS });
+  check('≥10: счётчик предмета = 10', count10.data?.count === 10, count10.data);
+  const list10 = await api('GET', `/api/tutor/tutors?subject=${algebra.id}`, { token: tokenS });
+  check('GET /tutors — 10 репетиторов по предмету', list10.data?.tutors?.length === 10, list10.data?.tutors?.length);
+  await prisma.tutorSubjectProfile.deleteMany({ where: { profile: { userId: { in: extraUsers } } } });
+  await prisma.tutorProfile.deleteMany({ where: { userId: { in: extraUsers } } });
+  await prisma.user.deleteMany({ where: { id: { in: extraUsers } } });
+
+  await prisma.tutorSubjectProfile.deleteMany({ where: { profile: { userId: directUser.id } } });
+  await prisma.tutorProfile.deleteMany({ where: { userId: directUser.id } });
   await prisma.user.deleteMany({ where: { phone: '+79000000003' } });
   console.log(`\nИтог: ${passed} passed, ${failed} failed`);
   await prisma.$disconnect();

@@ -17,6 +17,14 @@ export default function Dashboard() {
   const [counts, setCounts] = useState<Record<number, number>>({});
   const [expanded, setExpanded] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [manyModal, setManyModal] = useState<Subject | null>(null);
+
+  // <10 репетиторов → список; ≥10 → модалка с предложением создать заявку
+  const handleSubjectClick = (s: Subject) => {
+    const count = counts[s.id] ?? 0;
+    if (count >= 10) setManyModal(s);
+    else navigate(`/tutor/subject/${s.id}`);
+  };
 
   useEffect(() => {
     loadSubjects();
@@ -48,21 +56,33 @@ export default function Dashboard() {
 
   const subjectCard = (s: Subject, isChild = false) => (
     <div key={s.id} className={isChild ? 'bg-white/5 border border-white/10 rounded-lg p-3' : 'glass rounded-xl border border-white/5 overflow-hidden'}>
-      <button
-        onClick={() => !isChild && setExpanded((e) => (e === s.id ? null : s.id))}
-        className={`w-full flex items-center justify-between gap-2 text-left ${isChild ? '' : 'p-4'}`}
-      >
-        <span className="flex items-center gap-2 min-w-0">
+      <div className={`w-full flex items-center justify-between gap-2 ${isChild ? '' : 'p-4'}`}>
+        <button
+          onClick={() => handleSubjectClick(s)}
+          className="flex items-center gap-2 min-w-0 flex-1 text-left hover:opacity-80 transition"
+        >
           <BookOpen className={`flex-shrink-0 ${isChild ? 'w-4 h-4 text-emerald-400/70' : 'w-5 h-5 text-emerald-400'}`} />
           <span className={`font-semibold text-white truncate ${isChild ? 'text-sm' : ''}`}>{s.name}</span>
-        </span>
+        </button>
         <span className="flex items-center gap-2 flex-shrink-0">
-          <span className="text-xs text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded-full">{counts[s.id] ?? 0} реп.</span>
+          <button
+            onClick={() => handleSubjectClick(s)}
+            className="text-xs text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded-full hover:bg-emerald-500/20 transition"
+            title="Посмотреть репетиторов"
+          >
+            {counts[s.id] ?? 0} реп.
+          </button>
           {!isChild && (s.children?.length > 0) && (
-            <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${expanded === s.id ? 'rotate-180' : ''}`} />
+            <button
+              onClick={() => setExpanded((e) => (e === s.id ? null : s.id))}
+              aria-label="Раскрыть подпредметы"
+              className="p-0.5"
+            >
+              <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${expanded === s.id ? 'rotate-180' : ''}`} />
+            </button>
           )}
         </span>
-      </button>
+      </div>
       {!isChild && expanded === s.id && s.children?.length > 0 && (
         <div className="px-4 pb-4 space-y-2">
           {s.children.map((c) => subjectCard(c, true))}
@@ -118,6 +138,28 @@ export default function Dashboard() {
       </button>
 
       <TryAlso />
+
+      {/* Модалка: репетиторов ≥ 10 */}
+      {manyModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onClick={() => setManyModal(null)}>
+          <div className="glass rounded-2xl p-6 border border-white/10 max-w-sm w-full space-y-4 text-center" onClick={(e) => e.stopPropagation()}>
+            <GraduationCap className="w-12 h-12 mx-auto text-emerald-400" />
+            <h3 className="text-lg font-bold text-white font-display">{manyModal.name}</h3>
+            <p className="text-sm text-slate-400">
+              Репетиторов по этому предмету много — создайте заявку на поиск репетитора
+            </p>
+            <button
+              onClick={() => navigate(`/tutor/create?subject=${manyModal.id}`)}
+              className="w-full py-2.5 bg-emerald-600 text-white font-bold rounded-xl hover:bg-emerald-700 transition"
+            >
+              Найти репетитора
+            </button>
+            <button onClick={() => setManyModal(null)} className="w-full py-2.5 bg-white/10 text-slate-300 rounded-xl hover:bg-white/20 transition">
+              Отмена
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

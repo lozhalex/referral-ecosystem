@@ -119,6 +119,16 @@ export const projects: Project[] = [
     votes: 0,
   },
   {
+    id: 'projects',
+    icon: '🚀',
+    title: 'Совместные проекты',
+    description: 'Краудфандинг и поиск партнёров для ваших идей',
+    status: 'available',
+    route: '/projects',
+    stage: 1,
+    votes: 0,
+  },
+  {
     id: 'job',
     icon: '💼',
     title: 'Работа',

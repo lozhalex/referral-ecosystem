@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { authenticateToken } from '../middleware/authenticateToken';
 import { requireAdmin } from '../middleware/requireAdmin';
+import { checkAndUnlockAchievements } from '../utils/achievements';
 
 const router = Router();
 const adminTutorRouter = Router();
@@ -70,7 +71,8 @@ router.post('/requests', authenticateToken, async (req: any, res: Response) => {
         description: String(description).trim(), budget: Number(budget), status: 'created',
       },
     });
-    res.json({ success: true, request });
+    const unlocked = await checkAndUnlockAchievements(userId, 'sync');
+    res.json({ success: true, request, unlockedAchievements: unlocked });
   } catch (err) {
     console.error('Create tutor request error:', err);
     res.status(500).json({ success: false, message: 'Ошибка сервера' });
@@ -159,7 +161,8 @@ router.post('/requests/:id/responses', authenticateToken, async (req: any, res: 
     const response = await prisma.tutorResponse.create({
       data: { requestId: id, tutorId, message: message ? String(message).trim() : null, rate: Number(rate), status: 'pending' },
     });
-    res.json({ success: true, response });
+    const unlocked = await checkAndUnlockAchievements(tutorId, 'sync');
+    res.json({ success: true, response, unlockedAchievements: unlocked });
   } catch (err) {
     console.error('Tutor respond error:', err);
     res.status(500).json({ success: false, message: 'Ошибка сервера' });
@@ -180,6 +183,8 @@ router.post('/responses/:id/accept', authenticateToken, async (req: any, res: Re
       await tx.tutorRequest.update({ where: { id: response.requestId }, data: { status: 'in_contact' } });
     });
     const updated = await prisma.tutorRequest.findUnique({ where: { id: response.requestId } });
+    await checkAndUnlockAchievements(response.request.userId, 'sync');
+    await checkAndUnlockAchievements(response.tutorId, 'sync');
     res.json({ success: true, request: updated, tutorPhone: response.tutor.phone });
   } catch (err) {
     console.error('Accept tutor response error:', err);
@@ -229,7 +234,10 @@ router.post('/requests/:id/confirm', authenticateToken, async (req: any, res: Re
     if (!request || request.userId !== req.user.userId) return res.status(403).json({ success: false, message: 'Нет доступа' });
     if (request.status !== 'awaiting_confirmation') return res.status(400).json({ success: false, message: 'Заявка не ожидает подтверждения' });
     const updated = await prisma.tutorRequest.update({ where: { id }, data: { status: 'completed', confirmedAt: new Date() } });
-    res.json({ success: true, request: updated });
+    const unlocked = await checkAndUnlockAchievements(req.user.userId, 'sync');
+    const accepted = await prisma.tutorResponse.findFirst({ where: { requestId: id, status: 'accepted' } });
+    if (accepted) await checkAndUnlockAchievements(accepted.tutorId, 'sync');
+    res.json({ success: true, request: updated, unlockedAchievements: unlocked });
   } catch (err) {
     console.error('Confirm tutor request error:', err);
     res.status(500).json({ success: false, message: 'Ошибка сервера' });
@@ -386,6 +394,91 @@ router.put('/consent', authenticateToken, async (req: any, res: Response) => {
     res.json({ success: true, phoneShareConsent: consent });
   } catch (err) {
     console.error('Update tutor consent error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+// ===================== ПУБЛИЧНЫЕ РЕПЕТИТОРЫ =====================
+
+const serializeTutor = (p: any) => ({
+  id: p.id,
+  userId: p.userId,
+  phone: p.user?.phone ? `${p.user.phone.slice(0, 2)}*******${p.user.phone.slice(-2)}` : '',
+  education: p.education,
+  experience: p.experience,
+  about: p.about ?? null,
+  formatOnline: p.formatOnline ?? true,
+  formatOffline: p.formatOffline ?? false,
+  subjects: (p.subjects || []).map((sp: any) => ({
+    subjectId: sp.subjectId,
+    name: sp.subject?.name || '',
+    ratePerHour: sp.ratePerHour,
+  })),
+});
+
+// GET /tutors?subject=ID — одобренные репетиторы по предмету
+router.get('/tutors', authenticateToken, async (req: any, res: Response) => {
+  try {
+    const subjectId = Number(req.query.subject);
+    if (!subjectId) return res.status(400).json({ success: false, message: 'Укажите предмет' });
+    const profiles = await prisma.tutorProfile.findMany({
+      where: { status: 'approved', subjects: { some: { subjectId } } },
+      include: { user: { select: { phone: true } }, subjects: { include: { subject: true } } },
+      orderBy: { id: 'asc' },
+    });
+    res.json({ success: true, tutors: profiles.map(serializeTutor) });
+  } catch (err) {
+    console.error('Tutors by subject error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+// GET /tutors/:userId — публичный профиль одобренного репетитора
+router.get('/tutors/:userId', authenticateToken, async (req: any, res: Response) => {
+  try {
+    const userId = Number(req.params.userId);
+    const profile = await prisma.tutorProfile.findUnique({
+      where: { userId },
+      include: { user: { select: { phone: true } }, subjects: { include: { subject: true } } },
+    });
+    if (!profile || profile.status !== 'approved') {
+      return res.status(404).json({ success: false, message: 'Репетитор не найден' });
+    }
+    res.json({ success: true, tutor: serializeTutor(profile) });
+  } catch (err) {
+    console.error('Public tutor profile error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+// ===================== АЧИВКИ =====================
+
+// GET /achievements — ачивки модуля с sync-пересчётом по факту данных в БД
+router.get('/achievements', authenticateToken, async (req: any, res: Response) => {
+  try {
+    const userId = req.user.userId;
+    await checkAndUnlockAchievements(userId, 'sync');
+
+    const allAchievements = await prisma.achievement.findMany({
+      where: { module: 'tutor' },
+      orderBy: { id: 'asc' },
+    });
+    const unlocked = await prisma.userAchievement.findMany({
+      where: { userId },
+      select: { achievementId: true, unlockedAt: true },
+    });
+    const unlockedMap = new Map(unlocked.map(u => [u.achievementId, u.unlockedAt]));
+    const result = allAchievements.map(a => ({
+      code: a.code,
+      title: a.title,
+      description: a.description,
+      icon: a.icon,
+      unlocked: unlockedMap.has(a.id),
+      unlockedAt: unlockedMap.get(a.id) ?? null,
+    }));
+    res.json({ success: true, achievements: result });
+  } catch (err) {
+    console.error('Tutor achievements error:', err);
     res.status(500).json({ success: false, message: 'Ошибка сервера' });
   }
 });

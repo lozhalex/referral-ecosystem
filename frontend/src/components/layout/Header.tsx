@@ -4,7 +4,7 @@ import { Settings, UserPlus, HelpCircle, Headset, User } from 'lucide-react';
 import ShareModal from '../ShareModal';
 
 interface HeaderProps {
-  module: 'domovoy' | 'auto' | 'tickets' | 'tutor';
+  module: 'domovoy' | 'auto' | 'tickets' | 'tutor' | 'projects';
   showBack?: boolean;
 }
 
@@ -13,6 +13,7 @@ const MODULE_TITLES = {
   auto: 'Помощник автомобилиста',
   tickets: 'Билеты',
   tutor: 'Репетиторы',
+  projects: 'Совместные проекты',
 };
 
 const iconBtn =

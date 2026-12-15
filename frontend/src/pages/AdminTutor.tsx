@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../api/client';
+import ModuleBackup from '../components/ModuleBackup';
 
 interface Application { id: number; education: string | null; experience: string | null; user: { id: number; phone: string }; subjects: { ratePerHour: number; subject: { name: string } }[] }
 interface Subject { id: number; name: string; parentId: number | null; isActive: boolean }
@@ -185,6 +186,16 @@ export default function AdminTutor() {
             </table>
           </div>
         )}
+
+        {/* Бэкапы модуля */}
+        <div className="mt-8 bg-slate-900 border border-white/10 rounded-xl p-6">
+          <h2 className="text-lg font-bold text-gray-100 mb-2">💾 Бэкапы модуля «Репетиторы»</h2>
+          <p className="text-sm text-gray-400 mb-4">
+            Экспорт: предметы, профили репетиторов, ставки, заявки, отклики, ачивки.
+            Импорт требует, чтобы пользователи уже были в базе.
+          </p>
+          <ModuleBackup type="tutor" label="Репетиторов" />
+        </div>
       </div>
 
       {resolveTarget && (

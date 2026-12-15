@@ -222,6 +222,9 @@ router.get('/me', authenticateToken, async (req: any, res: Response) => {
         // 🆕 Модульные роли для фронтовых кнопок
         eventOrganizer: { select: { id: true, status: true } },
         tutorProfile: { select: { id: true, status: true } },
+        // 🆕 Блокировка в модуле «Совместные проекты»
+        projectsBlocked: true,
+        projectsBlockReason: true,
         wallet: { select: { balance: true } },
         referredBy: { select: { id: true, phone: true } },
         referrals: {

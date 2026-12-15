@@ -1,10 +1,11 @@
 import { useNavigate } from 'react-router-dom';
-import { Car, Building, Ticket } from 'lucide-react';
+import { Car, Building, Ticket, Rocket } from 'lucide-react';
 
 const MODULES = [
   { icon: Car, title: 'Автомобилист', desc: 'Прогноз ТО и журнал обслуживания', path: '/auto' },
   { icon: Building, title: 'Домовой', desc: 'Счётчики ЖКХ и заявки на ремонт', path: '/domovoy' },
   { icon: Ticket, title: 'Билеты', desc: 'Закрытые события и кэшбек', path: '/tickets' },
+  { icon: Rocket, title: 'Совместные проекты', desc: 'Краудфандинг и поиск партнёров', path: '/projects' },
 ];
 
 export default function TryAlso() {
@@ -12,7 +13,7 @@ export default function TryAlso() {
   return (
     <div className="glass rounded-xl p-5 border border-white/5">
       <h3 className="text-sm font-bold text-white font-display mb-3">Попробуйте также</h3>
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3">
         {MODULES.map((m) => (
           <button
             key={m.path}

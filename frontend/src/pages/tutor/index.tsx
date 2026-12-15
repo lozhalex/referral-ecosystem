@@ -6,6 +6,8 @@ import Profile from './Profile';
 import CreateRequest from './CreateRequest';
 import RequestDetails from './RequestDetails';
 import Settings from './Settings';
+import SubjectTutors from './SubjectTutors';
+import TutorPublicProfile from './TutorPublicProfile';
 
 export default function Tutor() {
   const location = useLocation();
@@ -15,6 +17,8 @@ export default function Tutor() {
   const getActiveTab = () => {
     if (pathname === '/tutor' || pathname === '/tutor/') return 'dashboard';
     if (/^\/tutor\/requests\/\d+/.test(pathname)) return 'requestDetails';
+    if (/^\/tutor\/subject\/\d+/.test(pathname)) return 'subjectTutors';
+    if (/^\/tutor\/tutor\/\d+/.test(pathname)) return 'tutorProfile';
     if (pathname.startsWith('/tutor/requests')) return 'requests';
     if (pathname.startsWith('/tutor/teacher')) return 'teacher';
     if (pathname.startsWith('/tutor/profile')) return 'profile';
@@ -37,6 +41,14 @@ export default function Tutor() {
     case 'requestDetails': {
       const id = Number(pathname.match(/^\/tutor\/requests\/(\d+)/)?.[1]);
       return <RequestDetails requestId={id} onBack={() => navigate('/tutor/requests')} />;
+    }
+    case 'subjectTutors': {
+      const id = Number(pathname.match(/^\/tutor\/subject\/(\d+)/)?.[1]);
+      return <SubjectTutors subjectId={id} onBack={() => navigate('/tutor')} />;
+    }
+    case 'tutorProfile': {
+      const id = Number(pathname.match(/^\/tutor\/tutor\/(\d+)/)?.[1]);
+      return <TutorPublicProfile userId={id} onBack={() => navigate(-1)} />;
     }
     case 'settings':
       return <Settings onBack={() => navigate('/tutor')} />;

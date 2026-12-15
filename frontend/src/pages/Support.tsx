@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { apiClient } from '../api/client';
 import {
   Headset, ArrowLeft, Send, Clock, CheckCircle2, MessageSquare 
@@ -18,11 +18,15 @@ const SUBJECTS = [
   { value: 'rcb_registration', label: 'Заявка на регистрацию в РЦБ' },
   { value: 'smart_payment', label: 'Подтверждение оплаты СМАРТ' },
   { value: 'tech', label: 'Техническая проблема' },
+  { value: 'projects_complaint', label: 'Жалоба на проект' },
+  { value: 'projects_suggestion', label: 'Пожелание по модулю Совместные проекты' },
+  { value: 'tutor_subject_request', label: 'Запрос на добавление предмета репетиторов' },
   { value: 'other', label: 'Другое' }
 ];
 
 export default function Support() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -34,6 +38,25 @@ export default function Support() {
   useEffect(() => {
     loadTickets();
   }, []);
+
+  // Предзаполнение из query-параметров: ?subject=...&module=...&text=...
+  useEffect(() => {
+    const subjectParam = searchParams.get('subject');
+    const moduleParam = searchParams.get('module');
+    const textParam = searchParams.get('text');
+    if (subjectParam && SUBJECTS.some((s) => s.value === subjectParam)) {
+      setFormData((prev) => ({ ...prev, subject: subjectParam }));
+      setShowForm(true);
+    }
+    if (textParam) {
+      setFormData((prev) => ({ ...prev, message: `${textParam}${prev.message}` }));
+      setShowForm(true);
+    }
+    if (moduleParam) {
+      setFormData((prev) => ({ ...prev, message: `Модуль: ${moduleParam}\n\n${prev.message}` }));
+      setShowForm(true);
+    }
+  }, [searchParams]);
 
   const loadTickets = async () => {
     try {

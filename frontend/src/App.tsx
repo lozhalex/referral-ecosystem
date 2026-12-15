@@ -16,6 +16,8 @@ import AutoHelper from './pages/AutoHelper';
 import Domovoy from './pages/Domovoy';
 import Tutor from './pages/tutor';
 import AdminTutor from './pages/AdminTutor';
+import Projects from './pages/Projects';
+import AdminProjects from './pages/AdminProjects';
 import Tickets from './pages/Tickets';
 import SmartBenefits from './pages/SmartBenefits';
 import Faq from './pages/Faq';
@@ -100,6 +102,14 @@ function App() {
               </ModuleLayout>
             }
           />
+          <Route
+            path="/projects/*"
+            element={
+              <ModuleLayout module="projects">
+                <Projects />
+              </ModuleLayout>
+            }
+          />
           <Route path="/tickets/settings" element={<TicketsSettings />} />
           <Route path="/tickets/scanner" element={<TicketsScanner />} />
           <Route path="/events" element={<Navigate to="/tickets/events" replace />} />
@@ -112,6 +122,7 @@ function App() {
           <Route path="/admin/domovoy" element={<AdminDomovoy />} />
           <Route path="/admin/housing" element={<AdminHousing />} />
           <Route path="/admin/tutor" element={<AdminTutor />} />
+          <Route path="/admin/projects" element={<AdminProjects />} />
           <Route path="/scanner" element={<Scanner />} />
           <Route path="/auto/scanner" element={<AutoScanner />} />
         </Route>

@@ -151,6 +151,68 @@ export async function checkAndUnlockAchievements(
       }
     }
 
+    // === МОДУЛЬ РЕПЕТИТОРЫ ===
+    if (ach.module === 'tutor') {
+      switch (ach.code) {
+        case 'FIRST_REQUEST': {
+          const count = await prisma.tutorRequest.count({ where: { userId } });
+          shouldUnlock = count >= 1;
+          break;
+        }
+        case 'FIRST_RESPONSE': {
+          const count = await prisma.tutorResponse.count({ where: { tutorId: userId } });
+          shouldUnlock = count >= 1;
+          break;
+        }
+        case 'FIRST_LESSON': {
+          const count = await prisma.tutorRequest.count({ where: { userId, status: 'completed' } });
+          shouldUnlock = count >= 1;
+          break;
+        }
+        case 'TEN_COMPLETED': {
+          const count = await prisma.tutorRequest.count({ where: { userId, status: 'completed' } });
+          shouldUnlock = count >= 10;
+          break;
+        }
+      }
+    }
+
+    // === МОДУЛЬ СОВМЕСТНЫЕ ПРОЕКТЫ ===
+    if (ach.module === 'projects') {
+      switch (ach.code) {
+        case 'FIRST_PROJECT': {
+          const count = await prisma.project.count({ where: { authorId: userId } });
+          shouldUnlock = count >= 1;
+          break;
+        }
+        case 'FUNDED_PROJECT': {
+          const count = await prisma.project.count({ where: { authorId: userId, status: { in: ['funded', 'completed'] } } });
+          shouldUnlock = count >= 1;
+          break;
+        }
+        case 'FIRST_BACKER': {
+          const count = await prisma.projectPledge.count({ where: { userId } });
+          shouldUnlock = count >= 1;
+          break;
+        }
+        case 'MECENAT': {
+          const count = await prisma.projectPledge.count({ where: { userId } });
+          shouldUnlock = count >= 10;
+          break;
+        }
+        case 'PARTNER': {
+          const count = await prisma.projectPartner.count({ where: { userId, status: 'accepted' } });
+          shouldUnlock = count >= 3;
+          break;
+        }
+        case 'SERIES_CREATOR': {
+          const count = await prisma.project.count({ where: { authorId: userId, status: { in: ['funded', 'completed'] } } });
+          shouldUnlock = count >= 5;
+          break;
+        }
+      }
+    }
+
     if (shouldUnlock) {
       await prisma.userAchievement.create({
         data: { userId, achievementId: ach.id },

@@ -599,6 +599,10 @@ export default function AdminDashboard() {
               <span className="text-2xl">📚</span>
               <span>Репетиторы</span>
             </button>
+            <button onClick={() => navigate('/admin/projects')} className="flex flex-col items-center justify-center gap-2 p-4 bg-amber-600 text-white rounded-xl shadow-md hover:bg-amber-700 transition font-bold text-base">
+              <span className="text-2xl">🚀</span>
+              <span>Совместные проекты</span>
+            </button>
             <button onClick={() => { setActiveTab('support'); navigate('/admin'); }} className="relative flex flex-col items-center justify-center gap-2 p-4 bg-cyan-700 text-white rounded-xl shadow-md hover:bg-cyan-600 transition font-bold text-base">
               <span className="text-2xl">🎧</span>
               <span>Поддержка</span>

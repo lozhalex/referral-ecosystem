@@ -71,6 +71,17 @@ model User {
   tutorResponses     TutorResponse[]
   tutorRequests      TutorRequest[]
 
+  // 🆕 Совместные проекты
+  projectsAsAuthor   Project[]        @relation("ProjectAuthor")
+  projectPledges     ProjectPledge[]  @relation("ProjectPledges")
+  projectPartners    ProjectPartner[] @relation("ProjectPartners")
+  projectsSettings   UserProjectsSettings?
+  projectsBlocked      Boolean  @default(false)
+  projectsBlockReason  String?
+  projectModerationLogs ProjectModerationLog[] @relation("ProjectModerationAdmin")
+  projectMessagesSent   ProjectMessage[] @relation("ProjectMessageFrom")
+  projectMessagesReceived ProjectMessage[] @relation("ProjectMessageTo")
+
   // 🆕 Организатор мероприятий (модульная роль)
   eventOrganizer     EventOrganizer?
   eventsAsOrganizer  Event[] @relation("EventAuthor")
@@ -445,7 +456,7 @@ model Achievement {
   title       String
   description String
   icon        String
-  module      String   // 'zhkh'|'auto'|'global'
+  module      String   // 'zhkh'|'auto'|'tickets'|'tutor'|'projects'|'global'
 
   users       UserAchievement[]
 }
@@ -516,6 +527,7 @@ model City {
   masterProfiles  HousingMasterProfile[]
   applications    HousingMasterApplication[]
   apartments      Apartment[]
+  projects        Project[]
 }
 
 model HousingServiceCategory {
@@ -769,4 +781,163 @@ model UserTicketsSettings {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("UserTicketsSettings")
+}
+
+// ==========================================
+// 🆕 МОДУЛЬ «СОВМЕСТНЫЕ ПРОЕКТЫ»
+// ==========================================
+
+model Project {
+  id            Int       @id @default(autoincrement())
+  authorId      Int
+  title         String
+  description   String
+  category      String    @default("other") // business | creativity | sport | prototype | other
+  goalAmount    Int
+  currentAmount Int       @default(0)
+  deadline      DateTime
+  flexibleGoal  Boolean   @default(false)
+  status        String    @default("draft") // draft | pending | active | blocked | funded | failed | completed | cancelled
+  cityId        Int?
+  coverImage    String?
+  isFree        Boolean   @default(true)
+  // Комиссия с успешного сбора: 3% платформа + 2% РЦБ
+  commissionPlatform Int  @default(0)
+  commissionRcb      Int  @default(0)
+  fundedAt      DateTime?
+  // Модерация
+  moderationReason String?
+  blockedReason    String?
+  blockedAt        DateTime?
+  submittedAt      DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  author   User            @relation("ProjectAuthor", fields: [authorId], references: [id])
+  city     City?           @relation(fields: [cityId], references: [id])
+  rewards  ProjectReward[]
+  pledges  ProjectPledge[]
+  partners ProjectPartner[]
+  updates  ProjectUpdate[]
+  moderationLogs ProjectModerationLog[]
+  messages       ProjectMessage[]
+
+  @@index([authorId])
+  @@index([status, category])
+  @@index([deadline])
+}
+
+model ProjectModerationLog {
+  id        Int      @id @default(autoincrement())
+  projectId Int?     // null для действий уровня пользователя (блокировка в модуле)
+  userId    Int?     // целевой пользователь для user_blocked / user_unblocked
+  action    String   // submitted | approved | rejected | blocked | unblocked | cancelled | user_blocked | user_unblocked
+  adminId   Int?
+  reason    String?
+  createdAt DateTime @default(now())
+
+  project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  admin   User?    @relation("ProjectModerationAdmin", fields: [adminId], references: [id])
+
+  @@index([projectId])
+  @@index([userId])
+}
+
+model ProjectMessage {
+  id         Int      @id @default(autoincrement())
+  projectId  Int
+  fromUserId Int
+  toUserId   Int
+  text       String
+  isRead     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  from    User    @relation("ProjectMessageFrom", fields: [fromUserId], references: [id])
+  to      User    @relation("ProjectMessageTo", fields: [toUserId], references: [id])
+
+  @@index([projectId])
+  @@index([fromUserId])
+  @@index([toUserId])
+}
+
+model ProjectReward {
+  id              Int       @id @default(autoincrement())
+  projectId       Int
+  title           String
+  description     String?
+  minContribution Int
+  quantity        Int?      // null = без лимита
+  claimed         Int       @default(0)
+  deliveryDate    DateTime?
+
+  project Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  pledges ProjectPledge[]
+
+  @@index([projectId])
+}
+
+model ProjectPledge {
+  id         Int       @id @default(autoincrement())
+  projectId  Int
+  userId     Int
+  amount     Int
+  rewardId   Int?
+  status     String    @default("paid") // paid | refunded
+  paidAt     DateTime?
+  refundedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  project Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User           @relation("ProjectPledges", fields: [userId], references: [id])
+  reward  ProjectReward? @relation(fields: [rewardId], references: [id])
+
+  @@index([projectId])
+  @@index([userId])
+}
+
+model ProjectPartner {
+  id        Int       @id @default(autoincrement())
+  projectId Int
+  userId    Int
+  role      String?
+  share     Int?      // доля партнёра, %
+  status    String    @default("invited") // invited | pending | accepted | declined
+  message   String?
+  joinedAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation("ProjectPartners", fields: [userId], references: [id])
+
+  @@unique([projectId, userId])
+  @@index([userId])
+}
+
+model ProjectUpdate {
+  id          Int      @id @default(autoincrement())
+  projectId   Int
+  title       String
+  content     String
+  publishedAt DateTime @default(now())
+  isPublic    Boolean  @default(true)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+}
+
+// Настройки модуля Совместные проекты
+model UserProjectsSettings {
+  id          Int      @id @default(autoincrement())
+  userId      Int      @unique
+  pushEnabled Boolean  @default(true)
+  cityId      Int?
+  interests   String   @default("[]") // JSON-массив категорий интересов
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("UserProjectsSettings")
 }

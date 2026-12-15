@@ -117,6 +117,27 @@ export const SHARE_TEXTS: Record<string, ModuleShareTexts> = {
       }
     ]
   },
+  projects: {
+    moduleId: 'projects',
+    moduleName: 'Совместные проекты',
+    texts: [
+      {
+        id: 'projects-rational',
+        text: 'Запустил сбор на свою идею через «Совместные проекты» в Бумеранге — краудфандинг и поиск партнёров в одном месте. Размещение бесплатное. Попробуй: {link}',
+        tone: 'rational'
+      },
+      {
+        id: 'projects-emotional',
+        text: 'Нашёл площадку, где идеи собирают деньги и команду 🚀 «Совместные проекты» в Бумеранге — поддержи чужой проект или запусти свой: {link}',
+        tone: 'emotional'
+      },
+      {
+        id: 'projects-short',
+        text: 'Краудфандинг и партнёрства в Бумеранге 🚀 Заходи: {link}',
+        tone: 'short'
+      }
+    ]
+  },
   // Сохраняем events для обратной совместимости (если где-то используется)
   events: {
     moduleId: 'events',

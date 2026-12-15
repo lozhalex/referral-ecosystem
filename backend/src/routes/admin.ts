@@ -931,6 +931,203 @@ router.post('/import/domovoy', requireAdmin, async (req: Request, res: Response)
   }
 });
 
+// ===================== БЭКАПЫ: РЕПЕТИТОРЫ =====================
+
+router.get('/export/tutor', requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const [subjects, profiles, subjectProfiles, requests, responses, userAchievements] = await Promise.all([
+      prisma.tutorSubject.findMany({ orderBy: { id: 'asc' } }),
+      prisma.tutorProfile.findMany({ orderBy: { id: 'asc' } }),
+      prisma.tutorSubjectProfile.findMany({ orderBy: { id: 'asc' } }),
+      prisma.tutorRequest.findMany({ orderBy: { id: 'asc' } }),
+      prisma.tutorResponse.findMany({ orderBy: { id: 'asc' } }),
+      prisma.userAchievement.findMany({ where: { achievement: { module: 'tutor' } }, include: { achievement: true } }),
+    ]);
+    res.json({
+      success: true,
+      subjects, profiles, subjectProfiles, requests, responses,
+      achievements: userAchievements.map(ua => ({ userId: ua.userId, code: ua.achievement.code, unlockedAt: ua.unlockedAt })),
+    });
+  } catch (err) {
+    console.error('Export tutor error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+router.post('/import/tutor', requireAdmin, async (req: Request, res: Response) => {
+  try {
+    if ((req as any).user!.role !== 'SUPER_ADMIN') {
+      return res.status(403).json({ success: false, message: 'Импорт доступен только SUPER_ADMIN' });
+    }
+    const { subjects, profiles, subjectProfiles, requests, responses, achievements } = req.body;
+    for (const [name, arr] of Object.entries({ subjects, profiles, subjectProfiles, requests, responses })) {
+      if (!Array.isArray(arr)) return res.status(400).json({ success: false, message: `Неверная структура бэкапа: отсутствует массив ${name}` });
+    }
+    const ACH_META: Record<string, { title: string; description: string; icon: string }> = {
+      FIRST_REQUEST: { title: 'Первая заявка', description: 'Создана 1-я заявка на репетитора', icon: '📝' },
+      FIRST_RESPONSE: { title: 'Первый отклик', description: 'Оставлен 1-й отклик на заявку', icon: '✋' },
+      FIRST_LESSON: { title: 'Первый урок', description: 'Завершена 1-я заявка', icon: '📚' },
+      TEN_COMPLETED: { title: '10 завершённых заявок', description: 'Завершено 10 заявок', icon: '🎓' },
+    };
+    const counts = { subjects: 0, profiles: 0, subjectProfiles: 0, requests: 0, responses: 0, achievements: 0 };
+    await prisma.$transaction(async (tx) => {
+      for (const s of subjects) {
+        const data = { name: s.name, parentId: s.parentId ?? null, isActive: s.isActive ?? true };
+        await tx.tutorSubject.upsert({ where: { id: s.id }, update: data, create: { id: s.id, ...data } });
+        counts.subjects++;
+      }
+      for (const p of profiles) {
+        const data = { userId: p.userId, status: p.status || 'pending', education: p.education ?? null, experience: p.experience ?? null };
+        await tx.tutorProfile.upsert({ where: { id: p.id }, update: data, create: { id: p.id, ...data, createdAt: p.createdAt ? new Date(p.createdAt) : undefined } });
+        counts.profiles++;
+      }
+      for (const sp of subjectProfiles) {
+        const data = { profileId: sp.profileId, subjectId: sp.subjectId, ratePerHour: sp.ratePerHour };
+        await tx.tutorSubjectProfile.upsert({ where: { id: sp.id }, update: data, create: { id: sp.id, ...data } });
+        counts.subjectProfiles++;
+      }
+      for (const r of requests) {
+        const data = {
+          userId: r.userId, subjectId: r.subjectId, grade: r.grade ?? null, goal: r.goal ?? null,
+          format: r.format || 'online', address: r.address ?? null, description: r.description,
+          budget: r.budget, status: r.status || 'created',
+          completedAt: r.completedAt ? new Date(r.completedAt) : null,
+          confirmedAt: r.confirmedAt ? new Date(r.confirmedAt) : null,
+        };
+        await tx.tutorRequest.upsert({ where: { id: r.id }, update: data, create: { id: r.id, ...data, createdAt: r.createdAt ? new Date(r.createdAt) : undefined } });
+        counts.requests++;
+      }
+      for (const r of responses) {
+        const data = { requestId: r.requestId, tutorId: r.tutorId, message: r.message ?? null, rate: r.rate, status: r.status || 'pending' };
+        await tx.tutorResponse.upsert({ where: { id: r.id }, update: data, create: { id: r.id, ...data, createdAt: r.createdAt ? new Date(r.createdAt) : undefined } });
+        counts.responses++;
+      }
+      for (const ach of achievements || []) {
+        const meta = ACH_META[ach.code];
+        if (!meta) continue;
+        const achievement = await tx.achievement.upsert({ where: { code: ach.code }, update: { ...meta, module: 'tutor' }, create: { code: ach.code, ...meta, module: 'tutor' } });
+        await tx.userAchievement.upsert({ where: { userId_achievementId: { userId: ach.userId, achievementId: achievement.id } }, update: {}, create: { userId: ach.userId, achievementId: achievement.id, unlockedAt: ach.unlockedAt ? new Date(ach.unlockedAt) : new Date() } });
+        counts.achievements++;
+      }
+    });
+    console.log('[ADMIN] Импорт Репетиторов:', counts);
+    res.json({ success: true, message: `Импорт Репетиторов: предметов ${counts.subjects}, профилей ${counts.profiles}, связок ${counts.subjectProfiles}, заявок ${counts.requests}, откликов ${counts.responses}, ачивок ${counts.achievements}` });
+  } catch (err) {
+    console.error('Import tutor error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера (проверьте, что пользователи уже в базе). Данные не изменены.' });
+  }
+});
+
+// ===================== БЭКАПЫ: СОВМЕСТНЫЕ ПРОЕКТЫ =====================
+
+router.get('/export/projects', requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const [projects, rewards, pledges, partners, updates, moderationLogs, messages, cities, userAchievements] = await Promise.all([
+      prisma.project.findMany({ orderBy: { id: 'asc' } }),
+      prisma.projectReward.findMany({ orderBy: { id: 'asc' } }),
+      prisma.projectPledge.findMany({ orderBy: { id: 'asc' } }),
+      prisma.projectPartner.findMany({ orderBy: { id: 'asc' } }),
+      prisma.projectUpdate.findMany({ orderBy: { id: 'asc' } }),
+      prisma.projectModerationLog.findMany({ orderBy: { id: 'asc' } }),
+      prisma.projectMessage.findMany({ orderBy: { id: 'asc' } }),
+      prisma.city.findMany({ orderBy: { id: 'asc' } }),
+      prisma.userAchievement.findMany({ where: { achievement: { module: 'projects' } }, include: { achievement: true } }),
+    ]);
+    res.json({
+      success: true,
+      projects, rewards, pledges, partners, updates, moderationLogs, messages, cities,
+      achievements: userAchievements.map(ua => ({ userId: ua.userId, code: ua.achievement.code, unlockedAt: ua.unlockedAt })),
+    });
+  } catch (err) {
+    console.error('Export projects error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+router.post('/import/projects', requireAdmin, async (req: Request, res: Response) => {
+  try {
+    if ((req as any).user!.role !== 'SUPER_ADMIN') {
+      return res.status(403).json({ success: false, message: 'Импорт доступен только SUPER_ADMIN' });
+    }
+    const { projects, rewards, pledges, partners, updates, moderationLogs, messages, cities, achievements } = req.body;
+    for (const [name, arr] of Object.entries({ projects, rewards, pledges, partners, updates })) {
+      if (!Array.isArray(arr)) return res.status(400).json({ success: false, message: `Неверная структура бэкапа: отсутствует массив ${name}` });
+    }
+    const ACH_META: Record<string, { title: string; description: string; icon: string }> = {
+      FIRST_PROJECT: { title: 'Первый проект', description: 'Создан 1-й проект', icon: '🚀' },
+      FUNDED_PROJECT: { title: 'Успешный сбор', description: 'Проект достиг цели', icon: '🎯' },
+      FIRST_BACKER: { title: 'Первый спонсор', description: 'Поддержан 1-й проект', icon: '💝' },
+      MECENAT: { title: 'Меценат', description: 'Поддержано 10 проектов', icon: '🏅' },
+      PARTNER: { title: 'Надёжный партнёр', description: 'Партнёрство в 3 проектах', icon: '🤝' },
+      SERIES_CREATOR: { title: 'Серийный создатель', description: '5 успешных проектов', icon: '🏆' },
+    };
+    const d = (v: any) => (v ? new Date(v) : null);
+    const counts = { projects: 0, rewards: 0, pledges: 0, partners: 0, updates: 0, moderationLogs: 0, messages: 0, cities: 0, achievements: 0 };
+    await prisma.$transaction(async (tx) => {
+      for (const c of cities || []) {
+        const data = { name: c.name, isActive: c.isActive ?? true };
+        await tx.city.upsert({ where: { id: c.id }, update: data, create: { id: c.id, ...data } });
+        counts.cities++;
+      }
+      for (const p of projects) {
+        const data = {
+          authorId: p.authorId, title: p.title, description: p.description, category: p.category || 'other',
+          goalAmount: p.goalAmount, currentAmount: p.currentAmount || 0, deadline: new Date(p.deadline),
+          flexibleGoal: p.flexibleGoal ?? false, status: p.status || 'draft', cityId: p.cityId ?? null,
+          coverImage: p.coverImage ?? null, isFree: p.isFree ?? true,
+          commissionPlatform: p.commissionPlatform || 0, commissionRcb: p.commissionRcb || 0,
+          fundedAt: d(p.fundedAt), moderationReason: p.moderationReason ?? null,
+          blockedReason: p.blockedReason ?? null, blockedAt: d(p.blockedAt), submittedAt: d(p.submittedAt),
+        };
+        await tx.project.upsert({ where: { id: p.id }, update: data, create: { id: p.id, ...data, createdAt: p.createdAt ? new Date(p.createdAt) : undefined } });
+        counts.projects++;
+      }
+      for (const r of rewards) {
+        const data = { projectId: r.projectId, title: r.title, description: r.description ?? null, minContribution: r.minContribution, quantity: r.quantity ?? null, claimed: r.claimed || 0, deliveryDate: d(r.deliveryDate) };
+        await tx.projectReward.upsert({ where: { id: r.id }, update: data, create: { id: r.id, ...data } });
+        counts.rewards++;
+      }
+      for (const pl of pledges) {
+        const data = { projectId: pl.projectId, userId: pl.userId, amount: pl.amount, rewardId: pl.rewardId ?? null, status: pl.status || 'paid', paidAt: d(pl.paidAt), refundedAt: d(pl.refundedAt) };
+        await tx.projectPledge.upsert({ where: { id: pl.id }, update: data, create: { id: pl.id, ...data, createdAt: pl.createdAt ? new Date(pl.createdAt) : undefined } });
+        counts.pledges++;
+      }
+      for (const pa of partners) {
+        const data = { projectId: pa.projectId, userId: pa.userId, role: pa.role ?? null, share: pa.share ?? null, status: pa.status || 'invited', message: pa.message ?? null, joinedAt: d(pa.joinedAt) };
+        await tx.projectPartner.upsert({ where: { id: pa.id }, update: data, create: { id: pa.id, ...data, createdAt: pa.createdAt ? new Date(pa.createdAt) : undefined } });
+        counts.partners++;
+      }
+      for (const u of updates) {
+        const data = { projectId: u.projectId, title: u.title, content: u.content, isPublic: u.isPublic ?? true };
+        await tx.projectUpdate.upsert({ where: { id: u.id }, update: data, create: { id: u.id, ...data, publishedAt: u.publishedAt ? new Date(u.publishedAt) : undefined } });
+        counts.updates++;
+      }
+      for (const l of moderationLogs || []) {
+        const data = { projectId: l.projectId ?? null, userId: l.userId ?? null, action: l.action, adminId: l.adminId ?? null, reason: l.reason ?? null };
+        await tx.projectModerationLog.upsert({ where: { id: l.id }, update: data, create: { id: l.id, ...data, createdAt: l.createdAt ? new Date(l.createdAt) : undefined } });
+        counts.moderationLogs++;
+      }
+      for (const m of messages || []) {
+        const data = { projectId: m.projectId, fromUserId: m.fromUserId, toUserId: m.toUserId, text: m.text, isRead: m.isRead ?? false };
+        await tx.projectMessage.upsert({ where: { id: m.id }, update: data, create: { id: m.id, ...data, createdAt: m.createdAt ? new Date(m.createdAt) : undefined } });
+        counts.messages++;
+      }
+      for (const ach of achievements || []) {
+        const meta = ACH_META[ach.code];
+        if (!meta) continue;
+        const achievement = await tx.achievement.upsert({ where: { code: ach.code }, update: { ...meta, module: 'projects' }, create: { code: ach.code, ...meta, module: 'projects' } });
+        await tx.userAchievement.upsert({ where: { userId_achievementId: { userId: ach.userId, achievementId: achievement.id } }, update: {}, create: { userId: ach.userId, achievementId: achievement.id, unlockedAt: ach.unlockedAt ? new Date(ach.unlockedAt) : new Date() } });
+        counts.achievements++;
+      }
+    });
+    console.log('[ADMIN] Импорт Совместных проектов:', counts);
+    res.json({ success: true, message: `Импорт Совместных проектов: проектов ${counts.projects}, наград ${counts.rewards}, взносов ${counts.pledges}, партнёров ${counts.partners}, новостей ${counts.updates}, логов ${counts.moderationLogs}, сообщений ${counts.messages}, ачивок ${counts.achievements}` });
+  } catch (err) {
+    console.error('Import projects error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера (проверьте, что пользователи уже в базе). Данные не изменены.' });
+  }
+});
+
 router.post('/import/users', requireAdmin, async (req: Request, res: Response) => {
   try {
     const adminRole = (req as any).user!.role;

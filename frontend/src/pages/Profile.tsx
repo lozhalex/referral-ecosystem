@@ -702,6 +702,15 @@ className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 bord
         <BookOpen className="w-7 h-7 text-emerald-400" />
       </div>
     </button>
+    <button
+      onClick={() => navigate('/projects')}
+      title="Совместные проекты"
+      className="flex flex-col items-center gap-2 group"
+    >
+      <div className="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center group-hover:bg-amber-500/20 group-hover:border-amber-500/30 transition">
+        <Rocket className="w-7 h-7 text-amber-400" />
+      </div>
+    </button>
   </div>
   {/* ===== ПУТЬ ПАРТНЕРА ===== */}
   <div className={`glass p-5 mb-6 border ${

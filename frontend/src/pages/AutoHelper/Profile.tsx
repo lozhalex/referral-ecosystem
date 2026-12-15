@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../api/client';
 import {
   User, Trophy, Lock, BarChart3, Users, Gift, Puzzle,
-  Home, Car, Wrench, QrCode
+  Home, Car, Wrench, QrCode, GraduationCap, Rocket
 } from 'lucide-react';
 
 interface Achievement {
@@ -195,7 +195,7 @@ export default function Profile() {
           <Puzzle className="w-5 h-5 text-cyan-400" />
           Модули Бумеранга
         </h3>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-3 gap-3">
           <button
             onClick={() => navigate('/domovoy')}
             className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-neon-cyan/30 transition text-center"
@@ -209,6 +209,20 @@ export default function Profile() {
           >
             <Car className="w-6 h-6 text-cyan-400 mx-auto mb-1" />
             <div className="text-sm text-white font-medium">Билеты</div>
+          </button>
+          <button
+            onClick={() => navigate('/tutor')}
+            className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-neon-cyan/30 transition text-center"
+          >
+            <GraduationCap className="w-6 h-6 text-cyan-400 mx-auto mb-1" />
+            <div className="text-sm text-white font-medium">Репетиторы</div>
+          </button>
+          <button
+            onClick={() => navigate('/projects')}
+            className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-neon-cyan/30 transition text-center"
+          >
+            <Rocket className="w-6 h-6 text-cyan-400 mx-auto mb-1" />
+            <div className="text-sm text-white font-medium">Совместные проекты</div>
           </button>
         </div>
       </div>

@@ -5,20 +5,21 @@ import { BottomNav } from './BottomNav';
 import { TabContent } from '../ui/TabContent';
 
 interface ModuleLayoutProps {
-  module: 'domovoy' | 'auto' | 'tickets' | 'tutor';
+  module: 'domovoy' | 'auto' | 'tickets' | 'tutor' | 'projects';
   children: ReactNode;
 }
 
-const DEEP_ROUTES: Record<string, string[]> = {
+const DEEP_ROUTES: Record<string, (string | RegExp)[]> = {
   domovoy: ['/domovoy/settings', '/domovoy/add-meter'],
   auto: ['/auto/cars/', '/auto/journal/', '/auto/add-record', '/auto/settings'],
   tickets: ['/tickets/settings', '/tickets/events/'],
-  tutor: ['/tutor/settings', '/tutor/create', '/tutor/requests/'],
+  tutor: ['/tutor/settings', '/tutor/create', '/tutor/requests/', '/tutor/subject/', '/tutor/tutor/'],
+  projects: ['/projects/settings', '/projects/create', '/projects/edit/', /^\/projects\/\d+/],
 };
 
 function isDeepRoute(pathname: string, module: string): boolean {
   const routes = DEEP_ROUTES[module] || [];
-  return routes.some((route) => pathname.startsWith(route));
+  return routes.some((route) => (typeof route === 'string' ? pathname.startsWith(route) : route.test(pathname)));
 }
 
 function getActiveTab(pathname: string, module: string): string {

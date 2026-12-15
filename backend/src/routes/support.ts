@@ -6,13 +6,13 @@ import { requireAdmin } from '../middleware/requireAdmin';
 const prisma = new PrismaClient();
 const router = Router();
 
-const VALID_SUBJECTS = ['rcb_registration', 'smart_payment', 'tech', 'other'];
+const VALID_SUBJECTS = ['rcb_registration', 'smart_payment', 'tech', 'other', 'projects_complaint', 'projects_suggestion', 'tutor_subject_request'];
 const VALID_STATUSES = ['open', 'answered', 'closed'];
 
 // POST /api/support/ticket — создать обращение (любой авторизованный)
 router.post('/ticket', authenticateToken, async (req: Request, res: Response) => {
   try {
-    const userId = (req as any).user.id;
+    const userId = (req as any).user.userId;
     const { subject, message } = req.body;
 
     if (!subject || !message) {
@@ -39,7 +39,7 @@ router.post('/ticket', authenticateToken, async (req: Request, res: Response) =>
 // GET /api/support/tickets — мои обращения
 router.get('/tickets', authenticateToken, async (req: Request, res: Response) => {
   try {
-    const userId = (req as any).user.id;
+    const userId = (req as any).user.userId;
     const tickets = await prisma.supportTicket.findMany({
       where: { userId },
       orderBy: { createdAt: 'desc' }

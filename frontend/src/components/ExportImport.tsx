@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { apiClient } from '../api/client';
-import { CheckCircle2, Download, Upload, AlertTriangle, Users, Car, Ticket, Home } from 'lucide-react';
+import { CheckCircle2, Download, Upload, AlertTriangle, Users, Car, Ticket, Home, GraduationCap, Rocket } from 'lucide-react';
+import ModuleBackup from './ModuleBackup';
 
 export default function ExportImport() {
   const [loading, setLoading] = useState(false);
@@ -200,6 +201,28 @@ export default function ExportImport() {
             Импорт доступен только SUPER_ADMIN
           </p>
         )}
+      </div>
+
+      <div className="bg-slate-900 border border-white/10 rounded-xl p-6">
+        <h2 className="text-xl font-bold text-gray-100 mb-4 flex items-center gap-2">
+          <GraduationCap className="w-5 h-5 text-emerald-400" />
+          Репетиторы
+        </h2>
+        <p className="text-sm text-gray-400 mb-4">
+          Экспорт: предметы, профили, ставки, заявки, отклики, ачивки. Импорт требует, чтобы пользователи уже были в базе.
+        </p>
+        <ModuleBackup type="tutor" label="Репетиторов" />
+      </div>
+
+      <div className="bg-slate-900 border border-white/10 rounded-xl p-6">
+        <h2 className="text-xl font-bold text-gray-100 mb-4 flex items-center gap-2">
+          <Rocket className="w-5 h-5 text-amber-400" />
+          Совместные проекты
+        </h2>
+        <p className="text-sm text-gray-400 mb-4">
+          Экспорт: проекты, награды, взносы, партнёры, новости, лог модерации, сообщения, ачивки. Импорт требует, чтобы пользователи уже были в базе.
+        </p>
+        <ModuleBackup type="projects" label="Совместных проектов" />
       </div>
     </div>
   );
