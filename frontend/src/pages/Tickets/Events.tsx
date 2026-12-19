@@ -11,6 +11,8 @@ interface Event {
   title: string;
   description: string;
   location: string;
+  cityId: number | null;
+  city: { id: number; name: string } | null;
   eventDate: string;
   cashbackAmount: number;
   referrerBonus: number;
@@ -34,6 +36,11 @@ export default function Events() {
   const [bonusAmount, setBonusAmount] = useState(0);
   const [bonusError, setBonusError] = useState('');
 
+  // 🆕 Город: по умолчанию — город пользователя из настроек Билетов (19.docx)
+  const [cities, setCities] = useState<{ id: number; name: string }[]>([]);
+  const [userCityId, setUserCityId] = useState<number | null>(null);
+  const [cityFilter, setCityFilter] = useState<string>('my');
+
   const userPhone = (() => {
     try {
       const user = JSON.parse(localStorage.getItem('user') || '{}');
@@ -46,6 +53,7 @@ export default function Events() {
   useEffect(() => {
     loadEvents();
     loadBalance();
+    loadCityContext();
   }, []);
 
   const loadEvents = async () => {
@@ -55,8 +63,7 @@ export default function Events() {
         const now = new Date();
         const upcoming = response.data.events
           .filter((e: Event) => new Date(e.eventDate) >= now)
-          .sort((a: Event, b: Event) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime())
-          .slice(0, 8);
+          .sort((a: Event, b: Event) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime());
         setEvents(upcoming);
       }
     } catch (err: any) {
@@ -65,6 +72,27 @@ export default function Events() {
       setLoading(false);
     }
   };
+
+  const loadCityContext = async () => {
+    try {
+      const [settingsRes, citiesRes] = await Promise.all([
+        apiClient.get('/api/tickets/settings'),
+        apiClient.get('/api/cities'),
+      ]);
+      if (settingsRes.data.success) {
+        const cid = settingsRes.data.settings?.cityId ?? null;
+        setUserCityId(cid);
+        if (cid == null) setCityFilter('all');
+      }
+      if (citiesRes.data.success) setCities(citiesRes.data.cities || []);
+    } catch { /* ignore */ }
+  };
+
+  // Фильтр по городу: «мой город» / все / конкретный; мероприятия без города видны всегда
+  const effectiveCityId = cityFilter === 'all' ? null : cityFilter === 'my' ? userCityId : Number(cityFilter);
+  const visibleEvents = events
+    .filter((e) => effectiveCityId == null || e.cityId === effectiveCityId || e.cityId == null)
+    .slice(0, 8);
 
   // 🆕 Загрузка баланса
   const loadBalance = async () => {
@@ -178,9 +206,27 @@ export default function Events() {
           </div>
         )}
 
-        {events.length === 0 ? (
+        {/* Фильтр по городу (19.docx) */}
+        <div className="flex items-center gap-2 mb-6">
+          <MapPin className="w-4 h-4 text-cyan-400" />
+          <select
+            value={cityFilter}
+            onChange={(e) => setCityFilter(e.target.value)}
+            className="px-4 py-2 bg-slate-900 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none text-sm"
+          >
+            {userCityId != null && <option value="my">Мой город{cities.find((c) => c.id === userCityId) ? `: ${cities.find((c) => c.id === userCityId)!.name}` : ''}</option>}
+            <option value="all">Все города</option>
+            {cities.map((c) => (
+              <option key={c.id} value={String(c.id)}>{c.name}</option>
+            ))}
+          </select>
+        </div>
+
+        {visibleEvents.length === 0 ? (
           <div className="text-center py-12">
-            <p className="text-gray-400 text-lg mb-4">Пока нет доступных мероприятий</p>
+            <p className="text-gray-400 text-lg mb-4">
+              {events.length === 0 ? 'Пока нет доступных мероприятий' : 'В выбранном городе мероприятий нет'}
+            </p>
             <button
               onClick={() => navigate('/')}
               className="px-6 py-2 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-lg hover:shadow-lg hover:shadow-purple-500/25 transition"
@@ -190,7 +236,7 @@ export default function Events() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {events.map(event => {
+            {visibleEvents.map(event => {
               const isSoldOut = event.maxTickets !== null && event.maxTickets !== undefined && event.maxTickets > 0 && event.ticketsCount >= event.maxTickets;
               const remaining = event.maxTickets !== null && event.maxTickets !== undefined && event.maxTickets > 0
                 ? event.maxTickets - event.ticketsCount
@@ -228,7 +274,7 @@ export default function Events() {
                     <h3 className="font-bold text-gray-100 text-sm mb-1 line-clamp-2">{event.title}</h3>
                     <p className="text-xs text-gray-400 mb-1 flex items-center gap-1">
                       <MapPin className="w-3 h-3" />
-                      {event.location || 'Не указано'}
+                      {event.city ? `${event.city.name} · ` : ''}{event.location || 'Не указано'}
                     </p>
                     <p className="text-xs text-cyan-400 mb-2 flex items-center gap-1">
                       <Calendar className="w-3 h-3" />
@@ -300,10 +346,10 @@ export default function Events() {
             <div className="p-6 space-y-4">
               <h2 className="text-2xl font-bold text-gray-100">{selectedEvent.title}</h2>
               <div className="space-y-2 text-sm">
-                {selectedEvent.location && (
+                {(selectedEvent.location || selectedEvent.city) && (
                   <p className="text-gray-300 flex items-center gap-2">
                     <MapPin className="w-4 h-4 text-cyan-400" />
-                    {selectedEvent.location}
+                    {selectedEvent.city ? `${selectedEvent.city.name} · ` : ''}{selectedEvent.location || ''}
                   </p>
                 )}
                 <p className="text-gray-300 flex items-center gap-2">

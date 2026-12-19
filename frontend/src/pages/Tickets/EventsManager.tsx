@@ -7,6 +7,8 @@ interface Event {
   title: string;
   description: string;
   location: string;
+  cityId: number | null;
+  city: { id: number; name: string } | null;
   eventDate: string;
   cashbackAmount: number;
   referrerBonus: number;
@@ -48,6 +50,7 @@ export default function EventsManager() {
     title: '',
     description: '',
     location: '',
+    cityId: '',
     eventDate: '',
     cashbackAmount: 0,
     referrerBonus: 0,
@@ -55,6 +58,7 @@ export default function EventsManager() {
     isFree: false,
     maxTickets: ''
   });
+  const [cities, setCities] = useState<{ id: number; name: string }[]>([]);
   const [selectedEventId, setSelectedEventId] = useState<number | null>(null);
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
   const [posterUploadLoading, setPosterUploadLoading] = useState(false);
@@ -65,12 +69,14 @@ export default function EventsManager() {
 
   const loadData = async () => {
     try {
-      const [eventsRes, usersRes] = await Promise.all([
+      const [eventsRes, usersRes, citiesRes] = await Promise.all([
         apiClient.get('/api/events'),
-        apiClient.get('/api/events/users')
+        apiClient.get('/api/events/users'),
+        apiClient.get('/api/cities')
       ]);
       if (eventsRes.data.success) setEvents(eventsRes.data.events);
       if (usersRes.data.success) setUsers(usersRes.data.users);
+      if (citiesRes.data.success) setCities(citiesRes.data.cities || []);
     } catch (err: any) {
       setError('Не удалось загрузить данные');
     } finally {
@@ -84,6 +90,7 @@ export default function EventsManager() {
       title: '',
       description: '',
       location: '',
+      cityId: '',
       eventDate: '',
       cashbackAmount: 0,
       referrerBonus: 0,
@@ -100,6 +107,7 @@ export default function EventsManager() {
       title: event.title,
       description: event.description || '',
       location: event.location || '',
+      cityId: event.cityId != null ? String(event.cityId) : '',
       eventDate: toDatetimeLocal(event.eventDate),
       cashbackAmount: event.cashbackAmount,
       referrerBonus: event.referrerBonus,
@@ -117,6 +125,7 @@ export default function EventsManager() {
     try {
       const submitData = {
         ...formData,
+        cityId: formData.cityId === '' ? null : Number(formData.cityId),
         eventDate: formData.eventDate ? new Date(formData.eventDate).toISOString() : formData.eventDate,
         cashbackAmount: Number(formData.cashbackAmount),
         referrerBonus: Number(formData.referrerBonus),
@@ -339,7 +348,20 @@ export default function EventsManager() {
                   className="w-full px-4 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none"
                 />
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-400 mb-1">Город</label>
+                  <select
+                    value={formData.cityId}
+                    onChange={(e) => setFormData({ ...formData, cityId: e.target.value })}
+                    className="w-full px-4 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none"
+                  >
+                    <option value="">Не указан</option>
+                    {cities.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-400 mb-1">Место проведения</label>
                   <input
@@ -513,7 +535,7 @@ export default function EventsManager() {
                   </div>
                   <div className="p-3 flex-1 flex flex-col">
                     <h3 className="font-bold text-gray-100 text-sm mb-1 line-clamp-2">{event.title}</h3>
-                    <p className="text-xs text-gray-400 mb-1">📍 {event.location || 'Не указано'}</p>
+                    <p className="text-xs text-gray-400 mb-1">📍 {event.city ? `${event.city.name} · ` : ''}{event.location || 'Не указано'}</p>
                     <p className="text-xs text-cyan-400 mb-2">📅 {formatDate(event.eventDate)}</p>
                     {remaining !== null && (
                       <p className={`text-xs mb-2 font-medium ${isSoldOut ? 'text-red-400' : 'text-green-400'}`}>

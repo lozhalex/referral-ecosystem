@@ -152,7 +152,11 @@ model Event {
   // 🆕 Организатор мероприятия (модульная роль)
   organizerId    Int?
   organizer      User?     @relation("EventAuthor", fields: [organizerId], references: [id])
-  
+
+  // 🆕 Город мероприятия (19.docx)
+  cityId         Int?
+  city           City?     @relation(fields: [cityId], references: [id])
+
   tickets        Ticket[]
   controllers    EventController[]
 }
@@ -530,6 +534,7 @@ model City {
   applications    HousingMasterApplication[]
   apartments      Apartment[]
   projects        Project[]
+  events          Event[]
 }
 
 model HousingServiceCategory {

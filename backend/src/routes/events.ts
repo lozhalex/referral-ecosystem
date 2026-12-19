@@ -51,6 +51,7 @@ router.get('/', async (req: Request, res: Response) => {
       where,
       orderBy: { eventDate: 'asc' },
       include: {
+        city: { select: { id: true, name: true } },
         _count: { select: { tickets: true, controllers: true } },
         controllers: {
           include: {
@@ -65,6 +66,8 @@ router.get('/', async (req: Request, res: Response) => {
       title: e.title,
       description: e.description,
       location: e.location,
+      cityId: e.cityId,
+      city: e.city,
       eventDate: e.eventDate,
       cashbackAmount: e.cashbackAmount,
       referrerBonus: e.referrerBonus,
@@ -90,10 +93,18 @@ router.post('/', requireEventsAdmin, async (req: Request, res: Response) => {
   try {
     const role = (req as any).user?.role;
     const userId = (req as any).user?.userId;
-    const { title, description, location, eventDate, cashbackAmount, referrerBonus, posterUrl, isFree, maxTickets } = req.body;
+    const { title, description, location, cityId, eventDate, cashbackAmount, referrerBonus, posterUrl, isFree, maxTickets } = req.body;
 
     if (!title || !eventDate) {
       return res.status(400).json({ success: false, message: 'Название и дата обязательны' });
+    }
+
+    // Город из справочника City (19.docx)
+    let cityIdNum: number | null = null;
+    if (cityId !== undefined && cityId !== null && cityId !== '') {
+      cityIdNum = Number(cityId);
+      const city = await prisma.city.findUnique({ where: { id: cityIdNum } });
+      if (!city) return res.status(400).json({ success: false, message: 'Город не найден' });
     }
 
     const isAdmin = role === 'admin' || role === 'SUPER_ADMIN';
@@ -106,6 +117,7 @@ router.post('/', requireEventsAdmin, async (req: Request, res: Response) => {
         title,
         description: description || null,
         location: location || null,
+        cityId: cityIdNum,
         eventDate: new Date(eventDate),
         cashbackAmount: cashbackAmount !== undefined ? Number(cashbackAmount) : 50,
         referrerBonus: referrerBonus !== undefined ? Number(referrerBonus) : 100,
@@ -127,7 +139,18 @@ router.post('/', requireEventsAdmin, async (req: Request, res: Response) => {
 router.put('/:id', requireEventOwner, async (req: Request, res: Response) => {
   try {
     const eventId = Number(req.params.id);
-    const { title, description, location, eventDate, cashbackAmount, referrerBonus, posterUrl, isFree, maxTickets } = req.body;
+    const { title, description, location, cityId, eventDate, cashbackAmount, referrerBonus, posterUrl, isFree, maxTickets } = req.body;
+
+    let cityIdUpdate: number | null | undefined = undefined;
+    if (cityId !== undefined) {
+      if (cityId === null || cityId === '') {
+        cityIdUpdate = null;
+      } else {
+        const city = await prisma.city.findUnique({ where: { id: Number(cityId) } });
+        if (!city) return res.status(400).json({ success: false, message: 'Город не найден' });
+        cityIdUpdate = Number(cityId);
+      }
+    }
 
     const event = await prisma.event.update({
       where: { id: eventId },
@@ -135,6 +158,7 @@ router.put('/:id', requireEventOwner, async (req: Request, res: Response) => {
         title,
         description: description !== undefined ? description : undefined,
         location: location !== undefined ? location : undefined,
+        cityId: cityIdUpdate,
         eventDate: eventDate ? new Date(eventDate) : undefined,
         cashbackAmount: cashbackAmount !== undefined ? Number(cashbackAmount) : undefined,
         referrerBonus: referrerBonus !== undefined ? Number(referrerBonus) : undefined,

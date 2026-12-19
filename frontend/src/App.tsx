@@ -1,4 +1,6 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { usePushSubscription } from './hooks/usePushSubscription';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Profile from './pages/Profile';
@@ -41,10 +43,32 @@ const HomeRouter = () => {
   return <HomeGuest />;
 };
 
+// Push-инициализация после авторизации (19.docx): userId из JWT,
+// перечитывается при смене маршрута (в т.ч. сразу после логина).
+const PushInitializer = () => {
+  const location = useLocation();
+  const [userId, setUserId] = useState<number | null>(null);
+
+  useEffect(() => {
+    const token = localStorage.getItem('token');
+    if (!token) { setUserId(null); return; }
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      setUserId(typeof payload.userId === 'number' ? payload.userId : null);
+    } catch {
+      setUserId(null);
+    }
+  }, [location.pathname]);
+
+  usePushSubscription(userId);
+  return null;
+};
+
 function App() {
   return (
     <BrowserRouter>
       <ReferralCapture />
+      <PushInitializer />
       <Routes>
         <Route path="/" element={<HomeRouter />} />
         <Route path="/login" element={<Login />} />

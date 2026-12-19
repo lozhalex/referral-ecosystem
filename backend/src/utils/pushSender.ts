@@ -39,8 +39,17 @@ export const sendPushToUser = async (userId: number, title: string, body: string
           },
           payload
         );
-      } catch (err) {
-        console.error(`Failed to send push to subscription ${sub.id}:`, err);
+      } catch (err: any) {
+        // Автоочистка мёртвых подписок (19.docx)
+        const errText = `${err?.body || ''} ${err?.message || ''}`;
+        if (errText.includes('unsubscribed') || errText.includes('expired')) {
+          await prisma.pushSubscription.delete({ where: { id: sub.id } }).catch(() => {});
+          console.log(`Push subscription ${sub.id} удалена (истекла/отписана)`);
+        } else if (errText.includes('VAPID credentials')) {
+          console.error(`VAPID credentials error для подписки ${sub.id} — пропуск:`, errText.trim());
+        } else {
+          console.error(`Failed to send push to subscription ${sub.id}:`, err);
+        }
       }
     }
   } catch (err) {

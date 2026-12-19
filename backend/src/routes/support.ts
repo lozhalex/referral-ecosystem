@@ -2,6 +2,8 @@ import { Router, Request, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { authenticateToken } from '../middleware/authenticateToken';
 import { requireAdmin } from '../middleware/requireAdmin';
+import { sendPushToUser } from '../utils/pushSender';
+import { sendTelegramMessage } from '../utils/telegramSender';
 
 const prisma = new PrismaClient();
 const router = Router();
@@ -28,6 +30,17 @@ router.post('/ticket', authenticateToken, async (req: Request, res: Response) =>
     const ticket = await prisma.supportTicket.create({
       data: { userId, subject, message: message.trim(), status: 'open' }
     });
+
+    // Уведомление суперадмина: браузерный пуш + Telegram (19.docx)
+    const adminPhone = process.env.SUPER_ADMIN_PHONE;
+    if (adminPhone) {
+      const admin = await prisma.user.findUnique({ where: { phone: adminPhone } });
+      if (admin) {
+        const notifyText = `🆕 Новый тикет в ТП. Тема: ${subject}. От: ${(req as any).user.phone}`;
+        await sendPushToUser(admin.id, 'Техподдержка Бумеранг', notifyText);
+        await sendTelegramMessage(notifyText);
+      }
+    }
 
     res.json({ success: true, ticket });
   } catch (err) {
@@ -82,6 +95,11 @@ router.put('/admin/tickets/:id', authenticateToken, requireAdmin, async (req: Re
         ...(status !== undefined && { status })
       }
     });
+
+    // Пуш пользователю при ответе админа (19.docx)
+    if (adminReply !== undefined && String(adminReply).trim() !== '') {
+      await sendPushToUser(ticket.userId, 'Техподдержка Бумеранг', `✉️ Ответ на ваш тикет. Тема: ${ticket.subject}`);
+    }
 
     res.json({ success: true, ticket });
   } catch (err) {

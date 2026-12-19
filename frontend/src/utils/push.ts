@@ -26,7 +26,9 @@ export const subscribeToPush = async (subscription: PushSubscriptionJSON) => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
+        'Authorization': `Bearer ${token}`,
+        // Без этого заголовка CSRF-middleware бэкенда отклоняет POST (403)
+        'X-Requested-With': 'XMLHttpRequest'
       },
       body: JSON.stringify(subscription)
     });
