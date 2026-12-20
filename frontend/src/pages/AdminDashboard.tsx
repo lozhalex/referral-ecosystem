@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../api/client';
-import { getAdminRcbRequests, approveRcbRequest } from '../api/rcb';
+import AdminRcbApplications from './admin/AdminRcbApplications';
+import AdminRcbEscalations from './admin/AdminRcbEscalations';
 import ReferralTree from '../components/ReferralTree';
 import ExportImport from '../components/ExportImport';
 import AdminSupport from './admin/AdminSupport';
@@ -42,18 +43,6 @@ interface AuditLog {
   action: string;
   oldData: any;
   newData: any;
-  createdAt: string;
-}
-
-interface RcbRequest {
-  id: string;
-  type: string;
-  status: string;
-  phone?: string;
-  user?: { id: number; phone: string; role: string; rcbTariff: string };
-  rcbId: string | null;
-  rcbReferralLink: string | null;
-  adminComment?: string | null;
   createdAt: string;
 }
 
@@ -118,7 +107,7 @@ function ModuleRoles({ user }: { user: User }) {
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<'users' | 'tree' | 'logs' | 'rcb' | 'export' | 'support'>('users');
+  const [activeTab, setActiveTab] = useState<'users' | 'tree' | 'logs' | 'rcb' | 'rcb-escalations' | 'export' | 'support'>('users');
   const [users, setUsers] = useState<User[]>([]);
   const [searchPhone, setSearchPhone] = useState('');
   const [selectedUser, setSelectedUser] = useState<UserDetail | null>(null);
@@ -142,9 +131,6 @@ export default function AdminDashboard() {
   const [importLoading, setImportLoading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [alerts, setAlerts] = useState<{ largeAdjustments: any[]; frequentChanges: any[] } | null>(null);
-  const [rcbRequests, setRcbRequests] = useState<RcbRequest[]>([]);
-  const [rcbLoading, setRcbLoading] = useState(false);
-  const [rcbApprovingId, setRcbApprovingId] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const [rcbTariffForm, setRcbTariffForm] = useState('none');
   const [rcbTariffLoading, setRcbTariffLoading] = useState(false);
@@ -172,7 +158,6 @@ export default function AdminDashboard() {
     loadCurrentUser();
     if (activeTab === 'users') loadUsers();
     else if (activeTab === 'logs') loadLogs();
-    else if (activeTab === 'rcb') loadRcbRequests();
     loadAlerts();
     loadSupportCount();
   }, [token, navigate, activeTab]);
@@ -219,32 +204,6 @@ export default function AdminDashboard() {
       setLogs(response.data.logs);
     } catch (err: any) { setError(err.response?.data?.message || 'Ошибка загрузки логов'); }
     finally { setLogsLoading(false); }
-  };
-
-  const loadRcbRequests = async () => {
-    setRcbLoading(true); setError('');
-    try {
-      const response = await getAdminRcbRequests();
-      setRcbRequests(response.requests || []);
-    } catch (err: any) { setError(err.response?.data?.message || 'Ошибка загрузки заявок РЦБ'); }
-    finally { setRcbLoading(false); }
-  };
-
-  const handleApproveRcb = async (requestId: string, userPhone: string) => {
-    if (!window.confirm(`Подтвердить заявку для ${userPhone} и присвоить статус Партнера?`)) return;
-    setRcbApprovingId(requestId);
-    try {
-      const res = await approveRcbRequest(requestId);
-      if (res.success) {
-        alert(res.message);
-        loadRcbRequests();
-        loadLogs();
-      }
-    } catch (err: any) {
-      alert(err.response?.data?.message || 'Ошибка при одобрении');
-    } finally {
-      setRcbApprovingId(null);
-    }
   };
 
   const loadAlerts = async () => {
@@ -624,6 +583,7 @@ export default function AdminDashboard() {
           <button onClick={() => setActiveTab('tree')} className={`px-6 py-3 font-medium text-sm rounded-t-lg transition whitespace-nowrap ${activeTab === 'tree' ? 'bg-slate-800 text-cyan-400 border-t border-l border-r border-white/10' : 'text-gray-400 hover:text-gray-200 hover:bg-slate-800/50'}`}>🌳 Визуальное дерево</button>
           <button onClick={() => setActiveTab('logs')} className={`px-6 py-3 font-medium text-sm rounded-t-lg transition whitespace-nowrap ${activeTab === 'logs' ? 'bg-slate-800 text-cyan-400 border-t border-l border-r border-white/10' : 'text-gray-400 hover:text-gray-200 hover:bg-slate-800/50'}`}>📋 Аудит</button>
           <button onClick={() => setActiveTab('rcb')} className={`px-6 py-3 font-medium text-sm rounded-t-lg transition whitespace-nowrap ${activeTab === 'rcb' ? 'bg-slate-800 text-cyan-400 border-t border-l border-r border-white/10' : 'text-gray-400 hover:text-gray-200 hover:bg-slate-800/50'}`}>🌉 Заявки РЦБ</button>
+          <button onClick={() => setActiveTab('rcb-escalations')} className={`px-6 py-3 font-medium text-sm rounded-t-lg transition whitespace-nowrap ${activeTab === 'rcb-escalations' ? 'bg-slate-800 text-amber-400 border-t border-l border-r border-white/10' : 'text-gray-400 hover:text-gray-200 hover:bg-slate-800/50'}`}>⚡ Эскалации РЦБ</button>
           <button onClick={() => setActiveTab('support')} className={`px-6 py-3 font-medium text-sm rounded-t-lg transition whitespace-nowrap flex items-center gap-2 ${activeTab === 'support' ? 'bg-slate-800 text-cyan-400 border-t border-l border-r border-white/10' : 'text-gray-400 hover:text-gray-200 hover:bg-slate-800/50'}`}>
             🎧 Поддержка
             {supportOpenCount > 0 && (
@@ -702,50 +662,8 @@ export default function AdminDashboard() {
         {activeTab === 'tree' && <ReferralTree />}
         {activeTab === 'support' && <AdminSupport />}
 
-        {activeTab === 'rcb' && (
-          <div className="bg-slate-900 border border-white/10 rounded-lg overflow-hidden">
-            <div className="p-6 border-b border-white/10">
-              <h2 className="text-lg font-semibold text-gray-100">Заявки на активацию статуса Партнера РЦБ (1990 ₽)</h2>
-              <p className="text-sm text-gray-400 mt-1">Проверьте факт оплаты в системе РЦБ перед одобрением.</p>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-white/5">
-                <thead className="bg-slate-800">
-                  <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">ID</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Телефон</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">ID в РЦБ</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Ссылка РЦБ</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Дата заявки</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Действия</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5">
-                  {rcbLoading ? <tr><td colSpan={6} className="px-6 py-4 text-center text-gray-500">Загрузка...</td></tr> : rcbRequests.length === 0 ? <tr><td colSpan={6} className="px-6 py-4 text-center text-gray-500">Нет активных заявок</td></tr> : rcbRequests.map((req) => (
-                    <tr key={req.id} className="hover:bg-white/5 transition">
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">{req.id}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-300 font-mono">{req.user?.phone || req.phone}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-400">{req.rcbId || '-'}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-cyan-400 truncate max-w-xs">
-                        {req.rcbReferralLink ? <a href={req.rcbReferralLink} target="_blank" rel="noopener noreferrer" className="hover:underline">{req.rcbReferralLink}</a> : '-'}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{formatDateTime(req.createdAt)}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm">
-                        <button
-                          onClick={() => handleApproveRcb(req.id, req.user?.phone || req.phone || '')}
-                          disabled={rcbApprovingId === req.id}
-                          className="px-3 py-1.5 bg-green-500/20 text-green-300 text-xs font-semibold rounded-lg hover:bg-green-500/30 transition disabled:opacity-50 flex items-center gap-1"
-                        >
-                          {rcbApprovingId === req.id ? 'Обработка...' : '✅ Одобрить'}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+        {activeTab === 'rcb' && <AdminRcbApplications />}
+        {activeTab === 'rcb-escalations' && <AdminRcbEscalations onGoToApplications={() => setActiveTab('rcb')} />}
 
         {activeTab === 'logs' && (
           <div className="bg-slate-900 border border-white/10 rounded-lg overflow-hidden">

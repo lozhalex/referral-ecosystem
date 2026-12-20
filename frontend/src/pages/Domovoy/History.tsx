@@ -204,13 +204,13 @@ export default function History() {
         ))
       )}
 
-      <div className="sticky bottom-20 pt-4 flex gap-2">
+      <div className="sticky bottom-20 pt-4 pb-2 flex gap-2 bg-dark-900/95 backdrop-blur-md">
         <button
           onClick={copyForUK}
-          className={`flex-1 py-3 rounded-xl font-medium transition flex items-center justify-center gap-2 ${
+          className={`flex-1 py-3 rounded-xl font-medium transition flex items-center justify-center gap-2 border ${
             copied
-              ? 'bg-green-500/20 text-green-400 border border-green-500/30'
-              : 'bg-white/10 hover:bg-white/20 text-white'
+              ? 'bg-green-600 text-white border-green-400/50'
+              : 'bg-slate-700 hover:bg-slate-600 text-white border-white/10'
           }`}
         >
           {copied ? (
@@ -229,10 +229,10 @@ export default function History() {
           onClick={isFullReportAvailable ? handleGenerateFullReport : undefined}
           disabled={!isFullReportAvailable}
           title={isFullReportAvailable ? 'Скачать полный отчёт' : 'Полный отчёт доступен в тарифе СМАРТ или по абонплате'}
-          className={`flex-1 py-3 rounded-xl font-medium transition flex items-center justify-center gap-2 ${
+          className={`flex-1 py-3 rounded-xl font-medium transition flex items-center justify-center gap-2 border ${
             isFullReportAvailable
-              ? 'bg-neon-purple/20 text-neon-cyan border border-neon-cyan/30 hover:bg-neon-purple/30'
-              : 'bg-white/5 text-slate-600 border border-white/10 cursor-not-allowed'
+              ? 'bg-neon-purple text-white border-purple-400/40 hover:bg-purple-500'
+              : 'bg-slate-800 text-slate-500 border-white/10 cursor-not-allowed'
           }`}
         >
           {isFullReportAvailable ? (
@@ -251,10 +251,10 @@ export default function History() {
           onClick={subscriptionPaid ? handleGenerateUkPdf : undefined}
           disabled={!subscriptionPaid}
           title={subscriptionPaid ? 'Скачать PDF-отчёт' : 'PDF-отчёт доступен по абонплате (100 ₽/мес)'}
-          className={`flex-1 py-3 rounded-xl font-medium transition flex items-center justify-center gap-2 ${
+          className={`flex-1 py-3 rounded-xl font-medium transition flex items-center justify-center gap-2 border ${
             subscriptionPaid
-              ? 'bg-neon-purple/20 text-neon-cyan border border-neon-cyan/30 hover:bg-neon-purple/30'
-              : 'bg-white/5 text-slate-600 border border-white/10 cursor-not-allowed'
+              ? 'bg-neon-purple text-white border-purple-400/40 hover:bg-purple-500'
+              : 'bg-slate-800 text-slate-500 border-white/10 cursor-not-allowed'
           }`}
         >
           {subscriptionPaid ? (

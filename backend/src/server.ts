@@ -19,6 +19,8 @@ import adminDomovoyRoutes from './routes/adminDomovoy';
 import { sendPushToUser } from './utils/pushSender';
 import supportRoutes from './routes/support';
 import rcbRoutes from './routes/rcb';
+import adminRcbRoutes from './routes/adminRcb';
+import { runRcbEscalationCron } from './utils/rcbEscalation';
 import votesRoutes from './routes/votes';
 import citiesRoutes from './routes/cities';
 import housingServiceRoutes from './routes/housingService';
@@ -107,6 +109,7 @@ app.use('/api/apartments', apartmentsRoutes);
 app.use('/api/meters', metersRoutes);
 app.use('/api/support', supportRoutes);
 app.use('/api/rcb', rcbRoutes);
+app.use('/api/admin/rcb', adminRcbRoutes);
 app.use('/api/roadmap', votesRoutes);
 app.use('/api/cities', citiesRoutes);
 app.use('/api/housing-service', housingServiceRoutes);
@@ -217,6 +220,16 @@ registerTutorCron();
 
 // 🆕 Совместные проекты: проверка дедлайнов, возвраты при провале
 registerProjectsCron();
+
+// 🆕 РЦБ 20.docx: умный мостик — каждые 30 минут (этапы 24ч, fallback 48ч, автоперехват)
+cron.schedule('*/30 * * * *', async () => {
+  try {
+    await runRcbEscalationCron();
+  } catch (e) {
+    console.error('[CRON rcb] escalation error:', e);
+  }
+});
+console.log('✅ Cron-задача эскалаций РЦБ зарегистрирована (каждые 30 минут)');
 
 // =================================================================
 // 🆕 GLOBAL ERROR HANDLER

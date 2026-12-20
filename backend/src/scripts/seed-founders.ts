@@ -57,7 +57,7 @@ async function main() {
         isFounder: true,
         role: finalRole,
         referredById: referredById,
-        rcbId: founder.rcbId || undefined,
+        rcbCode: founder.rcbId || undefined,
         rcbReferralLink: founder.rcbReferralLink || undefined,
         // И СМАРТ, и ФРИ уже зарегистрированы в РЦБ; оплату 1990 прошли только СМАРТ
         rcbTariff: isSmart ? 'smart' : 'free',
@@ -69,7 +69,7 @@ async function main() {
         role: finalRole,
         isFounder: true,
         referredById: referredById,
-        rcbId: founder.rcbId || undefined,
+        rcbCode: founder.rcbId || undefined,
         rcbReferralLink: founder.rcbReferralLink || undefined,
         rcbTariff: isSmart ? 'smart' : 'free',
         rcbPaymentRequested: false

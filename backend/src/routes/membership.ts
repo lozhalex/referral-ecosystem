@@ -54,7 +54,7 @@ router.post('/rcb-request', authenticateToken, async (req: any, res: Response) =
       await tx.user.update({
         where: { id: userId },
         data: {
-          rcbId: rcbId.trim(),
+          rcbCode: rcbId.trim(),
           rcbReferralLink: rcbReferralLink.trim()
         }
       });
@@ -98,7 +98,7 @@ router.post('/:id/rcb-verify', requireAdmin, async (req: Request, res: Response)
         where: { id: userId },
         data: {
           rcbTariff: Boolean(isRcbPaid) ? 'smart' : 'free',
-          rcbId: rcbId || user.rcbId,
+          rcbCode: rcbId || user.rcbCode,
           rcbReferralLink: rcbReferralLink || user.rcbReferralLink
         }
       });
@@ -121,8 +121,8 @@ router.post('/:id/rcb-verify', requireAdmin, async (req: Request, res: Response)
           adminId,
           targetUserId: userId,
           action: 'RCB_VERIFY',
-          oldData: JSON.stringify({ rcbTariff: user.rcbTariff, rcbId: user.rcbId }),
-          newData: JSON.stringify({ rcbTariff: Boolean(isRcbPaid) ? 'smart' : 'free', rcbId, rcbReferralLink })
+          oldData: JSON.stringify({ rcbTariff: user.rcbTariff, rcbCode: user.rcbCode }),
+          newData: JSON.stringify({ rcbTariff: Boolean(isRcbPaid) ? 'smart' : 'free', rcbCode: rcbId, rcbReferralLink })
         }
       });
     });

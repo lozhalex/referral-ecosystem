@@ -114,14 +114,83 @@ router.get('/my', authenticateToken, async (req: Request, res: Response) => {
       include: { event: { select: { id: true, title: true, eventDate: true, location: true, price: true } } },
       orderBy: { createdAt: 'desc' }
     });
+    const wallet = await prisma.wallet.findUnique({ where: { userId } });
     const now = new Date();
-    const ticketsWithExpired = tickets.map(t => ({
-      ...t,
-      isExpired: t.status === 'ACTIVE' && new Date(t.event.eventDate) < now,
+    const ticketsWithExpired = await Promise.all(tickets.map(async t => {
+      // Сколько бонусов реально потрачено на этот билет (для возврата при отмене)
+      let refundBonuses = 0;
+      if (wallet) {
+        const purchase = await prisma.transaction.findFirst({
+          where: { walletId: wallet.id, type: 'TICKET_PURCHASE', referenceId: `ticket_req_${t.eventId}` },
+        });
+        refundBonuses = purchase?.paidWithBonuses ?? 0;
+      }
+      return {
+        ...t,
+        isExpired: t.status === 'ACTIVE' && new Date(t.event.eventDate) < now,
+        refundBonuses,
+      };
     }));
     res.json({ success: true, tickets: ticketsWithExpired });
   } catch (err) {
     console.error('Tickets list error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+// POST /api/tickets/:id/cancel — отмена билета с возвратом потраченных бонусов (20.docx)
+router.post('/:id/cancel', authenticateToken, async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).user!.userId;
+    const ticketId = Number(req.params.id);
+    const ticket = await prisma.ticket.findUnique({
+      where: { id: ticketId },
+      include: { event: true },
+    });
+    if (!ticket) return res.status(404).json({ success: false, message: 'Билет не найден' });
+    if (ticket.userId !== userId) {
+      return res.status(400).json({ success: false, message: 'Этот билет принадлежит другому пользователю' });
+    }
+    if (ticket.status === 'CANCELLED') {
+      return res.status(400).json({ success: false, message: 'Билет уже отменён' });
+    }
+    if (ticket.scannedAt !== null || ticket.status === 'USED') {
+      return res.status(400).json({ success: false, message: 'Билет уже использован — отмена невозможна' });
+    }
+    if (new Date(ticket.event.eventDate) <= new Date()) {
+      return res.status(400).json({ success: false, message: 'Мероприятие уже началось — отмена невозможна' });
+    }
+
+    // Возврат бонусов, реально потраченных при покупке
+    let refunded = 0;
+    await prisma.$transaction(async (tx) => {
+      const wallet = await tx.wallet.findUnique({ where: { userId } });
+      if (wallet) {
+        const purchase = await tx.transaction.findFirst({
+          where: { walletId: wallet.id, type: 'TICKET_PURCHASE', referenceId: `ticket_req_${ticket.eventId}` },
+        });
+        refunded = purchase?.paidWithBonuses ?? 0;
+        if (refunded > 0) {
+          await tx.wallet.update({ where: { id: wallet.id }, data: { balance: { increment: refunded } } });
+          await tx.transaction.create({
+            data: {
+              walletId: wallet.id, amount: refunded, type: 'TICKET_REFUND',
+              description: `Возврат бонусов за отмену билета: ${ticket.event.title}`,
+              referenceId: `ticket_cancel_${ticket.id}`,
+            },
+          });
+        }
+      }
+      await tx.ticket.update({ where: { id: ticket.id }, data: { status: 'CANCELLED' } });
+    });
+
+    if (ticket.event.organizerId) {
+      await sendPushToUser(ticket.event.organizerId, 'Билеты', `Пользователь отменил билет на ${ticket.event.title}`);
+    }
+
+    res.json({ success: true, message: 'Билет отменён, бонусы возвращены', refundedBonuses: refunded });
+  } catch (err) {
+    console.error('Ticket cancel error:', err);
     res.status(500).json({ success: false, message: 'Ошибка сервера' });
   }
 });

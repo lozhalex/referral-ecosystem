@@ -445,7 +445,7 @@ router.get('/rcb-requests', requireAdmin, async (req: Request, res: Response) =>
   try {
     const requests = await prisma.user.findMany({
       where: { rcbPaymentRequested: true, rcbTariff: { not: 'smart' } },
-      select: { id: true, phone: true, rcbId: true, rcbReferralLink: true, createdAt: true },
+      select: { id: true, phone: true, rcbCode: true, rcbReferralLink: true, createdAt: true },
       orderBy: { createdAt: 'desc' }
     });
     res.json({ success: true, requests });

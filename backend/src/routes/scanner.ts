@@ -29,6 +29,11 @@ router.post('/scan', authenticateToken, requireController, async (req: Request, 
       return res.status(400).json({ success: false, message: 'Этот билет недействителен для данного мероприятия' });
     }
 
+    // Отменённый билет — отдельный ответ для красного экрана сканера (20.docx)
+    if (ticket.status === 'CANCELLED') {
+      return res.status(400).json({ success: false, code: 'TICKET_CANCELLED', message: 'Билет отменён' });
+    }
+
     if (ticket.status !== 'ACTIVE') {
       return res.status(400).json({ success: false, message: `Билет уже использован (статус: ${ticket.status})` });
     }

@@ -14,7 +14,6 @@ import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { sendPushToUser } from '../src/utils/pushSender';
-import { sendTelegramMessage } from '../src/utils/telegramSender';
 
 const BASE = 'http://localhost:3000';
 const prisma = new PrismaClient();
@@ -115,17 +114,7 @@ async function main() {
   mock.close();
   delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
 
-  // --- Задача 3: Telegram без настроек — graceful ---
-  const savedToken = process.env.TELEGRAM_BOT_TOKEN;
-  const savedChat = process.env.TELEGRAM_CHAT_ID;
-  delete process.env.TELEGRAM_BOT_TOKEN;
-  delete process.env.TELEGRAM_CHAT_ID;
-  await sendTelegramMessage('тест без настроек');
-  check('Telegram без токена/chat_id не падает', true);
-  if (savedToken) process.env.TELEGRAM_BOT_TOKEN = savedToken;
-  if (savedChat) process.env.TELEGRAM_CHAT_ID = savedChat;
-
-  // --- Задача 4: ТП — создание тикета и ответ админа ---
+  // --- Задача 4: ТП — создание тикета и ответ админа (Telegram удалён в 20.docx) ---
   const ticketRes = await api('POST', '/api/support/ticket', { token: user.token, body: { subject: 'tech', message: 'Тестовое обращение для проверки пушей 19docx' } });
   check('POST /support/ticket — тикет создан (баг userId исправлен)', ticketRes.status === 200 && ticketRes.data?.ticket?.userId === user.id, ticketRes.data);
   const listRes = await api('GET', '/api/support/tickets', { token: user.token });

@@ -3,12 +3,33 @@ import { PrismaClient } from '@prisma/client';
 import { authenticateToken } from '../middleware/authenticateToken';
 import { requireAdmin } from '../middleware/requireAdmin';
 import { sendPushToUser } from '../utils/pushSender';
+import { superRefUrl, startEscalation } from '../utils/rcbEscalation';
+import multer from 'multer';
+import fs from 'fs';
+import path from 'path';
+import sharp from 'sharp';
 
 const router = Router();
 const prisma = new PrismaClient();
 
 const VALID_TYPES = ['registration', 'smart', 'no_referrer_link'];
 const VALID_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'];
+
+// 🆕 20.docx: загрузка скриншота профиля РЦБ (ФРИ)
+const RCB_SCREENSHOTS_DIR = path.join(__dirname, '../../uploads/rcb/screenshots');
+if (!fs.existsSync(RCB_SCREENSHOTS_DIR)) fs.mkdirSync(RCB_SCREENSHOTS_DIR, { recursive: true });
+
+const rcbUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    if (['image/jpeg', 'image/png'].includes(file.mimetype)) cb(null, true);
+    else cb(new Error('Только JPG или PNG'));
+  },
+});
+
+// Валидация реферальной ссылки РЦБ: https://rcpay.ru/r/XXXXXXXX (8 символов)
+const RCB_LINK_RE = /^https:\/\/rcpay\.ru\/r\/([A-Za-z0-9]{8})$/;
 
 // Валидация ID в РЦБ (минимум 3 символа)
 const validateRcbId = (rcbId: string): boolean => {
@@ -94,6 +115,62 @@ router.post('/request', authenticateToken, async (req: Request, res: Response) =
   }
 });
 
+// GET /api/rcb/referral-link — «Перейти к регистрации» (20.docx, задача 4.1)
+router.get('/referral-link', authenticateToken, async (req: Request, res: Response) => {
+  try {
+    const userId = (req as any).user.userId;
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { rcbTariff: true, referredById: true },
+    });
+    if (!user) return res.status(404).json({ success: false, message: 'Пользователь не найден' });
+    if (user.rcbTariff !== 'none') {
+      return res.status(400).json({ success: false, message: 'Вы уже зарегистрированы в РЦБ' });
+    }
+
+    // Нет реферера — сразу ссылка основателя
+    if (!user.referredById) {
+      return res.json({ success: true, url: superRefUrl(), mode: 'fallback' });
+    }
+
+    const referrer = await prisma.user.findUnique({
+      where: { id: user.referredById },
+      select: { id: true, rcbTariff: true, rcbCode: true },
+    });
+    if (referrer?.rcbTariff === 'smart' && referrer.rcbCode) {
+      return res.json({ success: true, url: `https://rcpay.ru/r/${referrer.rcbCode}`, mode: 'direct' });
+    }
+
+    // Реферер не СМАРТ — эскалация (идемпотентно)
+    const latest = await prisma.rcbEscalation.findFirst({
+      where: { initiatorId: userId },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (latest?.status === 'fallback') {
+      return res.json({ success: true, url: superRefUrl(), mode: 'fallback' });
+    }
+    if (latest?.status === 'captured' && latest.capturedBy) {
+      const capturer = await prisma.user.findUnique({ where: { id: latest.capturedBy }, select: { rcbTariff: true, rcbCode: true } });
+      if (capturer?.rcbTariff === 'smart' && capturer.rcbCode) {
+        return res.json({ success: true, url: `https://rcpay.ru/r/${capturer.rcbCode}`, mode: 'direct' });
+      }
+    }
+    const esc = latest?.status === 'active' ? latest : await startEscalation(userId);
+    if (esc?.status === 'fallback') {
+      return res.json({ success: true, url: superRefUrl(), mode: 'fallback' });
+    }
+    return res.json({
+      success: true,
+      mode: 'waiting',
+      escalationId: esc?.id,
+      message: 'Ваш реферер получил уведомление. Ожидайте до 48 часов. Если он не активирует СМАРТ, регистрация пройдёт по ссылке основателя.',
+    });
+  } catch (err) {
+    console.error('Referral link error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
 // GET /api/rcb/my-referrer-link — получить ссылку реферера (или null)
 router.get('/my-referrer-link', authenticateToken, async (req: Request, res: Response) => {
   try {
@@ -139,6 +216,87 @@ router.get('/my-requests', authenticateToken, async (req: Request, res: Response
     res.json({ success: true, requests });
   } catch (err) {
     console.error('My requests error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+// ============================================================
+// 🆕 20.docx: ЗАЯВКА НА ПОДТВЕРЖДЕНИЕ ТАРИФА (задача 5)
+// ============================================================
+
+// POST /api/rcb/screenshot — загрузка скриншота профиля РЦБ (jpg/png ≤5 МБ → jpg ≤1920px)
+router.post('/screenshot', authenticateToken, rcbUpload.single('screenshot'), async (req: any, res: Response) => {
+  try {
+    if (!req.file) return res.status(400).json({ success: false, message: 'Файл не загружен' });
+    let compressed = await sharp(req.file.buffer)
+      .rotate()
+      .resize(1920, null, { fit: 'inside', withoutEnlargement: true })
+      .jpeg({ quality: 85 })
+      .toBuffer();
+    let quality = 85;
+    while (compressed.length > 1024 * 1024 && quality > 30) {
+      quality -= 10;
+      compressed = await sharp(req.file.buffer)
+        .rotate()
+        .resize(1920, null, { fit: 'inside', withoutEnlargement: true })
+        .jpeg({ quality })
+        .toBuffer();
+    }
+    const filename = `${req.user.userId}_${Date.now()}.jpg`;
+    fs.writeFileSync(path.join(RCB_SCREENSHOTS_DIR, filename), compressed);
+    res.json({ success: true, path: `rcb/screenshots/${filename}` });
+  } catch (err) {
+    console.error('Rcb screenshot upload error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка загрузки скриншота' });
+  }
+});
+
+// POST /api/rcb/application — заявка ФРИ (скриншот) или СМАРТ (ссылка)
+router.post('/application', authenticateToken, async (req: any, res: Response) => {
+  try {
+    const userId = req.user.userId;
+    const { claimedTariff, rcbReferralLink, screenshot } = req.body;
+    if (!['free', 'smart'].includes(claimedTariff)) {
+      return res.status(400).json({ success: false, message: 'Тариф должен быть free или smart' });
+    }
+    const existingPending = await prisma.rcbApplication.findFirst({ where: { userId, status: 'pending' } });
+    if (existingPending) {
+      return res.status(400).json({ success: false, message: 'У вас уже есть заявка на проверке. Дождитесь решения.' });
+    }
+    let rcbCode: string | null = null;
+    let screenshotPath: string | null = null;
+    if (claimedTariff === 'smart') {
+      const m = typeof rcbReferralLink === 'string' ? rcbReferralLink.trim().match(RCB_LINK_RE) : null;
+      if (!m) {
+        return res.status(400).json({ success: false, message: 'Ссылка должна быть формата https://rcpay.ru/r/XXXXXXXX (8 символов)' });
+      }
+      rcbCode = m[1];
+    } else {
+      if (!screenshot || typeof screenshot !== 'string' || !screenshot.startsWith('rcb/screenshots/')) {
+        return res.status(400).json({ success: false, message: 'Загрузите скриншот профиля РЦБ с тарифом ФРИ' });
+      }
+      screenshotPath = screenshot;
+    }
+    const application = await prisma.rcbApplication.create({
+      data: { userId, claimedTariff, rcbCode, screenshot: screenshotPath, status: 'pending' },
+    });
+    res.json({ success: true, application, message: 'Заявка отправлена на проверку' });
+  } catch (err) {
+    console.error('Rcb application error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+// GET /api/rcb/my-application — последняя заявка пользователя
+router.get('/my-application', authenticateToken, async (req: any, res: Response) => {
+  try {
+    const application = await prisma.rcbApplication.findFirst({
+      where: { userId: req.user.userId },
+      orderBy: { createdAt: 'desc' },
+    });
+    res.json({ success: true, application });
+  } catch (err) {
+    console.error('My application error:', err);
     res.status(500).json({ success: false, message: 'Ошибка сервера' });
   }
 });
@@ -206,9 +364,9 @@ router.put('/admin/requests/:id/approve', authenticateToken, requireAdmin, async
     if (request.type === 'registration') {
       await prisma.user.update({
         where: { id: request.userId },
-        data: { 
+        data: {
           rcbTariff: 'free',
-          rcbId: request.rcbId
+          rcbCode: request.rcbId
         }
       });
     } else if (request.type === 'smart') {

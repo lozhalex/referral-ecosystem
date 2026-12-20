@@ -44,14 +44,16 @@ export async function checkAndUnlockAchievements(
 
     // === МОДУЛЬ БИЛЕТЫ ===
     if (ach.module === 'tickets') {
+      // Отменённые билеты не учитываются (20.docx)
+      const activeTickets = () => prisma.ticket.count({ where: { userId, status: { not: 'CANCELLED' } } });
       switch (ach.code) {
         case 'FIRST_TICKET': {
-          const count = await prisma.ticket.count({ where: { userId } });
+          const count = await activeTickets();
           shouldUnlock = count >= 1;
           break;
         }
         case 'CULTURE_VULTURE': {
-          const count = await prisma.ticket.count({ where: { userId } });
+          const count = await activeTickets();
           shouldUnlock = count >= 10;
           break;
         }
@@ -64,10 +66,10 @@ export async function checkAndUnlockAchievements(
           shouldUnlock = action === 'ticket_purchased';
           break;
         case 'SAVVY_BUYER':
-          shouldUnlock = action === 'referral_discount_used';
+          shouldUnlock = action === 'referral_discount_used' && (await activeTickets()) >= 1;
           break;
         case 'FREE_TICKET':
-          shouldUnlock = action === 'free_ticket_obtained';
+          shouldUnlock = action === 'free_ticket_obtained' && (await activeTickets()) >= 1;
           break;
       }
     }

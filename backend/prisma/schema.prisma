@@ -13,8 +13,8 @@ model User {
   passwordHash   String
   
   role           String    @default("user")
-  rcbTariff            String    @default("none")
-  rcbId                String?
+  rcbTariff            String    @default("none") // 'none' | 'free' | 'smart' (валидация в коде)
+  rcbCode              String?   // личный реферальный код РЦБ (8 символов)
   rcbReferralLink      String?
   rcbPaymentRequested  Boolean   @default(false)
   subscriptionPaid     Boolean   @default(false)
@@ -45,6 +45,12 @@ model User {
 
   rcbRequestsSent     RcbRequest[] @relation("RcbRequestSender")
   rcbRequestsReceived RcbRequest[] @relation("RcbRequestReceiver")
+
+  // 🆕 РЦБ 20.docx: заявки, эскалации, журнал верификации
+  rcbApplications         RcbApplication[]     @relation("RcbApplicationUser")
+  rcbApplicationsReviewed RcbApplication[]     @relation("RcbApplicationReviewer")
+  rcbEscalationsInitiated RcbEscalation[]      @relation("RcbEscalationInitiator")
+  rcbVerificationLogs     RcbVerificationLog[] @relation("RcbVerificationUser")
 
   cars                   Car[]
   serviceRecords         ServiceRecord[]
@@ -226,6 +232,62 @@ model RcbRequest {
   @@index([referredById])
   @@index([status])
   @@index([type])
+}
+
+// 🆕 РЦБ 20.docx: заявка на подтверждение тарифа
+model RcbApplication {
+  id            Int      @id @default(autoincrement())
+  userId        Int
+  claimedTariff String   // 'free' | 'smart'
+  rcbCode       String?  // для smart
+  screenshot    String?  // путь к файлу, для free
+  status        String   @default("pending") // pending | approved | rejected
+  rejectReason  String?
+  reviewerId    Int?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user     User  @relation("RcbApplicationUser", fields: [userId], references: [id])
+  reviewer User? @relation("RcbApplicationReviewer", fields: [reviewerId], references: [id])
+
+  @@index([userId])
+  @@index([status])
+}
+
+// 🆕 РЦБ 20.docx: активный умный мостик (эскалация)
+model RcbEscalation {
+  id            Int      @id @default(autoincrement())
+  initiatorId   Int
+  startedAt     DateTime @default(now())
+  stage         Int      @default(1) // 1=прямой реферер, 2=2-й уровень, 3=3-й+, 4=fallback
+  lastStageAt   DateTime @default(now())
+  // SQLite + Prisma 5 не поддерживает Json — храним JSON-строкой (паттерн UserProjectsSettings.interests)
+  notifiedChain String   @default("[]") // [{ userId, level, name, phone, notifiedAt }]
+  capturedBy    Int?
+  status        String   @default("active") // active | captured | fallback | closed
+  closedReason  String?  // captured_by_smart | admin_fallback | admin_closed | timeout_fallback
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  initiator User @relation("RcbEscalationInitiator", fields: [initiatorId], references: [id])
+
+  @@index([initiatorId])
+  @@index([status])
+}
+
+// 🆕 РЦБ 20.docx: журнал решений админа
+model RcbVerificationLog {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  action     String   // approved_free | approved_smart | rejected | escalation_*
+  rcbCode    String?
+  verifiedBy Int
+  note       String?
+  createdAt  DateTime @default(now())
+
+  user User @relation("RcbVerificationUser", fields: [userId], references: [id])
+
+  @@index([userId])
 }
 
 model Car {

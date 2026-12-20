@@ -27,6 +27,7 @@ export default function TicketsScanner() {
   const [scanned, setScanned] = useState(false);
   const [result, setResult] = useState<ScanResult | null>(null);
   const [error, setError] = useState('');
+  const [cancelledTicket, setCancelledTicket] = useState(false);
   const [, setLoading] = useState(false);
 
   useEffect(() => {
@@ -56,16 +57,23 @@ export default function TicketsScanner() {
     setLoading(true);
     setError('');
     setResult(null);
+    setCancelledTicket(false);
     try {
-      const res = await apiClient.post('/api/scan', { qrCode, eventId: selectedEventId });
+      const res = await apiClient.post('/api/scanner/scan', { qrCode, eventId: selectedEventId });
       if (res.data.success) {
         setResult(res.data);
         setScanned(true);
+      } else if (res.data.code === 'TICKET_CANCELLED') {
+        setCancelledTicket(true);
       } else {
         setError(res.data.message || 'Ошибка сканирования');
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Ошибка сервера при сканировании');
+      if (err.response?.data?.code === 'TICKET_CANCELLED') {
+        setCancelledTicket(true);
+      } else {
+        setError(err.response?.data?.message || 'Ошибка сервера при сканировании');
+      }
     } finally {
       setLoading(false);
     }
@@ -75,6 +83,7 @@ export default function TicketsScanner() {
     setScanned(false);
     setResult(null);
     setError('');
+    setCancelledTicket(false);
   };
 
   return (
@@ -123,6 +132,23 @@ export default function TicketsScanner() {
           )}
         </div>
 
+        {/* Красный экран: билет отменён (20.docx) — посещение не засчитывается */}
+        {cancelledTicket && (
+          <div className="bg-red-600/20 border-2 border-red-500 rounded-xl p-8 mb-6 text-center">
+            <XCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
+            <h3 className="text-2xl font-bold text-red-400 mb-2">Билет отменён</h3>
+            <p className="text-sm text-red-300/80 mb-6">
+              Участник отменил этот билет. Посещение не засчитывается, вход запрещён.
+            </p>
+            <button
+              onClick={handleReset}
+              className="w-full py-3 bg-red-600 text-white rounded-lg font-bold hover:bg-red-700 transition"
+            >
+              Сканировать следующий билет
+            </button>
+          </div>
+        )}
+
         {scanned && result && (
           <div className={`border rounded-xl p-6 mb-6 ${result.success ? 'bg-green-500/10 border-green-500/30' : 'bg-red-500/10 border-red-500/30'}`}>
             <div className="flex items-center gap-3 mb-3">
@@ -159,7 +185,7 @@ export default function TicketsScanner() {
           </div>
         )}
 
-        {!scanned && (
+        {!scanned && !cancelledTicket && (
           <QrScanner
             onScan={handleScan}
             title="Сканирование билета"

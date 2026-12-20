@@ -206,7 +206,7 @@ router.get('/me', authenticateToken, async (req: any, res: Response) => {
         subscriptionPaid: true,
         rcbPaymentRequested: true,
         rcbReferralLink: true,
-        rcbId: true,
+        rcbCode: true,
         // 👆
         // 🆕 Подход 3: профиль мастера жилья для проверки «мастер = approved профиль»
         housingMasterProfile: {
