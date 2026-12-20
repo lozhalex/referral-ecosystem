@@ -17,6 +17,7 @@ interface Ticket {
 const SUBJECTS = [
   { value: 'rcb_registration', label: 'Заявка на регистрацию в РЦБ' },
   { value: 'smart_payment', label: 'Подтверждение оплаты СМАРТ' },
+  { value: 'rcb_link_change', label: 'Изменение реферальной ссылки РЦБ' },
   { value: 'tech', label: 'Техническая проблема' },
   { value: 'projects_complaint', label: 'Жалоба на проект' },
   { value: 'projects_suggestion', label: 'Пожелание по модулю Совместные проекты' },

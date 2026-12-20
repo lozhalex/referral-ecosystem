@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Crown, Users, TrendingUp, Share2, UserPlus,
+  Crown, Users, TrendingUp, Share2, UserPlus, Badge,
   ExternalLink, Clock, Wallet, CheckCircle2, Zap, Copy, Upload, Hourglass,
 } from 'lucide-react';
 import Header from '../components/Header';
@@ -567,9 +567,11 @@ export default function Rcb() {
               <div className="grid grid-cols-2 gap-3">
                 <button
                   onClick={() => setTariffChoice('free')}
-                  className="p-4 rounded-xl bg-white/5 border border-white/10 hover:border-cyan-500/40 transition text-center"
+                  className="p-4 rounded-xl bg-white/5 border border-white/10 hover:border-blue-500/40 transition text-center"
                 >
-                  <div className="text-2xl mb-1">🆓</div>
+                  <div className="w-14 h-14 mx-auto mb-2 rounded-xl bg-blue-500/10 flex items-center justify-center">
+                    <Badge className="w-8 h-8 text-blue-400" />
+                  </div>
                   <div className="text-sm font-bold text-white">ФРИ</div>
                   <div className="text-xs text-slate-500 mt-1">Скриншот профиля РЦБ</div>
                 </button>
@@ -577,7 +579,9 @@ export default function Rcb() {
                   onClick={() => setTariffChoice('smart')}
                   className="p-4 rounded-xl bg-white/5 border border-white/10 hover:border-purple-500/40 transition text-center"
                 >
-                  <div className="text-2xl mb-1">👑</div>
+                  <div className="w-14 h-14 mx-auto mb-2 rounded-xl bg-purple-500/10 flex items-center justify-center">
+                    <Crown className="w-8 h-8 text-purple-400" />
+                  </div>
                   <div className="text-sm font-bold text-white">СМАРТ</div>
                   <div className="text-xs text-slate-500 mt-1">Реферальная ссылка</div>
                 </button>

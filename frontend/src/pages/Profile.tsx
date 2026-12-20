@@ -19,6 +19,11 @@ const [error, setError] = useState('');
 const [showInviteModal, setShowInviteModal] = useState(false);
 const [showLogoutModal, setShowLogoutModal] = useState(false);
 const [copied, setCopied] = useState(false);
+const [showRcbChangeModal, setShowRcbChangeModal] = useState(false);
+const [rcbChangeInput, setRcbChangeInput] = useState('');
+const [rcbChangeBusy, setRcbChangeBusy] = useState(false);
+const [rcbChangeError, setRcbChangeError] = useState('');
+const [rcbChangeMsg, setRcbChangeMsg] = useState('');
 const [showServicePanel, setShowServicePanel] = useState(false);
 const [isScanning, setIsScanning] = useState(false);
 const [manualToken, setManualToken] = useState('');
@@ -110,6 +115,41 @@ document.execCommand('copy');
 document.body.removeChild(textArea);
 setCopied(true);
 setTimeout(() => setCopied(false), 2000);
+}
+};
+const getRcbLink = () => user?.rcbCode ? `https://rcpay.ru/r/${user.rcbCode}` : '';
+const handleCopyRcbLink = async () => {
+const link = getRcbLink();
+try {
+await navigator.clipboard.writeText(link);
+} catch {
+const textArea = document.createElement('textarea');
+textArea.value = link;
+document.body.appendChild(textArea);
+textArea.select();
+document.execCommand('copy');
+document.body.removeChild(textArea);
+}
+setCopied(true);
+setTimeout(() => setCopied(false), 2000);
+};
+const handleRcbChangeSubmit = async (e: React.FormEvent) => {
+e.preventDefault();
+setRcbChangeBusy(true);
+setRcbChangeError('');
+try {
+const res = await apiClient.post('/api/rcb/application', { claimedTariff: 'smart', rcbReferralLink: rcbChangeInput.trim() });
+if (res.data.success) {
+setShowRcbChangeModal(false);
+setRcbChangeInput('');
+setRcbChangeMsg('Заявка на изменение ссылки отправлена на проверку.');
+setTimeout(() => setRcbChangeMsg(''), 5000);
+}
+} catch (err) {
+const e = err as { response?: { data?: { message?: string } } };
+setRcbChangeError(e.response?.data?.message || 'Ошибка');
+} finally {
+setRcbChangeBusy(false);
 }
 };
 const stopScanner = async () => {
@@ -611,27 +651,74 @@ className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 bord
     </button>
   </div>
   {/* ===== ПУТЬ ПАРТНЁРА (виджет → /rcb) ===== */}
-  <button
-    onClick={() => navigate('/rcb')}
-    className="w-full glass p-4 mb-6 flex items-center gap-3 text-left hover:bg-white/5 transition"
-  >
-    {rcbTariff === 'smart' ? (
-      <Crown className="w-6 h-6 text-neon-green flex-shrink-0" />
-    ) : (
-      <Rocket className="w-6 h-6 text-amber-400 flex-shrink-0" />
+  <div className="glass p-4 mb-6">
+    <button
+      onClick={() => navigate('/rcb')}
+      className="w-full flex items-center gap-3 text-left hover:opacity-80 transition"
+    >
+      {rcbTariff === 'smart' ? (
+        <Crown className="w-6 h-6 text-neon-green flex-shrink-0" />
+      ) : (
+        <Rocket className="w-6 h-6 text-amber-400 flex-shrink-0" />
+      )}
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-bold text-white font-display">Путь партнёра</p>
+        <p className="text-xs text-slate-400">
+          {rcbTariff === 'smart'
+            ? (user.rcbCode ? 'СМАРТ · ваша реферальная ссылка РЦБ' : 'СМАРТ · ваша ссылка в разделе „Путь партнёра“')
+            : rcbTariff === 'free'
+              ? 'ФРИ подтверждён. Чтобы получить реферальную ссылку, активируйте тариф СМАРТ'
+              : 'Начните с регистрации в РЦБ'}
+        </p>
+      </div>
+      <ChevronRight className="w-5 h-5 text-slate-400 flex-shrink-0" />
+    </button>
+    {rcbChangeMsg && (
+      <div className="mt-3 p-3 bg-neon-green/10 text-neon-green text-sm rounded-xl border border-neon-green/20">{rcbChangeMsg}</div>
     )}
-    <div className="flex-1 min-w-0">
-      <p className="text-sm font-bold text-white font-display">Путь партнёра</p>
-      <p className="text-xs text-slate-400">
-        {rcbTariff === 'smart'
-          ? 'СМАРТ · ваша ссылка в разделе „Путь партнёра“'
-          : rcbTariff === 'free'
-            ? 'ФРИ подтверждён · активируйте СМАРТ'
-            : 'Начните с регистрации в РЦБ'}
-      </p>
-    </div>
-    <ChevronRight className="w-5 h-5 text-slate-400 flex-shrink-0" />
-  </button>
+    {rcbTariff === 'smart' && user.rcbCode && (
+      <div className="mt-3 pt-3 border-t border-white/10 space-y-2">
+        <a
+          href={getRcbLink()}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="block text-sm text-neon-cyan hover:underline break-all font-mono"
+        >
+          {getRcbLink()}
+        </a>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <button
+            onClick={handleCopyRcbLink}
+            className="flex-1 py-2.5 bg-white/10 text-white text-sm rounded-lg hover:bg-white/20 transition border border-white/10 font-medium flex items-center justify-center gap-2"
+          >
+            <ClipboardList className="w-4 h-4" /> Скопировать
+          </button>
+          <button
+            onClick={() => { setShowRcbChangeModal(true); setRcbChangeInput(''); setRcbChangeError(''); }}
+            className="flex-1 py-2.5 bg-white/10 text-white text-sm rounded-lg hover:bg-white/20 transition border border-white/10 font-medium"
+          >
+            Запросить изменение
+          </button>
+        </div>
+      </div>
+    )}
+    {rcbTariff === 'free' && (
+      <button
+        onClick={() => navigate('/rcb')}
+        className="mt-3 w-full py-2.5 bg-gradient-to-r from-purple-600 to-cyan-600 text-white text-sm rounded-lg font-medium hover:shadow-lg hover:shadow-cyan-500/25 transition"
+      >
+        Активировать СМАРТ
+      </button>
+    )}
+    {rcbTariff === 'none' && (
+      <button
+        onClick={() => navigate('/rcb')}
+        className="mt-3 w-full py-2.5 bg-gradient-to-r from-purple-600 to-cyan-600 text-white text-sm rounded-lg font-medium hover:shadow-lg hover:shadow-cyan-500/25 transition"
+      >
+        Перейти к регистрации
+      </button>
+    )}
+  </div>
   {/* ===== КНОПКИ УПРАВЛЕНИЯ ===== */}
   <div className="space-y-3">
     <button
@@ -665,6 +752,31 @@ className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 bord
   {copied && (
     <div className="fixed bottom-6 left-1/2 transform -translate-x-1/2 bg-neon-green text-dark-900 px-5 py-2.5 rounded-xl shadow-neon-green text-sm font-bold z-50 flex items-center gap-2">
       <CheckCircle2 className="w-4 h-4" /> Ссылка скопирована!
+    </div>
+  )}
+  {/* ===== МОДАЛКА: ЗАПРОС ИЗМЕНЕНИЯ ССЫЛКИ РЦБ ===== */}
+  {showRcbChangeModal && (
+    <div className="fixed inset-0 bg-dark-900/80 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => setShowRcbChangeModal(false)}>
+      <div className="glass p-6 w-full max-w-sm border border-white/10 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <h3 className="text-xl font-bold text-white mb-2 font-display">Изменение ссылки РЦБ</h3>
+        <p className="text-sm text-slate-400 mb-4">Вставьте новую реферальную ссылку. Администратор проверит заявку и обновит вашу ссылку.</p>
+        <form onSubmit={handleRcbChangeSubmit}>
+          <input
+            type="url"
+            value={rcbChangeInput}
+            onChange={(e) => setRcbChangeInput(e.target.value)}
+            placeholder="https://rcpay.ru/r/XXXXXXXX"
+            className="w-full text-sm px-4 py-3 bg-dark-900/50 border border-white/10 rounded-xl text-white placeholder-slate-500 focus:ring-1 focus:ring-neon-purple focus:border-neon-purple outline-none transition mb-4"
+          />
+          {rcbChangeError && <div className="mb-4 p-3 bg-red-500/10 text-red-400 text-sm rounded-xl border border-red-500/20">{rcbChangeError}</div>}
+          <div className="flex flex-col gap-2">
+            <button type="submit" disabled={rcbChangeBusy} className="w-full py-3 btn-neon font-medium text-sm disabled:opacity-50">
+              {rcbChangeBusy ? 'Отправка...' : 'Отправить на проверку'}
+            </button>
+            <button type="button" onClick={() => setShowRcbChangeModal(false)} className="w-full py-3 text-slate-400 text-sm hover:text-white transition">Отмена</button>
+          </div>
+        </form>
+      </div>
     </div>
   )}
   {/* ===== МОДАЛКА ПРИГЛАСИТЬ ДРУГА ===== */}

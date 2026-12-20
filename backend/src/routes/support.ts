@@ -7,7 +7,7 @@ import { sendPushToUser } from '../utils/pushSender';
 const prisma = new PrismaClient();
 const router = Router();
 
-const VALID_SUBJECTS = ['rcb_registration', 'smart_payment', 'tech', 'other', 'projects_complaint', 'projects_suggestion', 'tutor_subject_request'];
+const VALID_SUBJECTS = ['rcb_registration', 'smart_payment', 'rcb_link_change', 'tech', 'other', 'projects_complaint', 'projects_suggestion', 'tutor_subject_request'];
 const VALID_STATUSES = ['open', 'answered', 'closed'];
 
 // POST /api/support/ticket — создать обращение (любой авторизованный)

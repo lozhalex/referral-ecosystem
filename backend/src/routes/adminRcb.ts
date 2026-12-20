@@ -259,4 +259,56 @@ router.post('/escalations/:id/close', async (req: Request, res: Response) => {
   }
 });
 
+// ===================== ССЫЛКИ РЦБ (23.docx, задача 2) =====================
+
+const RCB_LINK_RE = /^https:\/\/rcpay\.ru\/r\/([A-Za-z0-9]{8})$/;
+
+// GET /links?search=&page=&pageSize= — пользователи с rcbCode (поиск по телефону, пагинация)
+router.get('/links', async (req: Request, res: Response) => {
+  try {
+    const search = String(req.query.search || '').trim();
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const pageSize = Math.min(100, Math.max(1, Number(req.query.pageSize) || 20));
+    const where: any = { AND: [{ rcbCode: { not: null } }, { rcbCode: { not: '' } }] };
+    if (search) where.phone = { contains: search };
+    const [total, users] = await Promise.all([
+      prisma.user.count({ where }),
+      prisma.user.findMany({
+        where,
+        select: { id: true, phone: true, rcbCode: true, rcbTariff: true, createdAt: true },
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+    ]);
+    res.json({ success: true, users, total, page, pageSize });
+  } catch (err) {
+    console.error('Admin rcb links error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+// PUT /links/:userId — обновить rcbCode пользователя по новой ссылке (admin/SUPER_ADMIN)
+router.put('/links/:userId', async (req: Request, res: Response) => {
+  try {
+    const userId = Number(req.params.userId);
+    const { rcbReferralLink } = req.body;
+    const m = typeof rcbReferralLink === 'string' ? rcbReferralLink.trim().match(RCB_LINK_RE) : null;
+    if (!m) {
+      return res.status(400).json({ success: false, message: 'Ссылка должна быть формата https://rcpay.ru/r/XXXXXXXX (8 символов)' });
+    }
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) return res.status(404).json({ success: false, message: 'Пользователь не найден' });
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data: { rcbCode: m[1], rcbReferralLink: `https://rcpay.ru/r/${m[1]}` },
+      select: { id: true, phone: true, rcbCode: true },
+    });
+    res.json({ success: true, user: updated, message: 'Ссылка обновлена' });
+  } catch (err) {
+    console.error('Admin rcb link update error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
 export default router;
