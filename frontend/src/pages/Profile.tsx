@@ -145,32 +145,32 @@ const Profile: React.FC = () => {
   };
 
   const handleRcbChangeSubmit = async (e: React.FormEvent) => {
-  e.preventDefault();
-  setRcbChangeBusy(true);
-  setRcbChangeError('');
-  try {
-    const m = rcbChangeInput.trim().match(/^https:\/\/rcpay\.ru\/r\/([A-Za-z0-9]{8})$/i);
-    if (!m) {
-      setRcbChangeError('Неверный формат ссылки. Пример: https://rcpay.ru/r/9AXH2XX2');
-      return;
+    e.preventDefault();
+    setRcbChangeBusy(true);
+    setRcbChangeError('');
+    try {
+      const m = rcbChangeInput.trim().match(/^https:\/\/rcpay\.ru\/r\/([A-Za-z0-9]{8})$/i);
+      if (!m) {
+        setRcbChangeError('Неверный формат ссылки. Пример: https://rcpay.ru/r/9AXH2XX2');
+        return;
+      }
+      const res = await apiClient.post('/api/rcb/save-code', { rcbCode: m[1].toUpperCase() });
+      if (res.data.success) {
+        setShowRcbChangeModal(false);
+        setRcbChangeInput('');
+        setRcbChangeMsg('Ссылка сохранена!');
+        await loadProfile();
+        setTimeout(() => setRcbChangeMsg(''), 5000);
+      } else {
+        setRcbChangeError(res.data.message || 'Ошибка');
+      }
+    } catch (err) {
+      const e = err as { response?: { data?: { message?: string } } };
+      setRcbChangeError(e.response?.data?.message || 'Ошибка');
+    } finally {
+      setRcbChangeBusy(false);
     }
-    const res = await apiClient.post('/api/rcb/save-code', { rcbCode: m[1].toUpperCase() });
-    if (res.data.success) {
-      setShowRcbChangeModal(false);
-      setRcbChangeInput('');
-      setRcbChangeMsg('Ссылка сохранена!');
-      await loadProfile();
-      setTimeout(() => setRcbChangeMsg(''), 5000);
-    } else {
-      setRcbChangeError(res.data.message || 'Ошибка');
-    }
-  } catch (err) {
-    const e = err as { response?: { data?: { message?: string } } };
-    setRcbChangeError(e.response?.data?.message || 'Ошибка');
-  } finally {
-    setRcbChangeBusy(false);
-  }
-};
+  };
 
   const stopScanner = async () => {
     if (scannerRef.current) {
@@ -715,25 +715,23 @@ const Profile: React.FC = () => {
         {rcbChangeMsg && (
           <div className="mt-3 p-3 bg-neon-green/10 text-neon-green text-sm rounded-xl border border-neon-green/20">{rcbChangeMsg}</div>
         )}
-
-{rcbTariff === 'smart' && !user.rcbCode && (
-  <div className="mt-3 pt-3 border-t border-white/10 space-y-2">
-    <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 flex items-start gap-2">
-      <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-      <p className="text-xs text-amber-300">
-        Ваша реферальная ссылка РЦБ не добавлена. Добавьте её, чтобы ваши рефералы регистрировались под вами.
-      </p>
-    </div>
-    <button
-      onClick={() => { setShowRcbChangeModal(true); setRcbChangeInput(''); setRcbChangeError(''); }}
-      className="w-full py-2.5 bg-gradient-to-r from-purple-600 to-cyan-600 text-white text-sm rounded-lg font-medium hover:shadow-lg hover:shadow-cyan-500/25 transition flex items-center justify-center gap-2"
-    >
-      <Link className="w-4 h-4" />
-      Добавить реферальную ссылку РЦБ
-    </button>
-  </div>
-)}
-
+        {rcbTariff === 'smart' && !user.rcbCode && (
+          <div className="mt-3 pt-3 border-t border-white/10 space-y-2">
+            <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+              <p className="text-xs text-amber-300">
+                Ваша реферальная ссылка РЦБ не добавлена. Добавьте её, чтобы ваши рефералы регистрировались под вами.
+              </p>
+            </div>
+            <button
+              onClick={() => { setShowRcbChangeModal(true); setRcbChangeInput(''); setRcbChangeError(''); }}
+              className="w-full py-2.5 bg-gradient-to-r from-purple-600 to-cyan-600 text-white text-sm rounded-lg font-medium hover:shadow-lg hover:shadow-cyan-500/25 transition flex items-center justify-center gap-2"
+            >
+              <Link className="w-4 h-4" />
+              Добавить реферальную ссылку РЦБ
+            </button>
+          </div>
+        )}
         {rcbTariff === 'smart' && user.rcbCode && (
           <div className="mt-3 pt-3 border-t border-white/10 space-y-2">
             <a
@@ -758,23 +756,6 @@ const Profile: React.FC = () => {
                 Запросить изменение
               </button>
             </div>
-          </div>
-        )}
-        {rcbTariff === 'smart' && !user.rcbCode && (
-          <div className="mt-3 pt-3 border-t border-white/10 space-y-2">
-            <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-              <p className="text-xs text-amber-300">
-                Ваша реферальная ссылка РЦБ не добавлена. Добавьте её, чтобы ваши рефералы регистрировались под вами.
-              </p>
-            </div>
-            <button
-              onClick={() => { setShowRcbChangeModal(true); setRcbChangeInput(''); setRcbChangeError(''); }}
-              className="w-full py-2.5 bg-gradient-to-r from-purple-600 to-cyan-600 text-white text-sm rounded-lg font-medium hover:shadow-lg hover:shadow-cyan-500/25 transition flex items-center justify-center gap-2"
-            >
-              <Link className="w-4 h-4" />
-              Добавить реферальную ссылку РЦБ
-            </button>
           </div>
         )}
         {rcbTariff === 'free' && (
