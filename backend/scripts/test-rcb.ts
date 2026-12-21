@@ -8,7 +8,7 @@ import jwt from 'jsonwebtoken';
 import { runRcbEscalationCron } from '../src/utils/rcbEscalation';
 
 for (const line of fs.readFileSync(path.join(__dirname, '../.env'), 'utf8').split('\n')) {
-  const m = line.match(/^\s*([A-Z_]+)\s*=\s*(.*)\s*$/);
+  const m = line.match(/^\s*([A-Z_]+)\s*=\s*(.)\s$/);
   if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^"|"$/g, '');
 }
 
@@ -28,6 +28,7 @@ const ALL = Object.values(P);
 
 let passed = 0;
 let failed = 0;
+
 function check(name: string, cond: boolean, extra?: unknown) {
   if (cond) { passed++; console.log(`  OK   ${name}`); }
   else { failed++; console.log(`  FAIL ${name}`, extra !== undefined ? JSON.stringify(extra) : ''); }
@@ -76,19 +77,6 @@ async function cleanup() {
   await prisma.transaction.deleteMany({ where: { walletId: { in: wallets.map((w) => w.id) } } });
   await prisma.wallet.deleteMany({ where: { userId: { in: ids } } });
   await prisma.user.deleteMany({ where: { id: { in: ids } } });
-  // Откат бонуса суперадмину реального тестового аккаунта (+500 из теста одобрения)
-  const saPhone = process.env.SUPER_ADMIN_PHONE;
-  if (saPhone) {
-    const sa = await prisma.user.findUnique({ where: { phone: saPhone }, include: { wallet: true } });
-    if (sa?.wallet) {
-      const bonusTx = await prisma.transaction.findMany({ where: { walletId: sa.wallet.id, type: 'RCB_BONUS', referenceId: { startsWith: 'rcb_app_' } } });
-      const sum = bonusTx.reduce((s, t) => s + t.amount, 0);
-      if (sum > 0) {
-        await prisma.wallet.update({ where: { id: sa.wallet.id }, data: { balance: { decrement: sum } } });
-        await prisma.transaction.deleteMany({ where: { id: { in: bonusTx.map((t) => t.id) } } });
-      }
-    }
-  }
   // Тестовые скриншоты
   const dir = path.join(__dirname, '../uploads/rcb/screenshots');
   if (fs.existsSync(dir)) {
@@ -117,16 +105,21 @@ async function main() {
   // --- referral-link (4.1) ---
   const reg = await api('GET', '/api/rcb/referral-link', { token: registeredUser.token });
   check('referral-link: уже зарегистрирован → 400', reg.status === 400, reg.data);
+
   const noRef = await api('GET', '/api/rcb/referral-link', { token: noRefUser.token });
   check('referral-link: без реферера → fallback основателя', noRef.data?.mode === 'fallback' && String(noRef.data?.url).includes(process.env.RCB_SUPER_REF_CODE || '9AXH2XX2'), noRef.data);
+
   const direct = await api('GET', '/api/rcb/referral-link', { token: directUser.token });
   check('referral-link: smart-реферер с кодом → direct', direct.data?.mode === 'direct' && direct.data?.url === 'https://rcpay.ru/r/SMART123', direct.data);
+
   const wait1 = await api('GET', '/api/rcb/referral-link', { token: petya.token });
   check('referral-link: не-smart реферер → waiting', wait1.data?.mode === 'waiting' && !!wait1.data?.message, wait1.data);
+
   const escCount1 = await prisma.rcbEscalation.count({ where: { initiatorId: petya.id } });
   const wait2 = await api('GET', '/api/rcb/referral-link', { token: petya.token });
   const escCount2 = await prisma.rcbEscalation.count({ where: { initiatorId: petya.id } });
   check('Идемпотентность: два клика = одна эскалация', escCount1 === 1 && escCount2 === 1 && wait1.data?.escalationId === wait2.data?.escalationId, { escCount1, escCount2 });
+
   const esc1 = await prisma.rcbEscalation.findFirst({ where: { initiatorId: petya.id } });
   const chain1 = JSON.parse(esc1!.notifiedChain);
   check('Уровень 1 (Вася) уведомлён, stage=1', esc1!.stage === 1 && chain1.length === 1 && chain1[0].userId === vasya.id, chain1);
@@ -134,40 +127,43 @@ async function main() {
   // --- Заявки (5.2) ---
   const badLink = await api('POST', '/api/rcb/application', { token: applicantFree.token, body: { claimedTariff: 'smart', rcbReferralLink: 'https://rcpay.ru/r/SHORT' } });
   check('Заявка smart: битая ссылка → 400', badLink.status === 400, badLink.data);
+
   const noShot = await api('POST', '/api/rcb/application', { token: applicantFree.token, body: { claimedTariff: 'free' } });
   check('Заявка free: без скриншота → 400', noShot.status === 400, noShot.data);
 
   const up = await uploadScreenshot(applicantFree.token);
   check('POST /screenshot — загрузка jpg', up.status === 200 && String(up.data?.path).startsWith('rcb/screenshots/'), up.data);
+
   const appFree = await api('POST', '/api/rcb/application', { token: applicantFree.token, body: { claimedTariff: 'free', screenshot: up.data.path } });
   check('Заявка free создана (pending)', appFree.status === 200 && appFree.data?.application?.status === 'pending', appFree.data);
+
   const dup = await api('POST', '/api/rcb/application', { token: applicantFree.token, body: { claimedTariff: 'free', screenshot: up.data.path } });
   check('Повторная pending-заявка → 400', dup.status === 400, dup.data);
 
   // Одобрение ФРИ
   const approveFree = await api('POST', `/api/admin/rcb/applications/${appFree.data.application.id}/approve`, { token: admin.token, body: {} });
   check('Одобрение ФРИ', approveFree.status === 200, approveFree.data);
+
   const freeUser = await prisma.user.findUnique({ where: { id: applicantFree.id } });
   check('Тариф стал free', freeUser?.rcbTariff === 'free', freeUser);
+
   const logFree = await prisma.rcbVerificationLog.findFirst({ where: { userId: applicantFree.id, action: 'approved_free' } });
   check('Лог approved_free создан', !!logFree);
 
   // --- Заявка СМАРТ от Васи + перехват эскалации Пети (4.4, 6.1) ---
+  // 24.docx: начисления 100₽/500₽ убраны — их делает РЦБ. Проверяем только статус + код + лог + перехват эскалации.
   const appSmart = await api('POST', '/api/rcb/application', { token: vasya.token, body: { claimedTariff: 'smart', rcbReferralLink: 'https://rcpay.ru/r/VASYA123' } });
   check('Заявка smart создана, код извлечён', appSmart.status === 200 && appSmart.data?.application?.rcbCode === 'VASYA123', appSmart.data);
-  const opts = await api('GET', `/api/admin/rcb/applications/${appSmart.data.application.id}/bonus-options`, { token: admin.token });
-  const saPhone = process.env.SUPER_ADMIN_PHONE;
-  const sa = await prisma.user.findUnique({ where: { phone: saPhone! } });
-  check('bonus-options: цепочка пуста → только суперадмин', opts.data?.options?.length === 1 && opts.data?.defaultRecipientId === sa?.id, opts.data);
-  const saWalletBefore = (await prisma.wallet.findUnique({ where: { userId: sa!.id } }))?.balance ?? 0;
+
   const approveSmart = await api('POST', `/api/admin/rcb/applications/${appSmart.data.application.id}/approve`, { token: admin.token, body: {} });
   check('Одобрение СМАРТ', approveSmart.status === 200, approveSmart.data);
-  const vasyaAfter = await prisma.user.findUnique({ where: { id: vasya.id }, include: { wallet: true } });
-  check('Вася: smart + rcbCode + 100₽', vasyaAfter?.rcbTariff === 'smart' && vasyaAfter?.rcbCode === 'VASYA123' && vasyaAfter?.wallet?.balance === 100, { tariff: vasyaAfter?.rcbTariff, balance: vasyaAfter?.wallet?.balance });
-  const saWalletAfter = (await prisma.wallet.findUnique({ where: { userId: sa!.id } }))?.balance ?? 0;
-  check('Суперадмин получил +500₽', saWalletAfter === saWalletBefore + 500, { saWalletBefore, saWalletAfter });
+
+  const vasyaAfter = await prisma.user.findUnique({ where: { id: vasya.id } });
+  check('Вася: smart + rcbCode (без начислений)', vasyaAfter?.rcbTariff === 'smart' && vasyaAfter?.rcbCode === 'VASYA123', { tariff: vasyaAfter?.rcbTariff, code: vasyaAfter?.rcbCode });
+
   const logSmart = await prisma.rcbVerificationLog.findFirst({ where: { userId: vasya.id, action: 'approved_smart' } });
   check('Лог approved_smart с кодом', logSmart?.rcbCode === 'VASYA123', logSmart);
+
   const esc1After = await prisma.rcbEscalation.findFirst({ where: { initiatorId: petya.id } });
   check('Эскалация Пети перехвачена (captured Васей)', esc1After?.status === 'captured' && esc1After?.capturedBy === vasya.id && esc1After?.closedReason === 'captured_by_smart', esc1After);
 
@@ -175,10 +171,13 @@ async function main() {
   const appRej = await api('POST', '/api/rcb/application', { token: rejectUser.token, body: { claimedTariff: 'free', screenshot: up.data.path } });
   const rejNoReason = await api('POST', `/api/admin/rcb/applications/${appRej.data.application.id}/reject`, { token: admin.token, body: {} });
   check('Отклонение без причины → 400', rejNoReason.status === 400, rejNoReason.data);
+
   const rej = await api('POST', `/api/admin/rcb/applications/${appRej.data.application.id}/reject`, { token: admin.token, body: { reason: 'Скриншот нечитаемый' } });
   check('Отклонение с причиной', rej.status === 200, rej.data);
+
   const rejApp = await prisma.rcbApplication.findUnique({ where: { id: appRej.data.application.id } });
   check('Статус rejected + причина сохранена', rejApp?.status === 'rejected' && rejApp?.rejectReason === 'Скриншот нечитаемый', rejApp);
+
   const reApply = await api('POST', '/api/rcb/application', { token: rejectUser.token, body: { claimedTariff: 'free', screenshot: up.data.path } });
   check('Повторная заявка после отклонения — сразу, без лимита', reApply.status === 200, reApply.data);
 
@@ -186,9 +185,11 @@ async function main() {
   const petya3 = await mkUser(P.petya3, { referredById: mentor2.id });
   const e2link = await api('GET', '/api/rcb/referral-link', { token: petya3.token });
   const e2id = e2link.data?.escalationId;
+
   const next1 = await api('POST', `/api/admin/rcb/escalations/${e2id}/next`, { token: admin.token, body: {} });
   const e2after1 = await prisma.rcbEscalation.findUnique({ where: { id: e2id } });
   check('Промотка этапа: stage 1→2, уведомлён mentor3', next1.status === 200 && e2after1?.stage === 2 && JSON.parse(e2after1!.notifiedChain).some((e: any) => e.userId === mentor3.id), e2after1);
+
   const next2 = await api('POST', `/api/admin/rcb/escalations/${e2id}/next`, { token: admin.token, body: {} });
   const e2after2 = await prisma.rcbEscalation.findUnique({ where: { id: e2id } });
   check('Промотка до конца цепочки → fallback', next2.status === 200 && e2after2?.status === 'fallback', e2after2);
@@ -196,12 +197,15 @@ async function main() {
   const petya4 = await mkUser(P.petya4, { referredById: mentor2.id });
   const e3link = await api('GET', '/api/rcb/referral-link', { token: petya4.token });
   const e3id = e3link.data?.escalationId;
+
   const remind = await api('POST', `/api/admin/rcb/escalations/${e3id}/remind`, { token: admin.token, body: {} });
   const logRemind = await prisma.rcbVerificationLog.findFirst({ where: { userId: petya4.id, action: 'escalation_remind' } });
   check('Напоминание отправлено + лог', remind.status === 200 && !!logRemind, remind.data);
+
   const forced = await api('POST', `/api/admin/rcb/escalations/${e3id}/fallback`, { token: admin.token, body: {} });
   const e3after = await prisma.rcbEscalation.findUnique({ where: { id: e3id } });
   check('Force-fallback админом', forced.status === 200 && e3after?.status === 'fallback' && e3after?.closedReason === 'admin_fallback', e3after);
+
   const e3linkAfter = await api('GET', '/api/rcb/referral-link', { token: petya4.token });
   check('После fallback ссылка основателя', e3linkAfter.data?.mode === 'fallback', e3linkAfter.data);
 
@@ -215,10 +219,12 @@ async function main() {
   const petya6 = await mkUser(P.petya6, { referredById: mentor2.id });
   const e5link = await api('GET', '/api/rcb/referral-link', { token: petya6.token });
   const e5id = e5link.data?.escalationId;
+
   await prisma.rcbEscalation.update({ where: { id: e5id }, data: { lastStageAt: new Date(Date.now() - 25 * HOUR) } });
   await runRcbEscalationCron();
   const e5after = await prisma.rcbEscalation.findUnique({ where: { id: e5id } });
   check('Крон: 24ч → stage 2 (mentor3 уведомлён)', e5after?.stage === 2 && JSON.parse(e5after!.notifiedChain).some((e: any) => e.userId === mentor3.id), e5after);
+
   await prisma.rcbEscalation.update({ where: { id: e5id }, data: { lastStageAt: new Date(Date.now() - 25 * HOUR) } });
   await runRcbEscalationCron();
   const e5after2 = await prisma.rcbEscalation.findUnique({ where: { id: e5id } });
@@ -227,6 +233,7 @@ async function main() {
   const petya7 = await mkUser(P.petya7, { referredById: mentor2.id });
   const e6link = await api('GET', '/api/rcb/referral-link', { token: petya7.token });
   const e6id = e6link.data?.escalationId;
+
   await prisma.rcbEscalation.update({ where: { id: e6id }, data: { startedAt: new Date(Date.now() - 49 * HOUR), lastStageAt: new Date() } });
   await runRcbEscalationCron();
   const e6after = await prisma.rcbEscalation.findUnique({ where: { id: e6id } });
@@ -236,8 +243,24 @@ async function main() {
   const listActive = await api('GET', '/api/admin/rcb/escalations?status=active', { token: admin.token });
   const listHistory = await api('GET', '/api/admin/rcb/escalations?status=history', { token: admin.token });
   check('Админ-список: active и history', listActive.status === 200 && Array.isArray(listActive.data?.escalations) && listHistory.status === 200 && listHistory.data.escalations.length >= 4, { active: listActive.data?.escalations?.length, history: listHistory.data?.escalations?.length });
+
   const histCard = listHistory.data.escalations.find((e: any) => e.id === esc1After!.id);
   check('Карточка истории: уровни, статус, причина', histCard?.levels?.length === 3 && histCard?.status === 'captured' && histCard?.closedReason === 'captured_by_smart', histCard);
+
+  // --- save-code (24.docx, задача 1) ---
+  const smartUser = await mkUser(P.smartRef + 'x', { tariff: 'smart' });
+  const saveBad = await api('POST', '/api/rcb/save-code', { token: smartUser.token, body: { rcbCode: 'SHORT' } });
+  check('save-code: битый формат → 400', saveBad.status === 400, saveBad.data);
+
+  const saveOk = await api('POST', '/api/rcb/save-code', { token: smartUser.token, body: { rcbCode: 'https://rcpay.ru/r/NEWCODE1' } });
+  check('save-code: валидная ссылка → 200', saveOk.status === 200 && saveOk.data?.success === true, saveOk.data);
+
+  const smartUserAfter = await prisma.user.findUnique({ where: { id: smartUser.id } });
+  check('save-code: rcbCode сохранён', smartUserAfter?.rcbCode === 'NEWCODE1', smartUserAfter);
+
+  const nonSmart = await mkUser(P.smartRef + 'y', { tariff: 'free' });
+  const saveForbidden = await api('POST', '/api/rcb/save-code', { token: nonSmart.token, body: { rcbCode: 'https://rcpay.ru/r/NEWCODE2' } });
+  check('save-code: не-smart → 403', saveForbidden.status === 403, saveForbidden.data);
 
   await cleanup();
   console.log(`\n=== Итог: ${passed} OK, ${failed} FAIL ===`);

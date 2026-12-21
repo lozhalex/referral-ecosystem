@@ -9,35 +9,13 @@ import {
 } from '../utils/rcbEscalation';
 
 // Админка РЦБ 20.docx (задача 6): заявки RcbApplication + эскалации
+// 24.docx: начисления 100₽/500₽ убраны — они происходят внутри РЦБ, Бумеранг только подтверждает статус
 const router = Router();
 const prisma = new PrismaClient();
 
 router.use(authenticateToken, requireAdmin);
 
 const HOUR = 3600000;
-
-const superAdmin = async () => {
-  const phone = process.env.SUPER_ADMIN_PHONE;
-  if (!phone) return null;
-  return prisma.user.findUnique({ where: { phone }, select: { id: true, phone: true, rcbTariff: true } });
-};
-
-const ensureWallet = async (tx: any, userId: number) => {
-  let wallet = await tx.wallet.findUnique({ where: { userId } });
-  if (!wallet) wallet = await tx.wallet.create({ data: { userId, balance: 0 } });
-  return wallet;
-};
-
-// Опции получателя 500₽: smart-рефереры вверх по цепочке + суперадмин
-const bonusOptions = async (userId: number) => {
-  const chain = await buildReferrerChain(userId);
-  const smartRefs = chain.filter((u) => u.rcbTariff === 'smart').map((u) => ({ id: u.id, phone: u.phone }));
-  const sa = await superAdmin();
-  const options = [...smartRefs];
-  if (sa && !options.some((o) => o.id === sa.id)) options.push({ id: sa.id, phone: sa.phone });
-  const defaultRecipientId = smartRefs[0]?.id ?? sa?.id ?? null;
-  return { options, defaultRecipientId };
-};
 
 // ===================== ЗАЯВКИ =====================
 
@@ -61,26 +39,17 @@ router.get('/applications', async (req: Request, res: Response) => {
   }
 });
 
-// GET /applications/:id/bonus-options — получатели 500₽ для модалки
-router.get('/applications/:id/bonus-options', async (req: Request, res: Response) => {
-  try {
-    const application = await prisma.rcbApplication.findUnique({ where: { id: Number(req.params.id) } });
-    if (!application) return res.status(404).json({ success: false, message: 'Заявка не найдена' });
-    const { options, defaultRecipientId } = await bonusOptions(application.userId);
-    res.json({ success: true, options, defaultRecipientId });
-  } catch (err) {
-    console.error('Bonus options error:', err);
-    res.status(500).json({ success: false, message: 'Ошибка сервера' });
-  }
-});
-
-// POST /applications/:id/approve — одобрение (ФРИ / СМАРТ с выбором получателя 500₽)
+// POST /applications/:id/approve — одобрение (ФРИ / СМАРТ).
+// Начислений нет: 100₽ и 500₽ выдаёт система РЦБ при оплате тарифа.
 router.post('/applications/:id/approve', async (req: Request, res: Response) => {
   try {
     const id = Number(req.params.id);
     const adminId = (req as any).user.userId;
-    const { bonusRecipientId } = req.body;
-    const application = await prisma.rcbApplication.findUnique({ where: { id }, include: { user: { select: { id: true, phone: true } } } });
+
+    const application = await prisma.rcbApplication.findUnique({
+      where: { id },
+      include: { user: { select: { id: true, phone: true } } },
+    });
     if (!application) return res.status(404).json({ success: false, message: 'Заявка не найдена' });
     if (application.status !== 'pending') return res.status(400).json({ success: false, message: 'Заявка уже обработана' });
 
@@ -94,33 +63,19 @@ router.post('/applications/:id/approve', async (req: Request, res: Response) => 
       return res.json({ success: true, message: 'Тариф ФРИ подтверждён' });
     }
 
-    // СМАРТ
-    const { options, defaultRecipientId } = await bonusOptions(application.userId);
-    const recipientId = bonusRecipientId != null ? Number(bonusRecipientId) : defaultRecipientId;
-    if (recipientId == null || !options.some((o) => o.id === recipientId)) {
-      return res.status(400).json({ success: false, message: 'Выберите получателя 500₽ из списка' });
-    }
+    // СМАРТ — только подтверждение статуса и сохранение кода
     await prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: application.userId },
         data: { rcbTariff: 'smart', rcbCode: application.rcbCode, rcbReferralLink: `https://rcpay.ru/r/${application.rcbCode}` },
       });
       await tx.rcbApplication.update({ where: { id }, data: { status: 'approved', reviewerId: adminId } });
-      // +100₽ пользователю
-      const userWallet = await ensureWallet(tx, application.userId);
-      await tx.wallet.update({ where: { id: userWallet.id }, data: { balance: { increment: 100 } } });
-      await tx.transaction.create({ data: { walletId: userWallet.id, amount: 100, type: 'RCB_BONUS', description: 'Бонус за активацию СМАРТ', referenceId: `rcb_app_${id}` } });
-      // +500₽ получателю
-      const recipientWallet = await ensureWallet(tx, recipientId);
-      await tx.wallet.update({ where: { id: recipientWallet.id }, data: { balance: { increment: 500 } } });
-      await tx.transaction.create({ data: { walletId: recipientWallet.id, amount: 500, type: 'RCB_BONUS', description: `Бонус 500₽ за активацию СМАРТ пользователем ${application.user.phone}`, referenceId: `rcb_app_${id}` } });
-      await tx.rcbVerificationLog.create({ data: { userId: application.userId, action: 'approved_smart', rcbCode: application.rcbCode, verifiedBy: adminId, note: `500₽ → user ${recipientId}` } });
+      await tx.rcbVerificationLog.create({ data: { userId: application.userId, action: 'approved_smart', rcbCode: application.rcbCode, verifiedBy: adminId } });
     });
-    await sendPushToUser(application.userId, 'РЦБ', '✅ Тариф СМАРТ активирован! Вам начислено 100₽.');
-    await sendPushToUser(recipientId, 'РЦБ', `💰 Вам начислено 500₽: ${application.user.phone} активировал СМАРТ.`);
+    await sendPushToUser(application.userId, 'РЦБ', '✅ Тариф СМАРТ активирован!');
     // Перехват эскалаций, где этот пользователь был уведомлён (20.docx 4.4)
     await captureEscalationsByUser(application.userId);
-    res.json({ success: true, message: 'СМАРТ активирован, бонусы начислены' });
+    res.json({ success: true, message: 'СМАРТ активирован' });
   } catch (err) {
     console.error('Approve rcb application error:', err);
     res.status(500).json({ success: false, message: 'Ошибка сервера' });
@@ -139,6 +94,7 @@ router.post('/applications/:id/reject', async (req: Request, res: Response) => {
     const application = await prisma.rcbApplication.findUnique({ where: { id } });
     if (!application) return res.status(404).json({ success: false, message: 'Заявка не найдена' });
     if (application.status !== 'pending') return res.status(400).json({ success: false, message: 'Заявка уже обработана' });
+
     await prisma.$transaction(async (tx) => {
       await tx.rcbApplication.update({ where: { id }, data: { status: 'rejected', rejectReason: String(reason).trim(), reviewerId: adminId } });
       await tx.rcbVerificationLog.create({ data: { userId: application.userId, action: 'rejected', verifiedBy: adminId, note: String(reason).trim() } });
@@ -159,6 +115,7 @@ router.get('/escalations', async (req: Request, res: Response) => {
     const mode = String(req.query.status || 'active');
     const where: any = mode === 'history' ? { status: { in: ['captured', 'fallback', 'closed'] } } : { status: 'active' };
     const escalations = await prisma.rcbEscalation.findMany({ where, orderBy: { createdAt: 'desc' } });
+
     const result = [];
     for (const esc of escalations) {
       const initiator = await prisma.user.findUnique({ where: { id: esc.initiatorId }, select: { id: true, phone: true } });

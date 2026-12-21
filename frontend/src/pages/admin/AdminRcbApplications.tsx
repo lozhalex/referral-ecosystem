@@ -14,9 +14,13 @@ interface Application {
   reviewer: { phone: string } | null;
 }
 
-interface BonusOption { id: number; phone: string }
-
-interface LinkUser { id: number; phone: string; rcbCode: string; rcbTariff: string; createdAt: string }
+interface LinkUser {
+  id: number;
+  phone: string;
+  rcbCode: string;
+  rcbTariff: string;
+  createdAt: string;
+}
 
 const PAGE_SIZE = 20;
 
@@ -29,14 +33,9 @@ export default function AdminRcbApplications() {
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
   const [busyId, setBusyId] = useState<number | null>(null);
-
   const [screenshotView, setScreenshotView] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<Application | null>(null);
   const [rejectReason, setRejectReason] = useState('');
-  const [smartTarget, setSmartTarget] = useState<Application | null>(null);
-  const [bonusOptions, setBonusOptions] = useState<BonusOption[]>([]);
-  const [recipientId, setRecipientId] = useState<number | null>(null);
-
   const [tab, setTab] = useState<'links' | 'apps'>('links');
   const [links, setLinks] = useState<LinkUser[]>([]);
   const [linksLoading, setLinksLoading] = useState(false);
@@ -76,25 +75,11 @@ export default function AdminRcbApplications() {
     } finally { setBusyId(null); }
   };
 
-  const openSmartApprove = async (app: Application) => {
-    setSmartTarget(app);
-    setBonusOptions([]);
-    setRecipientId(null);
+  const approveSmart = async (app: Application) => {
+    setBusyId(app.id);
     try {
-      const res = await apiClient.get(`/api/admin/rcb/applications/${app.id}/bonus-options`);
-      if (res.data.success) {
-        setBonusOptions(res.data.options || []);
-        setRecipientId(res.data.defaultRecipientId ?? null);
-      }
-    } catch { /* ignore */ }
-  };
-
-  const approveSmart = async () => {
-    if (!smartTarget) return;
-    setBusyId(smartTarget.id);
-    try {
-      const res = await apiClient.post(`/api/admin/rcb/applications/${smartTarget.id}/approve`, { bonusRecipientId: recipientId });
-      if (res.data.success) { flash(res.data.message || 'СМАРТ активирован'); setSmartTarget(null); await load(); }
+      const res = await apiClient.post(`/api/admin/rcb/applications/${app.id}/approve`, {});
+      if (res.data.success) { flash(res.data.message || 'СМАРТ активирован'); await load(); }
       else setError(res.data.message || 'Ошибка');
     } catch (err) {
       const e = err as { response?: { data?: { message?: string } } };
@@ -174,7 +159,9 @@ export default function AdminRcbApplications() {
         </div>
         {tab === 'apps' && (
           <>
-            <p className="text-sm text-gray-400 mt-4">ФРИ — по скриншоту профиля, СМАРТ — по реферальной ссылке. При одобрении СМАРТ: +100₽ пользователю и +500₽ выбранному получателю.</p>
+            <p className="text-sm text-gray-400 mt-4">
+              ФРИ — по скриншоту профиля, СМАРТ — по реферальной ссылке. При одобрении СМАРТ статус активируется автоматически.
+            </p>
             <div className="flex gap-2 mt-4">
               {filters.map((f) => (
                 <button
@@ -194,76 +181,76 @@ export default function AdminRcbApplications() {
       {error && <div className="mx-6 mt-4 bg-red-500/10 border border-red-500/30 text-red-400 px-4 py-3 rounded-lg text-sm">{error}</div>}
 
       {tab === 'apps' && (
-      <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-white/5">
-          <thead className="bg-slate-800">
-            <tr>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">Телефон / имя</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">Тариф</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">Код / ссылка / скриншот</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">Реферер</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">Дата</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">Статус</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">Действия</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-white/5">
-            {loading ? (
-              <tr><td colSpan={7} className="px-6 py-4 text-center text-gray-500">Загрузка...</td></tr>
-            ) : apps.length === 0 ? (
-              <tr><td colSpan={7} className="px-6 py-4 text-center text-gray-500">Заявок нет</td></tr>
-            ) : apps.map((app) => (
-              <tr key={app.id} className="hover:bg-white/5 transition">
-                <td className="px-4 py-3 text-sm font-mono text-gray-300">{app.user.phone}</td>
-                <td className="px-4 py-3">
-                  <span className={`px-2 py-1 text-xs font-semibold rounded-full ${app.claimedTariff === 'smart' ? 'bg-purple-500/20 text-purple-300' : 'bg-cyan-500/20 text-cyan-300'}`}>
-                    {app.claimedTariff === 'smart' ? 'СМАРТ' : 'ФРИ'}
-                  </span>
-                </td>
-                <td className="px-4 py-3 text-sm text-gray-400">
-                  {app.claimedTariff === 'smart' ? (
-                    app.rcbCode ? <a href={`https://rcpay.ru/r/${app.rcbCode}`} target="_blank" rel="noopener noreferrer" className="text-cyan-400 hover:underline">rcpay.ru/r/{app.rcbCode}</a> : '—'
-                  ) : app.screenshot ? (
-                    <button onClick={() => setScreenshotView(`/uploads/${app.screenshot}`)} className="text-cyan-400 hover:underline text-xs">🖼 Скриншот</button>
-                  ) : '—'}
-                </td>
-                <td className="px-4 py-3 text-sm font-mono text-gray-400">
-                  {app.user.referredBy ? `${app.user.referredBy.phone}${app.user.referredBy.rcbTariff === 'smart' ? ' 👑' : ''}` : '—'}
-                </td>
-                <td className="px-4 py-3 text-sm text-gray-500 whitespace-nowrap">{fmtDate(app.createdAt)}</td>
-                <td className="px-4 py-3 text-xs">
-                  {app.status === 'pending' && <span className="px-2 py-1 rounded-full bg-amber-500/20 text-amber-300">Ожидает</span>}
-                  {app.status === 'approved' && <span className="px-2 py-1 rounded-full bg-green-500/20 text-green-300">Одобрена{app.reviewer ? ` · ${app.reviewer.phone}` : ''}</span>}
-                  {app.status === 'rejected' && <span className="px-2 py-1 rounded-full bg-red-500/20 text-red-300" title={app.rejectReason || ''}>Отклонена</span>}
-                </td>
-                <td className="px-4 py-3">
-                  {app.status === 'pending' && (
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => app.claimedTariff === 'smart' ? openSmartApprove(app) : approveFree(app)}
-                        disabled={busyId === app.id}
-                        className="px-3 py-1.5 bg-green-500/20 text-green-300 text-xs font-semibold rounded-lg hover:bg-green-500/30 transition disabled:opacity-50"
-                      >
-                        ✅ Одобрить
-                      </button>
-                      <button
-                        onClick={() => { setRejectTarget(app); setRejectReason(''); }}
-                        disabled={busyId === app.id}
-                        className="px-3 py-1.5 bg-red-500/20 text-red-300 text-xs font-semibold rounded-lg hover:bg-red-500/30 transition disabled:opacity-50"
-                      >
-                        ✖ Отклонить
-                      </button>
-                    </div>
-                  )}
-                  {app.status === 'rejected' && app.rejectReason && (
-                    <span className="text-xs text-gray-500">{app.rejectReason}</span>
-                  )}
-                </td>
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-white/5">
+            <thead className="bg-slate-800">
+              <tr>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">Телефон / имя</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">Тариф</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">Код / ссылка / скриншот</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">Реферер</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">Дата</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">Статус</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">Действия</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y divide-white/5">
+              {loading ? (
+                <tr><td colSpan={7} className="px-6 py-4 text-center text-gray-500">Загрузка...</td></tr>
+              ) : apps.length === 0 ? (
+                <tr><td colSpan={7} className="px-6 py-4 text-center text-gray-500">Заявок нет</td></tr>
+              ) : apps.map((app) => (
+                <tr key={app.id} className="hover:bg-white/5 transition">
+                  <td className="px-4 py-3 text-sm font-mono text-gray-300">{app.user.phone}</td>
+                  <td className="px-4 py-3">
+                    <span className={`px-2 py-1 text-xs font-semibold rounded-full ${app.claimedTariff === 'smart' ? 'bg-purple-500/20 text-purple-300' : 'bg-cyan-500/20 text-cyan-300'}`}>
+                      {app.claimedTariff === 'smart' ? 'СМАРТ' : 'ФРИ'}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-sm text-gray-400">
+                    {app.claimedTariff === 'smart' ? (
+                      app.rcbCode ? <a href={`https://rcpay.ru/r/${app.rcbCode}`} target="_blank" rel="noopener noreferrer" className="text-cyan-400 hover:underline">rcpay.ru/r/{app.rcbCode}</a> : '—'
+                    ) : app.screenshot ? (
+                      <button onClick={() => setScreenshotView(`/uploads/${app.screenshot}`)} className="text-cyan-400 hover:underline text-xs">🖼 Скриншот</button>
+                    ) : '—'}
+                  </td>
+                  <td className="px-4 py-3 text-sm font-mono text-gray-400">
+                    {app.user.referredBy ? `${app.user.referredBy.phone}${app.user.referredBy.rcbTariff === 'smart' ? ' 👑' : ''}` : '—'}
+                  </td>
+                  <td className="px-4 py-3 text-sm text-gray-500 whitespace-nowrap">{fmtDate(app.createdAt)}</td>
+                  <td className="px-4 py-3 text-xs">
+                    {app.status === 'pending' && <span className="px-2 py-1 rounded-full bg-amber-500/20 text-amber-300">Ожидает</span>}
+                    {app.status === 'approved' && <span className="px-2 py-1 rounded-full bg-green-500/20 text-green-300">Одобрена{app.reviewer ? ` · ${app.reviewer.phone}` : ''}</span>}
+                    {app.status === 'rejected' && <span className="px-2 py-1 rounded-full bg-red-500/20 text-red-300" title={app.rejectReason || ''}>Отклонена</span>}
+                  </td>
+                  <td className="px-4 py-3">
+                    {app.status === 'pending' && (
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => app.claimedTariff === 'smart' ? approveSmart(app) : approveFree(app)}
+                          disabled={busyId === app.id}
+                          className="px-3 py-1.5 bg-green-500/20 text-green-300 text-xs font-semibold rounded-lg hover:bg-green-500/30 transition disabled:opacity-50"
+                        >
+                          ✅ Одобрить
+                        </button>
+                        <button
+                          onClick={() => { setRejectTarget(app); setRejectReason(''); }}
+                          disabled={busyId === app.id}
+                          className="px-3 py-1.5 bg-red-500/20 text-red-300 text-xs font-semibold rounded-lg hover:bg-red-500/30 transition disabled:opacity-50"
+                        >
+                          ✖ Отклонить
+                        </button>
+                      </div>
+                    )}
+                    {app.status === 'rejected' && app.rejectReason && (
+                      <span className="text-xs text-gray-500">{app.rejectReason}</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {tab === 'links' && (
@@ -379,34 +366,6 @@ export default function AdminRcbApplications() {
             />
             <button onClick={reject} disabled={busyId === rejectTarget.id} className="w-full py-2.5 bg-red-600 text-white font-bold rounded-xl disabled:opacity-50 hover:bg-red-700 transition">Отклонить</button>
             <button onClick={() => setRejectTarget(null)} className="w-full py-2.5 bg-white/10 text-slate-300 rounded-xl hover:bg-white/20 transition">Отмена</button>
-          </div>
-        </div>
-      )}
-
-      {/* Модалка одобрения СМАРТ: выбор получателя 500₽ */}
-      {smartTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onClick={() => setSmartTarget(null)}>
-          <div className="bg-slate-900 border border-white/10 rounded-2xl p-6 max-w-sm w-full space-y-4" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-lg font-bold text-white">Активация СМАРТ: {smartTarget.user.phone}</h3>
-            <p className="text-xs text-gray-400">Код: <span className="font-mono text-cyan-300">{smartTarget.rcbCode}</span>. Пользователь получит +100₽.</p>
-            <div>
-              <label className="block text-sm text-gray-400 mb-1.5">Получатель 500₽</label>
-              <select
-                value={recipientId ?? ''}
-                onChange={(e) => setRecipientId(Number(e.target.value))}
-                className="w-full px-3 py-2.5 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg outline-none text-sm"
-              >
-                {bonusOptions.length === 0 && <option value="">Загрузка...</option>}
-                {bonusOptions.map((o) => (
-                  <option key={o.id} value={o.id}>{o.phone}</option>
-                ))}
-              </select>
-              <p className="text-xs text-gray-500 mt-1.5">По умолчанию — ближайший СМАРТ-реферер в цепочке; если цепочка пуста — суперадмин.</p>
-            </div>
-            <button onClick={approveSmart} disabled={busyId === smartTarget.id || recipientId == null} className="w-full py-2.5 bg-green-600 text-white font-bold rounded-xl disabled:opacity-50 hover:bg-green-700 transition">
-              {busyId === smartTarget.id ? 'Обработка…' : 'Одобрить и начислить бонусы'}
-            </button>
-            <button onClick={() => setSmartTarget(null)} className="w-full py-2.5 bg-white/10 text-slate-300 rounded-xl hover:bg-white/20 transition">Отмена</button>
           </div>
         </div>
       )}
