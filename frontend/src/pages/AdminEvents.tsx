@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../api/client';
-
 interface Event {
   id: number;
   title: string;
   description: string;
   location: string;
+  cityId: number | null;
+  city: { id: number; name: string } | null;
   eventDate: string;
   cashbackAmount: number;
   referrerBonus: number;
@@ -21,13 +22,11 @@ interface Event {
     user: { id: number; phone: string; role: string };
   }[];
 }
-
 interface User {
   id: number;
   phone: string;
   role: string;
 }
-
 interface TicketInfo {
   id: number;
   phone: string;
@@ -35,20 +34,17 @@ interface TicketInfo {
   scannedAt: string | null;
   createdAt: string;
 }
-
 export default function AdminEvents() {
   const navigate = useNavigate();
-
-  // 🆕 Helper для конвертации ISO → локальное время браузера (без сдвига таймзоны)
   const toDatetimeLocal = (iso: string) => {
     const d = new Date(iso);
     const pad = (n: number) => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   };
-
   const [activeTab, setActiveTab] = useState<'active' | 'completed'>('active');
   const [events, setEvents] = useState<Event[]>([]);
   const [users, setUsers] = useState<User[]>([]);
+  const [cities, setCities] = useState<{ id: number; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -58,6 +54,7 @@ export default function AdminEvents() {
     title: '',
     description: '',
     location: '',
+    cityId: '',
     eventDate: '',
     cashbackAmount: 0,
     referrerBonus: 0,
@@ -72,32 +69,32 @@ export default function AdminEvents() {
   const [ticketsList, setTicketsList] = useState<TicketInfo[]>([]);
   const [ticketsLoading, setTicketsLoading] = useState(false);
   const [posterUploadLoading, setPosterUploadLoading] = useState(false);
-
   useEffect(() => {
     loadData();
   }, []);
-
   const loadData = async () => {
     try {
-      const [eventsRes, usersRes] = await Promise.all([
+      const [eventsRes, usersRes, citiesRes] = await Promise.all([
         apiClient.get('/api/events'),
-        apiClient.get('/api/admin/users')
+        apiClient.get('/api/admin/users'),
+        apiClient.get('/api/cities')
       ]);
       if (eventsRes.data.success) setEvents(eventsRes.data.events);
       if (usersRes.data.success) setUsers(usersRes.data.users);
+      if (citiesRes.data.success) setCities(citiesRes.data.cities || []);
     } catch (err: any) {
       setError('Не удалось загрузить данные');
     } finally {
       setLoading(false);
     }
   };
-
   const openCreateForm = () => {
     setEditingEvent(null);
     setFormData({
       title: '',
       description: '',
       location: '',
+      cityId: '',
       eventDate: '',
       cashbackAmount: 0,
       referrerBonus: 0,
@@ -107,13 +104,13 @@ export default function AdminEvents() {
     });
     setShowForm(true);
   };
-
   const openEditForm = (event: Event) => {
     setEditingEvent(event);
     setFormData({
       title: event.title,
       description: event.description || '',
       location: event.location || '',
+      cityId: event.cityId != null ? String(event.cityId) : '',
       eventDate: toDatetimeLocal(event.eventDate),
       cashbackAmount: event.cashbackAmount,
       referrerBonus: event.referrerBonus,
@@ -123,7 +120,6 @@ export default function AdminEvents() {
     });
     setShowForm(true);
   };
-
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -131,6 +127,7 @@ export default function AdminEvents() {
     try {
       const submitData = {
         ...formData,
+        cityId: formData.cityId === '' ? null : Number(formData.cityId),
         eventDate: formData.eventDate ? new Date(formData.eventDate).toISOString() : formData.eventDate,
         cashbackAmount: Number(formData.cashbackAmount),
         referrerBonus: Number(formData.referrerBonus),
@@ -155,7 +152,6 @@ export default function AdminEvents() {
       setError(err.response?.data?.message || 'Ошибка при сохранении');
     }
   };
-
   const handlePosterUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !editingEvent) return;
@@ -179,7 +175,6 @@ export default function AdminEvents() {
       if (e.target) e.target.value = '';
     }
   };
-
   const handlePosterDelete = async () => {
     if (!editingEvent) return;
     if (!confirm('Удалить картинку мероприятия?')) return;
@@ -194,7 +189,6 @@ export default function AdminEvents() {
       setError(err.response?.data?.message || 'Ошибка удаления картинки');
     }
   };
-
   const handleAssignController = async () => {
     if (!selectedEventId || !selectedUserId) {
       setError('Выберите мероприятие и пользователя');
@@ -212,7 +206,6 @@ export default function AdminEvents() {
       setError(err.response?.data?.message || 'Ошибка при назначении контролёра');
     }
   };
-
   const handleRemoveController = async (eventId: number, userId: number) => {
     if (!confirm('Убрать этого контролёра с мероприятия?')) return;
     try {
@@ -225,7 +218,6 @@ export default function AdminEvents() {
       setError(err.response?.data?.message || 'Ошибка при удалении контролёра');
     }
   };
-
   const openTicketsModal = async (event: Event) => {
     setTicketsEvent(event);
     setShowTicketsModal(true);
@@ -241,7 +233,6 @@ export default function AdminEvents() {
       setTicketsLoading(false);
     }
   };
-
   const handleDeleteTicket = async (ticketId: number) => {
     if (!ticketsEvent) return;
     if (!confirm('Удалить этот билет? Место будет освобождено.')) return;
@@ -256,12 +247,10 @@ export default function AdminEvents() {
       setError(err.response?.data?.message || 'Ошибка удаления билета');
     }
   };
-
   const handleExportCSV = () => {
     if (!ticketsEvent) return;
     window.open(`/api/events/${ticketsEvent.id}/tickets/export`, '_blank');
   };
-
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('ru-RU', {
       day: '2-digit',
@@ -271,13 +260,10 @@ export default function AdminEvents() {
       minute: '2-digit'
     });
   };
-
   const isCompleted = (dateString: string) => new Date(dateString) < new Date();
-
   const filteredEvents = events
     .filter(e => activeTab === 'active' ? !isCompleted(e.eventDate) : isCompleted(e.eventDate))
     .sort((a, b) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime());
-
   const handleIsFreeChange = (checked: boolean) => {
     setFormData({
       ...formData,
@@ -286,7 +272,6 @@ export default function AdminEvents() {
       referrerBonus: checked ? 0 : formData.referrerBonus
     });
   };
-
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center">
@@ -294,7 +279,6 @@ export default function AdminEvents() {
       </div>
     );
   }
-
   return (
     <div className="min-h-screen bg-slate-950">
       <div className="bg-slate-900/60 border-b border-white/10">
@@ -306,7 +290,6 @@ export default function AdminEvents() {
           <div className="w-32"></div>
         </div>
       </div>
-
       <div className="max-w-6xl mx-auto px-4 py-8">
         {error && (
           <div className="bg-red-500/10 border border-red-500/30 text-red-400 px-4 py-3 rounded-lg mb-6 flex justify-between">
@@ -320,7 +303,6 @@ export default function AdminEvents() {
             <button onClick={() => setSuccess('')} className="text-green-400 hover:text-green-300">✕</button>
           </div>
         )}
-
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
           <div className="flex border-b border-white/10">
             <button
@@ -351,7 +333,6 @@ export default function AdminEvents() {
             + Создать мероприятие
           </button>
         </div>
-
         {showForm && (
           <div className="bg-slate-900 border border-white/10 rounded-xl p-6 mb-6">
             <h2 className="text-lg font-bold text-gray-100 mb-4">
@@ -389,7 +370,20 @@ export default function AdminEvents() {
                   className="w-full px-4 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none"
                 />
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-400 mb-1">Город</label>
+                  <select
+                    value={formData.cityId}
+                    onChange={(e) => setFormData({ ...formData, cityId: e.target.value })}
+                    className="w-full px-4 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none"
+                  >
+                    <option value="">Не указан</option>
+                    {cities.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-400 mb-1">Место проведения</label>
                   <input
@@ -447,8 +441,6 @@ export default function AdminEvents() {
                   />
                 </div>
               </div>
-
-              {/* Загрузка афиши */}
               <div className="bg-slate-800/30 border border-white/5 rounded-lg p-4">
                 <label className="block text-sm font-medium text-gray-400 mb-2">Афиша мероприятия</label>
                 <div className="space-y-3">
@@ -490,7 +482,6 @@ export default function AdminEvents() {
                   )}
                 </div>
               </div>
-
               <div className="flex gap-3 pt-2">
                 <button
                   type="button"
@@ -509,7 +500,6 @@ export default function AdminEvents() {
             </form>
           </div>
         )}
-
         {filteredEvents.length === 0 ? (
           <div className="bg-slate-900 border border-white/10 rounded-xl p-8 text-center">
             <p className="text-gray-400">В этой категории пока нет мероприятий</p>
@@ -532,11 +522,11 @@ export default function AdminEvents() {
                     </div>
                   )}
                   <div className="w-full relative bg-gradient-to-br from-slate-800 to-slate-900">
-  {event.posterUrl ? (
-    <img
-      src={event.posterUrl}
-      alt={event.title}
-      className="w-full h-auto max-h-[400px] object-contain"
+                    {event.posterUrl ? (
+                      <img
+                        src={event.posterUrl}
+                        alt={event.title}
+                        className="w-full h-auto max-h-[400px] object-contain"
                         onError={(e) => {
                           e.currentTarget.style.display = 'none';
                           e.currentTarget.nextElementSibling?.classList.remove('hidden');
@@ -544,9 +534,7 @@ export default function AdminEvents() {
                       />
                     ) : null}
                     <div
-                      className={`absolute inset-0 flex items-center justify-center bg-gradient-to-br from-purple-600 to-cyan-600 ${
-                        event.posterUrl ? 'hidden' : ''
-                      }`}
+                      className={`absolute inset-0 flex items-center justify-center bg-gradient-to-br from-purple-600 to-cyan-600 ${event.posterUrl ? 'hidden' : ''}`}
                     >
                       <span className="text-white font-bold text-center px-2 text-sm">{event.title}</span>
                     </div>
@@ -560,7 +548,7 @@ export default function AdminEvents() {
                   </div>
                   <div className="p-3 flex-1 flex flex-col">
                     <h3 className="font-bold text-gray-100 text-sm mb-1 line-clamp-2">{event.title}</h3>
-                    <p className="text-xs text-gray-400 mb-1">📍 {event.location || 'Не указано'}</p>
+                    <p className="text-xs text-gray-400 mb-1">📍 {event.city ? `${event.city.name} · ` : ''}{event.location || 'Не указано'}</p>
                     <p className="text-xs text-cyan-400 mb-2">📅 {formatDate(event.eventDate)}</p>
                     {remaining !== null && (
                       <p className={`text-xs mb-2 font-medium ${isSoldOut ? 'text-red-400' : 'text-green-400'}`}>
@@ -591,7 +579,6 @@ export default function AdminEvents() {
           </div>
         )}
       </div>
-
       {selectedEventId !== null && (
         <div
           className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4"
@@ -697,7 +684,6 @@ export default function AdminEvents() {
           </div>
         </div>
       )}
-
       {showTicketsModal && ticketsEvent && (
         <div
           className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4"
