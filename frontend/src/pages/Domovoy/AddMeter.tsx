@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../api/client';
+
 const RESOURCE_TYPES = [
   { value: 'HWS', label: 'Холодная вода (ХВС)', icon: '💧' },
   { value: 'GWS', label: 'Горячая вода (ГВС)', icon: '🔴' },
@@ -9,19 +10,23 @@ const RESOURCE_TYPES = [
   { value: 'GAS', label: 'Газ', icon: '🔥' },
   { value: 'HEAT', label: 'Тепло', icon: '🔥' },
 ];
+
 const TARIFF_TYPES = [
   { value: 'SINGLE', label: 'Однотарифный' },
   { value: 'TWO_TARIFF', label: 'Двухтарифный (день/ночь)' },
   { value: 'THREE_TARIFF', label: 'Трёхтарифный' },
 ];
+
 interface Apartment {
   id: number;
   comment: string;
 }
+
 interface UserInfo {
   rcbTariff: string;
   subscriptionPaid: boolean;
 }
+
 export default function AddMeter({ onBack }: { onBack: () => void }) {
   const navigate = useNavigate();
   const [apartments, setApartments] = useState<Apartment[]>([]);
@@ -39,10 +44,12 @@ export default function AddMeter({ onBack }: { onBack: () => void }) {
   const [submitting, setSubmitting] = useState(false);
   const [user, setUser] = useState<UserInfo>({ rcbTariff: 'none', subscriptionPaid: false });
   const [showSmartModal, setShowSmartModal] = useState(false);
+
   useEffect(() => {
     loadApartments();
     loadUser();
   }, []);
+
   const loadUser = async () => {
     try {
       const res = await apiClient.get('/api/auth/me');
@@ -56,6 +63,7 @@ export default function AddMeter({ onBack }: { onBack: () => void }) {
       console.error('Ошибка загрузки профиля:', err);
     }
   };
+
   const loadApartments = async () => {
     try {
       const res = await apiClient.get('/api/apartments');
@@ -69,6 +77,7 @@ export default function AddMeter({ onBack }: { onBack: () => void }) {
       console.error('Ошибка загрузки квартир:', err);
     }
   };
+
   const handleCreateApartment = async () => {
     if (!newApartmentComment.trim()) {
       setError('Укажите название квартиры');
@@ -102,6 +111,7 @@ export default function AddMeter({ onBack }: { onBack: () => void }) {
       }
     }
   };
+
   const handleSubmit = async () => {
     setError('');
     if (!selectedApartmentId) return setError('Выберите или создайте квартиру');
@@ -109,6 +119,7 @@ export default function AddMeter({ onBack }: { onBack: () => void }) {
     if (!comment.trim()) return setError('Укажите комментарий (например, "Кухня, верхний")');
     if (!serialNumber.trim()) return setError('Укажите серийный номер');
     if (!initialReading.trim()) return setError('Укажите начальные показания');
+
     setSubmitting(true);
     try {
       const res = await apiClient.post('/api/meters', {
@@ -131,15 +142,27 @@ export default function AddMeter({ onBack }: { onBack: () => void }) {
       setSubmitting(false);
     }
   };
+
+  // Клик по кнопке «Добавить ещё квартиру»
+  const handleAddApartmentClick = () => {
+    if (user.rcbTariff !== 'smart') {
+      setShowSmartModal(true);
+    } else {
+      setShowCreateApartment(true);
+    }
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-3 mb-2">
         <button onClick={onBack} className="text-slate-400 hover:text-white text-sm">← Назад</button>
         <h2 className="text-lg font-bold text-white">Новый счетчик</h2>
       </div>
+
       {/* Квартира */}
       <div>
         <label className="text-sm text-slate-400 block mb-1.5">Квартира *</label>
+
         {apartments.length === 0 ? (
           <div className="space-y-3">
             {!showCreateApartment ? (
@@ -200,18 +223,66 @@ export default function AddMeter({ onBack }: { onBack: () => void }) {
                 <option key={apt.id} value={apt.id} className="bg-dark-900">{apt.comment}</option>
               ))}
             </select>
-            {user.rcbTariff !== 'smart' && (
+
+            {/* Форма создания новой квартиры (если открыта) */}
+            {showCreateApartment && (
+              <div className="bg-white/5 border border-white/10 rounded-lg p-4 space-y-3">
+                <div>
+                  <label className="text-xs text-slate-400 block mb-1">Название</label>
+                  <input
+                    type="text"
+                    value={newApartmentComment}
+                    onChange={(e) => setNewApartmentComment(e.target.value)}
+                    placeholder="Например: Дача"
+                    className="w-full bg-dark-900 border border-white/10 rounded px-3 py-2 text-white outline-none focus:border-neon-cyan"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-slate-400 block mb-1">День подачи показаний</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="28"
+                    value={newApartmentBillingDay}
+                    onChange={(e) => setNewApartmentBillingDay(e.target.value)}
+                    className="w-full bg-dark-900 border border-white/10 rounded px-3 py-2 text-white outline-none focus:border-neon-cyan"
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={handleCreateApartment}
+                    className="flex-1 py-2 bg-neon-purple text-white rounded hover:bg-purple-600 transition"
+                  >
+                    Создать
+                  </button>
+                  <button
+                    onClick={() => setShowCreateApartment(false)}
+                    className="flex-1 py-2 bg-white/10 text-slate-300 rounded hover:bg-white/20 transition"
+                  >
+                    Отмена
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Кнопка «Добавить ещё квартиру» — видна ВСЕГДА, кроме случая когда форма уже открыта */}
+            {!showCreateApartment && (
               <button
-                onClick={() => setShowSmartModal(true)}
+                onClick={handleAddApartmentClick}
                 className="w-full py-2.5 bg-white/5 border border-dashed border-purple-500/30 text-purple-300 rounded-lg hover:bg-purple-500/10 transition text-sm flex items-center justify-center gap-2"
               >
                 <span>➕</span>
-                <span>Добавить ещё квартиру (нужен тариф СМАРТ)</span>
+                <span>
+                  {user.rcbTariff === 'smart'
+                    ? 'Добавить ещё квартиру'
+                    : 'Добавить ещё квартиру (нужен тариф СМАРТ)'}
+                </span>
               </button>
             )}
           </div>
         )}
       </div>
+
       {/* Тип ресурса */}
       <div>
         <label className="text-sm text-slate-400 block mb-1.5">Тип ресурса *</label>
@@ -232,6 +303,7 @@ export default function AddMeter({ onBack }: { onBack: () => void }) {
           ))}
         </div>
       </div>
+
       {/* Тариф (только для электричества) */}
       {type === 'ELECTRICITY' && (
         <div>
@@ -247,6 +319,7 @@ export default function AddMeter({ onBack }: { onBack: () => void }) {
           </select>
         </div>
       )}
+
       {/* Комментарий */}
       <div>
         <label className="text-sm text-slate-400 block mb-1.5">
@@ -261,6 +334,7 @@ export default function AddMeter({ onBack }: { onBack: () => void }) {
         />
         <div className="text-xs text-slate-600 mt-1 text-right">{comment.length}/100</div>
       </div>
+
       {/* Серийный номер */}
       <div>
         <label className="text-sm text-slate-400 block mb-1.5">Серийный номер *</label>
@@ -272,6 +346,7 @@ export default function AddMeter({ onBack }: { onBack: () => void }) {
           className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-white outline-none focus:border-neon-cyan transition"
         />
       </div>
+
       {/* Начальные показания */}
       <div>
         <label className="text-sm text-slate-400 block mb-1.5">Начальные показания *</label>
@@ -284,6 +359,7 @@ export default function AddMeter({ onBack }: { onBack: () => void }) {
           className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-white outline-none focus:border-neon-cyan transition"
         />
       </div>
+
       {/* Дата поверки (опционально) */}
       <div>
         <label className="text-sm text-slate-400 block mb-1.5">Дата следующей поверки</label>
@@ -294,12 +370,14 @@ export default function AddMeter({ onBack }: { onBack: () => void }) {
           className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-white outline-none focus:border-neon-cyan transition"
         />
       </div>
+
       {/* Ошибка */}
       {error && (
         <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-3 text-red-400 text-sm">
           {error}
         </div>
       )}
+
       {/* Кнопка сохранения */}
       <button
         onClick={handleSubmit}
@@ -308,6 +386,7 @@ export default function AddMeter({ onBack }: { onBack: () => void }) {
       >
         {submitting ? 'Сохранение...' : 'Сохранить счетчик'}
       </button>
+
       {/* Модалка: нужен тариф СМАРТ */}
       {showSmartModal && (
         <div
