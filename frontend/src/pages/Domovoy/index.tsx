@@ -12,7 +12,6 @@ import MasterRequests from './MasterRequests';
 import RequestDetails from './RequestDetails';
 // import OnboardingModal from '../../components/OnboardingModal'; // онбординг отключён
 import ShareModal from '../../components/ShareModal';
-
 /* онбординг отключён
 const domovoyOnboardingSteps = [
   {
@@ -38,15 +37,12 @@ const domovoyOnboardingSteps = [
   }
 ];
 */
-
 export default function Domovoy() {
   const location = useLocation();
   const navigate = useNavigate();
   const pathname = location.pathname;
-
   // const [showOnboarding, setShowOnboarding] = useState(false); // онбординг отключён
   const [showShareModal, setShowShareModal] = useState(false);
-
   const userPhone = (() => {
     try {
       const user = JSON.parse(localStorage.getItem('user') || '{}');
@@ -59,6 +55,7 @@ export default function Domovoy() {
   // Определяем активную вкладку по URL
   const getActiveTab = () => {
     if (pathname === '/domovoy' || pathname === '/domovoy/') return 'dashboard';
+    if (pathname.startsWith('/domovoy/meters')) return 'input';
     if (pathname.startsWith('/domovoy/history')) return 'history';
     if (pathname.startsWith('/domovoy/input')) return 'input';
     if (pathname.startsWith('/domovoy/profile')) return 'profile';
@@ -70,7 +67,6 @@ export default function Domovoy() {
     if (/^\/domovoy\/requests\/\d+/.test(pathname)) return 'requestDetails';
     return 'dashboard';
   };
-
   const activeTab = getActiveTab();
 
   /* онбординг отключён
@@ -80,7 +76,6 @@ export default function Domovoy() {
       setTimeout(() => setShowOnboarding(true), 500);
     }
   }, [activeTab]);
-
   const handleOnboardingComplete = () => {
     setShowOnboarding(false);
     localStorage.setItem('onboarding_domovoy_shown', 'true');
@@ -92,7 +87,7 @@ export default function Domovoy() {
       case 'dashboard':
         return (
           <Dashboard
-            onNavigateToInput={() => navigate('/domovoy/input')}
+            onNavigateToInput={() => navigate('/domovoy/meters')}
             onAddMeter={() => navigate('/domovoy/add-meter')}
           />
         );
@@ -103,7 +98,7 @@ export default function Domovoy() {
       case 'profile':
         return <Profile />;
       case 'addMeter':
-        return <AddMeter onBack={() => navigate('/domovoy/input')} />;
+        return <AddMeter onBack={() => navigate('/domovoy/meters')} />;
       case 'createRequest':
         return <CreateRequest onBack={() => navigate('/domovoy')} />;
       case 'masterApply':
@@ -124,7 +119,7 @@ export default function Domovoy() {
       default:
         return (
           <Dashboard
-            onNavigateToInput={() => navigate('/domovoy/input')}
+            onNavigateToInput={() => navigate('/domovoy/meters')}
             onAddMeter={() => navigate('/domovoy/add-meter')}
           />
         );
@@ -134,13 +129,13 @@ export default function Domovoy() {
   return (
     <>
       {renderContent()}
-      {/*showOnboarding && (
+      {/* showOnboarding && (
         <OnboardingModal
           steps={domovoyOnboardingSteps}
           storageKey="onboarding_domovoy_shown"
           onComplete={handleOnboardingComplete}
         />
-      )*/}
+      ) */}
       {showShareModal && (
         <ShareModal
           moduleId="domovoy"
