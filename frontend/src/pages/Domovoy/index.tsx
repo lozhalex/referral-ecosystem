@@ -10,6 +10,8 @@ import CreateRequest from './CreateRequest';
 import MasterApply from './MasterApply';
 import MasterRequests from './MasterRequests';
 import RequestDetails from './RequestDetails';
+import House from './House';
+import HouseCreate from './HouseCreate';
 // import OnboardingModal from '../../components/OnboardingModal'; // онбординг отключён
 import ShareModal from '../../components/ShareModal';
 /* онбординг отключён
@@ -57,6 +59,8 @@ export default function Domovoy() {
     if (pathname === '/domovoy' || pathname === '/domovoy/') return 'dashboard';
     if (pathname.startsWith('/domovoy/meters')) return 'input';
     if (pathname.startsWith('/domovoy/history')) return 'history';
+    if (pathname.startsWith('/domovoy/house/create')) return 'houseCreate';
+    if (pathname.startsWith('/domovoy/house')) return 'house';
     if (pathname.startsWith('/domovoy/input')) return 'input';
     if (pathname.startsWith('/domovoy/profile')) return 'profile';
     if (pathname.startsWith('/domovoy/add-meter')) return 'addMeter';
@@ -93,6 +97,10 @@ export default function Domovoy() {
         );
       case 'history':
         return <History />;
+      case 'house':
+        return <House />;
+      case 'houseCreate':
+        return <HouseCreate />;
       case 'input':
         return <Input onAddMeter={() => navigate('/domovoy/add-meter')} />;
       case 'profile':

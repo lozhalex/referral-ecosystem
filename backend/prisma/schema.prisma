@@ -65,6 +65,9 @@ model User {
   achievements           UserAchievement[]
   domovoyAuditLogs       DomovoyAuditLog[] @relation("DomovoyAuditAdmin")
 
+  // 🆕 24.docx: представительство дома
+  houseRepresentatives HouseRepresentative[]
+
   // 🆕 Обслуживание жилья
   housingRequests      HousingServiceRequest[]
   housingResponses     HousingServiceResponse[] @relation("HousingResponses")
@@ -466,6 +469,7 @@ model Meter {
 
   @@index([userId, sortOrder])
   @@index([apartmentId])
+  @@index([serialNumber])
 }
 
 model MeterReading {
@@ -516,6 +520,61 @@ model MeterChangeRequest {
   createdAt        DateTime @default(now())
 
   @@index([status])
+}
+
+// 🆕 24.docx: Сбор показаний для дома (приватность: связь через серийник счётчика)
+model House {
+  id                Int       @id @default(autoincrement())
+  address           String
+  cityId            Int
+  managementCompany String?
+  accountantEmail   String?
+  // JSON-массив заявленных номеров квартир: ["42","43","44"]
+  apartmentNumbers  String    @default("[]")
+  status            String    @default("pending") // 'pending'|'approved'|'rejected'
+  lastRemindAt      DateTime? // анти-спам: 1 напоминание в день на дом
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  city             City                 @relation(fields: [cityId], references: [id])
+  representatives  HouseRepresentative[]
+  apartmentLinks   HouseApartmentLink[]
+
+  @@index([cityId])
+  @@index([status])
+}
+
+model HouseRepresentative {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  houseId      Int
+  status       String   @default("pending") // 'pending'|'approved'|'rejected'
+  reason       String?
+  adminComment String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id])
+  house House @relation(fields: [houseId], references: [id])
+
+  @@unique([userId, houseId])
+  @@index([status])
+}
+
+model HouseApartmentLink {
+  id                Int      @id @default(autoincrement())
+  houseId           Int
+  apartmentNumber   String
+  meterSerialNumber String
+  accountNumber     String?
+  linkedAt          DateTime @default(now())
+
+  house House @relation(fields: [houseId], references: [id])
+
+  @@unique([houseId, meterSerialNumber])
+  @@unique([houseId, apartmentNumber, meterSerialNumber])
+  @@index([houseId])
+  @@index([meterSerialNumber])
 }
 
 model Achievement {
@@ -597,6 +656,7 @@ model City {
   apartments      Apartment[]
   projects        Project[]
   events          Event[]
+  houses          House[]
 }
 
 model HousingServiceCategory {

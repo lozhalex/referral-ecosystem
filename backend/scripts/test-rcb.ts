@@ -24,7 +24,8 @@ const P = {
   petya3: '+79000000072', petya4: '+79000000073', petya5: '+79000000074', petya6: '+79000000075', petya7: '+79000000076',
   admin: '+79000000077',
 };
-const ALL = Object.values(P);
+// + варианты из секции save-code, иначе они остаются в БД и повторный прогон падает на unique phone
+const ALL = [...Object.values(P), P.smartRef + 'x', P.smartRef + 'y'];
 
 let passed = 0;
 let failed = 0;

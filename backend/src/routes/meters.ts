@@ -74,6 +74,16 @@ router.post('/', async (req: any, res: Response) => {
     if (!serialNumber || String(serialNumber).trim() === '') return res.status(400).json({ success: false, message: 'Укажите серийный номер' });
     const apt = await prisma.apartment.findFirst({ where: { id: Number(apartmentId), userId: req.user.userId, isActive: true } });
     if (!apt) return res.status(404).json({ success: false, message: 'Квартира не найдена' });
+    // 🆕 24.docx: серийник уникален в пределах города (проверка на уровне приложения)
+    if (apt.cityId != null) {
+      const duplicate = await prisma.meter.findFirst({
+        where: { serialNumber: String(serialNumber), isActive: true, apartment: { cityId: apt.cityId, isActive: true } },
+        select: { id: true },
+      });
+      if (duplicate) {
+        return res.status(400).json({ success: false, code: 'SERIAL_NOT_UNIQUE', message: 'Счётчик с таким серийным номером уже зарегистрирован в этом городе' });
+      }
+    }
     const maxSort = await prisma.meter.aggregate({ where: { userId: req.user.userId, isActive: true }, _max: { sortOrder: true } });
     const meter = await prisma.meter.create({
       data: {

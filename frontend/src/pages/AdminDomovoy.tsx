@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '../hooks/useToast';
+import { apiClient } from '../api/client';
 import {
   getDomovoyOverview, searchDomovoyUsers, getDomovoyReadings,
   editDomovoyApartment, editDomovoyMeter, editDomovoyReading,
@@ -17,8 +18,9 @@ interface ChangeRequest { id: number; readingId: number; requestedT1: number; re
 interface Achievement { code: string; title: string; description: string; icon: string; unlocked: boolean; unlockedAt: string | null; }
 interface LogItem { id: number; action: string; entityType: string; entityId: number; targetUserId: number | null; oldData: string | null; newData: string | null; justification: string; createdAt: string; admin: { phone: string }; }
 interface Stats { apartments: number; meters: number; readings: number; usersWithApartments: number; pendingRequests: number; submittedThisMonth: number; verificationDue: number; }
+interface HouseApplication { id: number; address: string; city: string; managementCompany: string | null; apartmentCount: number; applicantPhone: string | null; createdAt: string; status: string; reason: string | null; }
 
-type Tab = 'overview' | 'search' | 'verification' | 'requests' | 'achievements' | 'logs';
+type Tab = 'overview' | 'search' | 'verification' | 'requests' | 'houses' | 'achievements' | 'logs';
 type EditTarget = { kind: 'apartment'; entity: Apartment } | { kind: 'meter'; entity: Meter } | { kind: 'reading'; entity: Reading };
 
 const RESOURCE_ICON: Record<string, string> = { HWS: '💧', GWS: '🔴', DRINKING_WATER: '💧', ELECTRICITY: '⚡', GAS: '🔥', HEAT: '🔥' };
@@ -33,22 +35,31 @@ export default function AdminDomovoy() {
   const [users, setUsers] = useState<UserRow[]>([]);
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [requests, setRequests] = useState<ChangeRequest[]>([]);
+  const [houseApps, setHouseApps] = useState<HouseApplication[]>([]);
   const [logs, setLogs] = useState<LogItem[]>([]);
   const [loading, setLoading] = useState(false);
-
   const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
   const [editForm, setEditForm] = useState<Record<string, string>>({});
   const [justification, setJustification] = useState('');
-
   const [readingsUser, setReadingsUser] = useState<UserRow | null>(null);
   const [readings, setReadings] = useState<Reading[]>([]);
   const [achUser, setAchUser] = useState<UserRow | null>(null);
   const [achievements, setAchievements] = useState<Achievement[]>([]);
-
   const [prompt, setPrompt] = useState<{ title: string; action: (j: string) => Promise<void> } | null>(null);
   const [promptJust, setPromptJust] = useState('');
+  
+  // 🆕 Счётчик pending-домов для бейджа на вкладке
+  const [pendingCounts, setPendingCounts] = useState({ houses: 0 });
 
-  useEffect(() => { loadTab(); }, [tab]);
+  useEffect(() => { 
+    loadTab(); 
+    
+    // 🆕 Загрузка счётчика pending-домов
+    apiClient.get('/api/admin/pending-counts')
+      .then(res => { if (res.data.success) setPendingCounts({ houses: res.data.counts.houses || 0 }); })
+      .catch(() => {});
+      
+  }, [tab]);
 
   const loadTab = async () => {
     setLoading(true);
@@ -56,6 +67,7 @@ export default function AdminDomovoy() {
       if (tab === 'overview') setStats((await getDomovoyOverview()).stats);
       else if (tab === 'verification') setQueue((await getVerificationQueue()).queue);
       else if (tab === 'requests') setRequests((await getChangeRequests()).requests);
+      else if (tab === 'houses') setHouseApps((await apiClient.get('/api/admin/houses')).data.houses);
       else if (tab === 'logs') setLogs((await getDomovoyLogs()).logs);
     } catch {
       showError('Ошибка загрузки данных');
@@ -132,20 +144,57 @@ export default function AdminDomovoy() {
     }
   };
 
-  const tabs: { key: Tab; label: string }[] = [
+  // 🆕 24.docx: одобрение заявок на представительство дома
+  const approveHouse = async (id: number) => {
+    try {
+      await apiClient.post(`/api/admin/houses/${id}/approve`);
+      success('Заявка одобрена');
+      loadTab();
+    } catch (e) {
+      showError((e as { response?: { data?: { message?: string } } }).response?.data?.message || 'Ошибка одобрения');
+    }
+  };
+
+  const rejectHouse = (id: number) => {
+    askJustification('Отклонить заявку на дом', async (reason) => {
+      await apiClient.post(`/api/admin/houses/${id}/reject`, { reason });
+    });
+  };
+
+  const tabs: { key: Tab; label: string | React.ReactNode }[] = [
     { key: 'overview', label: '📊 Обзор' },
     { key: 'search', label: '🔍 Квартиры/Счётчики' },
     { key: 'verification', label: '🛠️ Поверка' },
     { key: 'requests', label: '📝 Заявки' },
+    // 🆕 Вкладка "Заявки на дома" с бейджем
+    { 
+      key: 'houses', 
+      label: (
+        <>
+          🏠 Заявки на дома
+          {pendingCounts.houses > 0 && (
+            <span className="ml-1.5 inline-flex items-center justify-center min-w-[18px] h-4 px-1 bg-red-500 text-white text-[10px] font-bold rounded-full">
+              {pendingCounts.houses}
+            </span>
+          )}
+        </>
+      ) 
+    },
     { key: 'achievements', label: '🏆 Ачивки' },
     { key: 'logs', label: '📜 Аудит' },
   ];
+
+  const HOUSE_STATUS: Record<string, { label: string; cls: string }> = {
+    pending: { label: 'На рассмотрении', cls: 'bg-yellow-500/20 text-yellow-400' },
+    approved: { label: 'Одобрена', cls: 'bg-green-500/20 text-green-400' },
+    rejected: { label: 'Отклонена', cls: 'bg-red-500/20 text-red-400' },
+  };
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
       <div className="flex items-center gap-4 mb-2">
         <button onClick={() => navigate('/admin')} className="flex items-center gap-2 text-gray-400 hover:text-white transition text-sm">
-          <span>←</span><span>В админ-панель</span>
+          <span>←</span> <span>В админ-панель</span>
         </button>
         <h1 className="text-2xl font-bold text-gray-100">Администрирование: Домовой</h1>
       </div>
@@ -270,6 +319,54 @@ export default function AdminDomovoy() {
             </div>
           ))}
           {requests.length === 0 && <div className="text-center text-gray-500 py-6">Нет заявок на рассмотрении</div>}
+        </div>
+      )}
+
+      {/* ЗАЯВКИ НА ДОМА */}
+      {tab === 'houses' && (
+        <div className="bg-slate-900 border border-white/10 rounded-xl overflow-x-auto">
+          <table className="w-full text-left text-sm text-gray-300 min-w-[800px]">
+            <thead className="bg-slate-800 text-gray-400 uppercase text-xs">
+              <tr>
+                <th className="px-4 py-3">Адрес</th>
+                <th className="px-4 py-3">Город</th>
+                <th className="px-4 py-3">Заявитель</th>
+                <th className="px-4 py-3">Квартир</th>
+                <th className="px-4 py-3">Дата</th>
+                <th className="px-4 py-3">Статус</th>
+                <th className="px-4 py-3">Действия</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/5">
+              {houseApps.map(h => {
+                const status = HOUSE_STATUS[h.status] || { label: h.status, cls: 'bg-gray-500/20 text-gray-400' };
+                return (
+                  <tr key={h.id} className="hover:bg-white/5 transition align-top">
+                    <td className="px-4 py-3 text-white">🏠 {h.address}
+                      {h.managementCompany && <div className="text-xs text-gray-500">{h.managementCompany}</div>}
+                    </td>
+                    <td className="px-4 py-3">{h.city}</td>
+                    <td className="px-4 py-3 font-mono text-cyan-400">{h.applicantPhone || '—'}</td>
+                    <td className="px-4 py-3">{h.apartmentCount}</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-gray-500">{fmtDate(h.createdAt)}</td>
+                    <td className="px-4 py-3">
+                      <span className={`text-xs px-2 py-1 rounded-full ${status.cls}`}>{status.label}</span>
+                      {h.status === 'rejected' && h.reason && <div className="text-xs text-gray-500 mt-1">{h.reason}</div>}
+                    </td>
+                    <td className="px-4 py-3">
+                      {h.status === 'pending' ? (
+                        <div className="flex gap-2">
+                          <button onClick={() => approveHouse(h.id)} className="px-3 py-1.5 bg-green-500/20 text-green-400 rounded-lg hover:bg-green-500/30 transition text-xs">Одобрить</button>
+                          <button onClick={() => rejectHouse(h.id)} className="px-3 py-1.5 bg-red-500/20 text-red-400 rounded-lg hover:bg-red-500/30 transition text-xs">Отклонить</button>
+                        </div>
+                      ) : <span className="text-gray-600 text-xs">—</span>}
+                    </td>
+                  </tr>
+                );
+              })}
+              {houseApps.length === 0 && <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-500">Заявок на дома нет</td></tr>}
+            </tbody>
+          </table>
         </div>
       )}
 

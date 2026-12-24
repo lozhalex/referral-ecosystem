@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { apiClient } from '../../api/client';
+import { useToast } from '../../hooks/useToast';
 import {
   Droplets, Zap, Flame, Ruler, Camera, Lock,
   CheckCircle2, Clock, Plus, AlertCircle
@@ -41,6 +42,12 @@ const formatDate = (iso: string | null) => {
 const todayStr = () => new Date().toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 export default function Input({ onAddMeter }: { onAddMeter: () => void }) {
+  const { success, error: showError } = useToast();
+  const copySerial = (serial: string) => {
+    navigator.clipboard.writeText(serial)
+      .then(() => success(`Скопировано: ${serial}`))
+      .catch(() => showError('Не удалось скопировать'));
+  };
   const [apartments, setApartments] = useState<Apartment[]>([]);
   const [currentAptIndex, setCurrentAptIndex] = useState(0);
   const [meters, setMeters] = useState<Meter[]>([]);
@@ -204,7 +211,13 @@ export default function Input({ onAddMeter }: { onAddMeter: () => void }) {
           <div className="text-center">
             <Icon className={`w-14 h-14 mx-auto mb-3 ${m.color}`} />
             <h2 className="text-2xl font-bold text-white">{selectedMeter.comment}</h2>
-            <div className="text-sm text-slate-400 mt-1">№ {selectedMeter.serialNumber}</div>
+            <button
+              onClick={() => copySerial(selectedMeter.serialNumber)}
+              className="text-sm text-neon-cyan hover:underline mt-1"
+              title="Скопировать серийный номер"
+            >
+              № {selectedMeter.serialNumber} 📋
+            </button>
           </div>
           <div className="w-full max-w-xs space-y-5">
             <div>
@@ -332,6 +345,13 @@ export default function Input({ onAddMeter }: { onAddMeter: () => void }) {
                     <div>
                       <div className="font-bold text-white">{meter.comment}</div>
                       <div className="text-sm text-slate-400">Пред.: {meter.lastReadingT1 ?? meter.initialReading}</div>
+                      <button
+                        onClick={(e) => { e.stopPropagation(); copySerial(meter.serialNumber); }}
+                        className="text-xs text-neon-cyan hover:underline"
+                        title="Скопировать серийный номер"
+                      >
+                        № {meter.serialNumber} 📋
+                      </button>
                     </div>
                   </div>
                   <span className={`text-xs px-2 py-1 rounded-full flex items-center gap-1 ${

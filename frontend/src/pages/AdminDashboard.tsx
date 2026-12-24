@@ -19,8 +19,8 @@ interface User {
   housingMasterStatus?: string | null;
   mastersCount?: number;
   controllerCount?: number;
-  eventOrganizerStatus?: string | null;  // 🆕
-  tutorProfileStatus?: string | null;    // 🆕
+  eventOrganizerStatus?: string | null;
+  tutorProfileStatus?: string | null;
 }
 
 interface UserDetail extends User {
@@ -94,8 +94,8 @@ function ModuleRoles({ user }: { user: User }) {
   if (user.housingMasterStatus === 'approved') badges.push({ label: 'Мастер жилья', cls: 'bg-cyan-500/20 text-cyan-300' });
   if ((user.mastersCount ?? 0) > 0) badges.push({ label: 'Мастер СТО', cls: 'bg-orange-500/20 text-orange-300' });
   if ((user.controllerCount ?? 0) > 0) badges.push({ label: 'Контролёр', cls: 'bg-purple-500/20 text-purple-300' });
-  if (user.eventOrganizerStatus === 'approved') badges.push({ label: 'Организатор', cls: 'bg-pink-500/20 text-pink-300' });  // 🆕
-  if (user.tutorProfileStatus === 'approved') badges.push({ label: 'Репетитор', cls: 'bg-emerald-500/20 text-emerald-300' });  // 🆕
+  if (user.eventOrganizerStatus === 'approved') badges.push({ label: 'Организатор', cls: 'bg-pink-500/20 text-pink-300' });
+  if (user.tutorProfileStatus === 'approved') badges.push({ label: 'Репетитор', cls: 'bg-emerald-500/20 text-emerald-300' });
   if (user.rcbTariff === 'smart') badges.push({ label: 'СМАРТ', cls: 'bg-green-500/20 text-green-300' });
   if (badges.length === 0) return <span className="text-gray-600">—</span>;
   return (
@@ -150,6 +150,9 @@ export default function AdminDashboard() {
   const [showAssignMasterSTO, setShowAssignMasterSTO] = useState(false);
   const [assignMasterSTOForm, setAssignMasterSTOForm] = useState({ name: '', contact: '' });
   const [assignMasterSTOLoading, setAssignMasterSTOLoading] = useState(false);
+  
+  // 🆕 Счётчики pending-заявок для бейджей
+  const [pendingCounts, setPendingCounts] = useState({ houses: 0, tutors: 0, projects: 0, housingMasters: 0 });
 
   const token = localStorage.getItem('token');
 
@@ -160,6 +163,12 @@ export default function AdminDashboard() {
     else if (activeTab === 'logs') loadLogs();
     loadAlerts();
     loadSupportCount();
+    
+    // 🆕 Загрузка счётчиков pending-заявок
+    apiClient.get('/api/admin/pending-counts')
+      .then(res => { if (res.data.success) setPendingCounts(res.data.counts); })
+      .catch(() => {});
+      
   }, [token, navigate, activeTab]);
 
   const loadCurrentUser = async () => {
@@ -533,506 +542,545 @@ export default function AdminDashboard() {
             </div>
           </div>
         )}
-
+        
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-100">Админ-панель</h1>
-          <p className="mt-2 text-gray-400">Центр управления экосистемой</p>
-          <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-            <button onClick={() => navigate('/admin/auto')} className="flex flex-col items-center justify-center gap-2 p-4 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-xl shadow-md hover:shadow-lg transition font-bold text-base">
-              <span className="text-2xl">🚗</span>
-              <span>Помощник автомобилиста</span>
-            </button>
-            <button onClick={() => navigate('/admin/events')} className="flex flex-col items-center justify-center gap-2 p-4 bg-indigo-600 text-white rounded-xl shadow-md hover:bg-indigo-700 transition font-bold text-base">
-              <span className="text-2xl">🎟️</span>
-              <span>Мероприятия</span>
-            </button>
-            <button onClick={() => navigate('/admin/domovoy')} className="flex flex-col items-center justify-center gap-2 p-4 bg-orange-600 text-white rounded-xl shadow-md hover:bg-orange-700 transition font-bold text-base">
-              <span className="text-2xl">🏠</span>
-              <span>Домовой</span>
-            </button>
-            <button onClick={() => navigate('/admin/housing')} className="flex flex-col items-center justify-center gap-2 p-4 bg-teal-600 text-white rounded-xl shadow-md hover:bg-teal-700 transition font-bold text-base">
-              <span className="text-2xl">🛠️</span>
-              <span>Обслуживание жилья</span>
-            </button>
-            <button onClick={() => navigate('/admin/tutor')} className="flex flex-col items-center justify-center gap-2 p-4 bg-emerald-600 text-white rounded-xl shadow-md hover:bg-emerald-700 transition font-bold text-base">
-              <span className="text-2xl">📚</span>
-              <span>Репетиторы</span>
-            </button>
-            <button onClick={() => navigate('/admin/projects')} className="flex flex-col items-center justify-center gap-2 p-4 bg-amber-600 text-white rounded-xl shadow-md hover:bg-amber-700 transition font-bold text-base">
-              <span className="text-2xl">🚀</span>
-              <span>Совместные проекты</span>
-            </button>
-            <button onClick={() => { setActiveTab('support'); navigate('/admin'); }} className="relative flex flex-col items-center justify-center gap-2 p-4 bg-cyan-700 text-white rounded-xl shadow-md hover:bg-cyan-600 transition font-bold text-base">
-              <span className="text-2xl">🎧</span>
-              <span>Поддержка</span>
-              {supportOpenCount > 0 && (
-                <span className="absolute top-2 right-2 min-w-[20px] h-5 px-1 flex items-center justify-center bg-red-500 text-white text-xs font-bold rounded-full">
-                  {supportOpenCount}
-                </span>
-              )}
-            </button>
-            <button onClick={() => navigate('/profile')} className="flex flex-col items-center justify-center gap-2 p-4 bg-slate-800 border border-white/10 text-gray-300 rounded-xl shadow-sm hover:bg-slate-700 transition font-bold text-base">
-              <span className="text-2xl">👤</span>
-              <span>В профиль</span>
-            </button>
-          </div>
-        </div>
+           <h1 className="text-3xl font-bold text-gray-100">Админ-панель</h1>
+           <p className="mt-2 text-gray-400">Центр управления экосистемой</p>
+           <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+             {/* Помощник автомобилиста */}
+             <button onClick={() => navigate('/admin/auto')} className="relative flex flex-col items-center justify-center gap-2 p-4 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-xl shadow-md hover:shadow-lg transition font-bold text-base">
+               <span className="text-2xl">🚗</span>
+               <span>Помощник автомобилиста</span>
+             </button>
+             
+             {/* Мероприятия */}
+             <button onClick={() => navigate('/admin/events')} className="flex flex-col items-center justify-center gap-2 p-4 bg-indigo-600 text-white rounded-xl shadow-md hover:bg-indigo-700 transition font-bold text-base">
+               <span className="text-2xl">🎟️</span>
+               <span>Мероприятия</span>
+             </button>
+             
+             {/* Домовой + БЕЙДЖ */}
+             <button onClick={() => navigate('/admin/domovoy')} className="relative flex flex-col items-center justify-center gap-2 p-4 bg-orange-600 text-white rounded-xl shadow-md hover:bg-orange-700 transition font-bold text-base">
+               {pendingCounts.houses > 0 && (
+                 <div className="absolute -top-2 -right-2 z-20">
+                   <div className="bg-red-500 text-white text-xs font-bold rounded-full w-6 h-6 flex items-center justify-center shadow-lg animate-pulse border-2 border-slate-950">
+                     {pendingCounts.houses > 9 ? '9+' : pendingCounts.houses}
+                   </div>
+                 </div>
+               )}
+               <span className="text-2xl">🏠</span>
+               <span>Домовой</span>
+             </button>
+             
+             {/* Обслуживание жилья + БЕЙДЖ */}
+             <button onClick={() => navigate('/admin/housing')} className="relative flex flex-col items-center justify-center gap-2 p-4 bg-teal-600 text-white rounded-xl shadow-md hover:bg-teal-700 transition font-bold text-base">
+               {pendingCounts.housingMasters > 0 && (
+                 <div className="absolute -top-2 -right-2 z-20">
+                   <div className="bg-red-500 text-white text-xs font-bold rounded-full w-6 h-6 flex items-center justify-center shadow-lg animate-pulse border-2 border-slate-950">
+                     {pendingCounts.housingMasters > 9 ? '9+' : pendingCounts.housingMasters}
+                   </div>
+                 </div>
+               )}
+               <span className="text-2xl">🛠️</span>
+               <span>Обслуживание жилья</span>
+             </button>
+             
+             {/* Репетиторы + БЕЙДЖ */}
+             <button onClick={() => navigate('/admin/tutor')} className="relative flex flex-col items-center justify-center gap-2 p-4 bg-emerald-600 text-white rounded-xl shadow-md hover:bg-emerald-700 transition font-bold text-base">
+               {pendingCounts.tutors > 0 && (
+                 <div className="absolute -top-2 -right-2 z-20">
+                   <div className="bg-red-500 text-white text-xs font-bold rounded-full w-6 h-6 flex items-center justify-center shadow-lg animate-pulse border-2 border-slate-950">
+                     {pendingCounts.tutors > 9 ? '9+' : pendingCounts.tutors}
+                   </div>
+                 </div>
+               )}
+               <span className="text-2xl">📚</span>
+               <span>Репетиторы</span>
+             </button>
+             
+             {/* Совместные проекты + БЕЙДЖ */}
+             <button onClick={() => navigate('/admin/projects')} className="relative flex flex-col items-center justify-center gap-2 p-4 bg-amber-600 text-white rounded-xl shadow-md hover:bg-amber-700 transition font-bold text-base">
+               {pendingCounts.projects > 0 && (
+                 <div className="absolute -top-2 -right-2 z-20">
+                   <div className="bg-red-500 text-white text-xs font-bold rounded-full w-6 h-6 flex items-center justify-center shadow-lg animate-pulse border-2 border-slate-950">
+                     {pendingCounts.projects > 9 ? '9+' : pendingCounts.projects}
+                   </div>
+                 </div>
+               )}
+               <span className="text-2xl">🚀</span>
+               <span>Совместные проекты</span>
+             </button>
+             
+             {/* Поддержка (существующий бейдж) */}
+             <button onClick={() => { setActiveTab('support'); navigate('/admin'); }} className="relative flex flex-col items-center justify-center gap-2 p-4 bg-cyan-700 text-white rounded-xl shadow-md hover:bg-cyan-600 transition font-bold text-base">
+               <span className="text-2xl">🎧</span>
+               <span>Поддержка</span>
+               {supportOpenCount > 0 && (
+                 <span className="absolute top-2 right-2 min-w-[20px] h-5 px-1 flex items-center justify-center bg-red-500 text-white text-xs font-bold rounded-full">
+                   {supportOpenCount}
+                 </span>
+               )}
+             </button>
+             
+             {/* В профиль */}
+             <button onClick={() => navigate('/profile')} className="flex flex-col items-center justify-center gap-2 p-4 bg-slate-800 border border-white/10 text-gray-300 rounded-xl shadow-sm hover:bg-slate-700 transition font-bold text-base">
+               <span className="text-2xl">👤</span>
+               <span>В профиль</span>
+             </button>
+           </div>
+         </div>
 
-        <div className="flex border-b border-white/10 mb-6 overflow-x-auto">
-          <button onClick={() => setActiveTab('users')} className={`px-6 py-3 font-medium text-sm rounded-t-lg transition whitespace-nowrap ${activeTab === 'users' ? 'bg-slate-800 text-cyan-400 border-t border-l border-r border-white/10' : 'text-gray-400 hover:text-gray-200 hover:bg-slate-800/50'}`}>👥 Пользователи</button>
-          <button onClick={() => setActiveTab('tree')} className={`px-6 py-3 font-medium text-sm rounded-t-lg transition whitespace-nowrap ${activeTab === 'tree' ? 'bg-slate-800 text-cyan-400 border-t border-l border-r border-white/10' : 'text-gray-400 hover:text-gray-200 hover:bg-slate-800/50'}`}>🌳 Визуальное дерево</button>
-          <button onClick={() => setActiveTab('logs')} className={`px-6 py-3 font-medium text-sm rounded-t-lg transition whitespace-nowrap ${activeTab === 'logs' ? 'bg-slate-800 text-cyan-400 border-t border-l border-r border-white/10' : 'text-gray-400 hover:text-gray-200 hover:bg-slate-800/50'}`}>📋 Аудит</button>
-          <button onClick={() => setActiveTab('rcb')} className={`px-6 py-3 font-medium text-sm rounded-t-lg transition whitespace-nowrap ${activeTab === 'rcb' ? 'bg-slate-800 text-cyan-400 border-t border-l border-r border-white/10' : 'text-gray-400 hover:text-gray-200 hover:bg-slate-800/50'}`}>🌉 Заявки РЦБ</button>
-          <button onClick={() => setActiveTab('rcb-escalations')} className={`px-6 py-3 font-medium text-sm rounded-t-lg transition whitespace-nowrap ${activeTab === 'rcb-escalations' ? 'bg-slate-800 text-amber-400 border-t border-l border-r border-white/10' : 'text-gray-400 hover:text-gray-200 hover:bg-slate-800/50'}`}>⚡ Эскалации РЦБ</button>
-          <button onClick={() => setActiveTab('support')} className={`px-6 py-3 font-medium text-sm rounded-t-lg transition whitespace-nowrap flex items-center gap-2 ${activeTab === 'support' ? 'bg-slate-800 text-cyan-400 border-t border-l border-r border-white/10' : 'text-gray-400 hover:text-gray-200 hover:bg-slate-800/50'}`}>
-            🎧 Поддержка
-            {supportOpenCount > 0 && (
-              <span className="min-w-[20px] h-5 px-1.5 flex items-center justify-center bg-red-500 text-white text-xs font-bold rounded-full">
-                {supportOpenCount}
-              </span>
-            )}
-          </button>
-          <button onClick={() => setActiveTab('export')} className={`px-6 py-3 font-medium text-sm rounded-t-lg transition whitespace-nowrap ${activeTab === 'export' ? 'bg-slate-800 text-cyan-400 border-t border-l border-r border-white/10' : 'text-gray-400 hover:text-gray-200 hover:bg-slate-800/50'}`}>💾 Экспорт/Импорт</button>
-        </div>
+         <div className="flex border-b border-white/10 mb-6 overflow-x-auto">
+           <button onClick={() => setActiveTab('users')} className={`px-6 py-3 font-medium text-sm rounded-t-lg transition whitespace-nowrap ${activeTab === 'users' ? 'bg-slate-800 text-cyan-400 border-t border-l border-r border-white/10' : 'text-gray-400 hover:text-gray-200 hover:bg-slate-800/50'}`}>👥 Пользователи</button>
+           <button onClick={() => setActiveTab('tree')} className={`px-6 py-3 font-medium text-sm rounded-t-lg transition whitespace-nowrap ${activeTab === 'tree' ? 'bg-slate-800 text-cyan-400 border-t border-l border-r border-white/10' : 'text-gray-400 hover:text-gray-200 hover:bg-slate-800/50'}`}>🌳 Визуальное дерево</button>
+           <button onClick={() => setActiveTab('logs')} className={`px-6 py-3 font-medium text-sm rounded-t-lg transition whitespace-nowrap ${activeTab === 'logs' ? 'bg-slate-800 text-cyan-400 border-t border-l border-r border-white/10' : 'text-gray-400 hover:text-gray-200 hover:bg-slate-800/50'}`}>📋 Аудит</button>
+           <button onClick={() => setActiveTab('rcb')} className={`px-6 py-3 font-medium text-sm rounded-t-lg transition whitespace-nowrap ${activeTab === 'rcb' ? 'bg-slate-800 text-cyan-400 border-t border-l border-r border-white/10' : 'text-gray-400 hover:text-gray-200 hover:bg-slate-800/50'}`}>🌉 Заявки РЦБ</button>
+           <button onClick={() => setActiveTab('rcb-escalations')} className={`px-6 py-3 font-medium text-sm rounded-t-lg transition whitespace-nowrap ${activeTab === 'rcb-escalations' ? 'bg-slate-800 text-amber-400 border-t border-l border-r border-white/10' : 'text-gray-400 hover:text-gray-200 hover:bg-slate-800/50'}`}>⚡ Эскалации РЦБ</button>
+           <button onClick={() => setActiveTab('support')} className={`px-6 py-3 font-medium text-sm rounded-t-lg transition whitespace-nowrap flex items-center gap-2 ${activeTab === 'support' ? 'bg-slate-800 text-cyan-400 border-t border-l border-r border-white/10' : 'text-gray-400 hover:text-gray-200 hover:bg-slate-800/50'}`}>
+             🎧 Поддержка
+             {supportOpenCount > 0 && (
+               <span className="min-w-[20px] h-5 px-1.5 flex items-center justify-center bg-red-500 text-white text-xs font-bold rounded-full">
+                 {supportOpenCount}
+               </span>
+             )}
+           </button>
+           <button onClick={() => setActiveTab('export')} className={`px-6 py-3 font-medium text-sm rounded-t-lg transition whitespace-nowrap ${activeTab === 'export' ? 'bg-slate-800 text-cyan-400 border-t border-l border-r border-white/10' : 'text-gray-400 hover:text-gray-200 hover:bg-slate-800/50'}`}>💾 Экспорт/Импорт</button>
+         </div>
 
-        {error && <div className="bg-red-500/10 border border-red-500/30 text-red-400 px-4 py-3 rounded-lg mb-6">{error}</div>}
+         {error && <div className="bg-red-500/10 border border-red-500/30 text-red-400 px-4 py-3 rounded-lg mb-6">{error}</div>}
 
-        {activeTab === 'users' && (
-          <>
-            <div className="bg-slate-900 border border-white/10 rounded-lg p-6 mb-6">
-              <form onSubmit={handleSearch} className="flex gap-4">
-                <input type="text" value={searchPhone} onChange={(e) => setSearchPhone(e.target.value)} placeholder="Поиск по телефону" className="flex-1 px-4 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 focus:border-cyan-500 outline-none" />
-                <button type="submit" className="px-6 py-2 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-lg hover:shadow-lg transition">Найти</button>
-                <button type="button" onClick={() => { setSearchPhone(''); loadUsers(); }} className="px-6 py-2 bg-slate-700 text-gray-300 rounded-lg hover:bg-slate-600 transition">Сбросить</button>
-              </form>
-            </div>
-            <div className="bg-slate-900 border border-white/10 rounded-lg overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-white/5">
-                  <thead className="bg-slate-800">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">ID</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Телефон</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Роль</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Тариф РЦБ</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Абонплата</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Баланс</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Рефералы</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Дата</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Действия</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/5">
-                    {loading ? <tr><td colSpan={9} className="px-6 py-4 text-center text-gray-500">Загрузка...</td></tr> : users.length === 0 ? <tr><td colSpan={9} className="px-6 py-4 text-center text-gray-500">Не найдено</td></tr> : users.map((user) => (
-                      <tr key={user.id} className="hover:bg-white/5 transition">
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">{user.id}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300 font-mono">
-                          {user.phone}
-                          {user.role === 'SUPER_ADMIN' && <span className="text-purple-400 font-bold"> (SA)</span>}
-                          {user.role === 'admin' && <span className="text-blue-400 font-bold"> (а)</span>}
-                        </td>
-                        <td className="px-6 py-4">
-                          <ModuleRoles user={user} />
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className={`px-2 py-1 text-xs font-semibold rounded-full ${RCB_TARIFF_BADGE[user.rcbTariff || 'none'] || RCB_TARIFF_BADGE.none}`}>
-                            {RCB_TARIFF_LABELS[user.rcbTariff || 'none'] || 'Не активен'}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          {user.subscriptionPaid ? (
-                            <span className="px-2 py-1 text-xs font-semibold rounded-full bg-green-500/20 text-green-300">✅ Включена</span>
-                          ) : (
-                            <span className="px-2 py-1 text-xs font-semibold rounded-full bg-gray-500/20 text-gray-400">⚪ Выключена</span>
-                          )}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">{user.balance} ₽</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">{user.referralCount}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{formatDate(user.createdAt)}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm"><button onClick={() => loadUserDetail(user.id)} className="text-cyan-400 hover:text-cyan-300 font-medium">Подробнее</button></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </>
-        )}
+         {activeTab === 'users' && (
+           <>
+             <div className="bg-slate-900 border border-white/10 rounded-lg p-6 mb-6">
+               <form onSubmit={handleSearch} className="flex gap-4">
+                 <input type="text" value={searchPhone} onChange={(e) => setSearchPhone(e.target.value)} placeholder="Поиск по телефону" className="flex-1 px-4 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 focus:border-cyan-500 outline-none" />
+                 <button type="submit" className="px-6 py-2 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-lg hover:shadow-lg transition">Найти</button>
+                 <button type="button" onClick={() => { setSearchPhone(''); loadUsers(); }} className="px-6 py-2 bg-slate-700 text-gray-300 rounded-lg hover:bg-slate-600 transition">Сбросить</button>
+               </form>
+             </div>
+             <div className="bg-slate-900 border border-white/10 rounded-lg overflow-hidden">
+               <div className="overflow-x-auto">
+                 <table className="min-w-full divide-y divide-white/5">
+                   <thead className="bg-slate-800">
+                     <tr>
+                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">ID</th>
+                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Телефон</th>
+                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Роль</th>
+                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Тариф РЦБ</th>
+                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Абонплата</th>
+                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Баланс</th>
+                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Рефералы</th>
+                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Дата</th>
+                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Действия</th>
+                     </tr>
+                   </thead>
+                   <tbody className="divide-y divide-white/5">
+                     {loading ? <tr><td colSpan={9} className="px-6 py-4 text-center text-gray-500">Загрузка...</td></tr> : users.length === 0 ? <tr><td colSpan={9} className="px-6 py-4 text-center text-gray-500">Не найдено</td></tr> : users.map((user) => (
+                       <tr key={user.id} className="hover:bg-white/5 transition">
+                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">{user.id}</td>
+                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300 font-mono">
+                           {user.phone}
+                           {user.role === 'SUPER_ADMIN' && <span className="text-purple-400 font-bold"> (SA)</span>}
+                           {user.role === 'admin' && <span className="text-blue-400 font-bold"> (а)</span>}
+                         </td>
+                         <td className="px-6 py-4">
+                           <ModuleRoles user={user} />
+                         </td>
+                         <td className="px-6 py-4 whitespace-nowrap">
+                           <span className={`px-2 py-1 text-xs font-semibold rounded-full ${RCB_TARIFF_BADGE[user.rcbTariff || 'none'] || RCB_TARIFF_BADGE.none}`}>
+                             {RCB_TARIFF_LABELS[user.rcbTariff || 'none'] || 'Не активен'}
+                           </span>
+                         </td>
+                         <td className="px-6 py-4 whitespace-nowrap">
+                           {user.subscriptionPaid ? (
+                             <span className="px-2 py-1 text-xs font-semibold rounded-full bg-green-500/20 text-green-300">✅ Включена</span>
+                           ) : (
+                             <span className="px-2 py-1 text-xs font-semibold rounded-full bg-gray-500/20 text-gray-400">⚪ Выключена</span>
+                           )}
+                         </td>
+                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">{user.balance} ₽</td>
+                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">{user.referralCount}</td>
+                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{formatDate(user.createdAt)}</td>
+                         <td className="px-6 py-4 whitespace-nowrap text-sm"><button onClick={() => loadUserDetail(user.id)} className="text-cyan-400 hover:text-cyan-300 font-medium">Подробнее</button></td>
+                       </tr>
+                     ))}
+                   </tbody>
+                 </table>
+               </div>
+             </div>
+           </>
+         )}
 
-        {activeTab === 'tree' && <ReferralTree />}
-        {activeTab === 'support' && <AdminSupport />}
+         {activeTab === 'tree' && <ReferralTree />}
+         {activeTab === 'support' && <AdminSupport />}
+         {activeTab === 'rcb' && <AdminRcbApplications />}
+         {activeTab === 'rcb-escalations' && <AdminRcbEscalations onGoToApplications={() => setActiveTab('rcb')} />}
 
-        {activeTab === 'rcb' && <AdminRcbApplications />}
-        {activeTab === 'rcb-escalations' && <AdminRcbEscalations onGoToApplications={() => setActiveTab('rcb')} />}
+         {activeTab === 'logs' && (
+           <div className="bg-slate-900 border border-white/10 rounded-lg overflow-hidden">
+             <div className="p-6 border-b border-white/10 flex flex-wrap gap-3 justify-between items-center">
+               <h2 className="text-lg font-semibold text-gray-100">Журнал аудита</h2>
+               <div className="flex gap-3">
+                 <button onClick={handleExportTree} className="px-4 py-2 bg-blue-500/20 text-blue-300 rounded-lg hover:bg-blue-500/30 transition flex items-center gap-2">💾 Скачать backup дерева (JSON)</button>
+                 <button onClick={() => setShowImportModal(true)} className="px-4 py-2 bg-amber-500/20 text-amber-300 rounded-lg hover:bg-amber-500/30 transition flex items-center gap-2">📤 Восстановить из backup (JSON)</button>
+                 <button onClick={handleExportLogs} className="px-4 py-2 bg-green-500/20 text-green-300 rounded-lg hover:bg-green-500/30 transition flex items-center gap-2">📥 Скачать логи (CSV)</button>
+               </div>
+             </div>
+             <div className="overflow-x-auto">
+               <table className="min-w-full divide-y divide-white/5">
+                 <thead className="bg-slate-800">
+                   <tr>
+                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">ID</th>
+                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Дата</th>
+                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Админ</th>
+                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Цель</th>
+                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Действие</th>
+                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Данные</th>
+                   </tr>
+                 </thead>
+                 <tbody className="divide-y divide-white/5">
+                   {logsLoading ? <tr><td colSpan={6} className="px-6 py-4 text-center text-gray-500">Загрузка...</td></tr> : logs.length === 0 ? <tr><td colSpan={6} className="px-6 py-4 text-center text-gray-500">Записей нет</td></tr> : logs.map((log) => (
+                     <tr key={log.id} className="hover:bg-white/5 transition">
+                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">{log.id}</td>
+                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{formatDateTime(log.createdAt)}</td>
+                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">{log.adminPhone}</td>
+                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">{log.targetPhone || 'ВСЕ'}</td>
+                       <td className="px-6 py-4 whitespace-nowrap"><span className={`px-2 py-1 text-xs font-semibold rounded-full ${log.action === 'MOVE' ? 'bg-yellow-500/20 text-yellow-300' : log.action === 'IMPORT' ? 'bg-red-500/20 text-red-300' : log.action === 'MEMBERSHIP_TOGGLE' ? 'bg-blue-500/20 text-blue-300' : log.action === 'RCB_APPROVE' ? 'bg-green-500/20 text-green-300' : 'bg-gray-500/20 text-gray-300'}`}>{log.action}</span></td>
+                       <td className="px-6 py-4 whitespace-nowrap text-xs text-gray-400 font-mono max-w-xs truncate" title={JSON.stringify(log.newData || log.oldData)}>{log.newData ? JSON.stringify(log.newData) : (log.oldData ? JSON.stringify(log.oldData) : '-')}</td>
+                     </tr>
+                   ))}
+                 </tbody>
+               </table>
+             </div>
+           </div>
+         )}
 
-        {activeTab === 'logs' && (
-          <div className="bg-slate-900 border border-white/10 rounded-lg overflow-hidden">
-            <div className="p-6 border-b border-white/10 flex flex-wrap gap-3 justify-between items-center">
-              <h2 className="text-lg font-semibold text-gray-100">Журнал аудита</h2>
-              <div className="flex gap-3">
-                <button onClick={handleExportTree} className="px-4 py-2 bg-blue-500/20 text-blue-300 rounded-lg hover:bg-blue-500/30 transition flex items-center gap-2">💾 Скачать backup дерева (JSON)</button>
-                <button onClick={() => setShowImportModal(true)} className="px-4 py-2 bg-amber-500/20 text-amber-300 rounded-lg hover:bg-amber-500/30 transition flex items-center gap-2">📤 Восстановить из backup (JSON)</button>
-                <button onClick={handleExportLogs} className="px-4 py-2 bg-green-500/20 text-green-300 rounded-lg hover:bg-green-500/30 transition flex items-center gap-2">📥 Скачать логи (CSV)</button>
-              </div>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-white/5">
-                <thead className="bg-slate-800">
-                  <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">ID</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Дата</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Админ</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Цель</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Действие</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase">Данные</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5">
-                  {logsLoading ? <tr><td colSpan={6} className="px-6 py-4 text-center text-gray-500">Загрузка...</td></tr> : logs.length === 0 ? <tr><td colSpan={6} className="px-6 py-4 text-center text-gray-500">Записей нет</td></tr> : logs.map((log) => (
-                    <tr key={log.id} className="hover:bg-white/5 transition">
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">{log.id}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{formatDateTime(log.createdAt)}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">{log.adminPhone}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">{log.targetPhone || 'ВСЕ'}</td>
-                      <td className="px-6 py-4 whitespace-nowrap"><span className={`px-2 py-1 text-xs font-semibold rounded-full ${log.action === 'MOVE' ? 'bg-yellow-500/20 text-yellow-300' : log.action === 'IMPORT' ? 'bg-red-500/20 text-red-300' : log.action === 'MEMBERSHIP_TOGGLE' ? 'bg-blue-500/20 text-blue-300' : log.action === 'RCB_APPROVE' ? 'bg-green-500/20 text-green-300' : 'bg-gray-500/20 text-gray-300'}`}>{log.action}</span></td>
-                      <td className="px-6 py-4 whitespace-nowrap text-xs text-gray-400 font-mono max-w-xs truncate" title={JSON.stringify(log.newData || log.oldData)}>{log.newData ? JSON.stringify(log.newData) : (log.oldData ? JSON.stringify(log.oldData) : '-')}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+         {activeTab === 'export' && <ExportImport />}
 
-        {activeTab === 'export' && <ExportImport />}
+         {selectedUser && (
+           <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+             <div className="bg-slate-900 border border-white/10 rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+               <div className="p-6">
+                 <div className="flex justify-between items-start mb-6">
+                   <h2 className="text-2xl font-bold text-gray-100">Карточка пользователя</h2>
+                   <button onClick={() => { setSelectedUser(null); setShowMoveModal(false); setShowRoleModal(false); setShowResetModal(false); }} className="text-gray-400 hover:text-gray-200 text-2xl">✕</button>
+                 </div>
+                 <div className="space-y-4">
+                   <div><label className="text-sm font-medium text-gray-400">ID</label><p className="text-gray-100">{selectedUser.id}</p></div>
+                   <div><label className="text-sm font-medium text-gray-400">Телефон</label><p className="text-gray-100 font-mono">{selectedUser.phone}</p></div>
+                   <div><label className="text-sm font-medium text-gray-400">Роль</label>
+                     <p className="text-gray-100">
+                       <span className={`px-2 py-1 text-xs font-semibold rounded-full ${ROLE_BADGE_CLASS[selectedUser.role] || 'bg-gray-500/20 text-gray-300'}`}>
+                         {ROLE_LABELS[selectedUser.role] || selectedUser.role}
+                       </span>
+                     </p>
+                   </div>
+                   <div className="bg-slate-800/50 border border-white/10 rounded-lg p-4 space-y-2">
+                     <label className="text-sm font-medium text-gray-400 block">Модульные роли (по профилям)</label>
+                     <div className="text-sm text-gray-300 space-y-1">
+                       <div>{selectedUser.housingMasterProfile?.status === 'approved' ? '✅ Мастер жилья' : '❌ Мастер жилья'}</div>
+                       <div>{(selectedUser.masters?.length ?? 0) > 0 ? '✅ Мастер СТО' : '❌ Мастер СТО'}</div>
+                       <div>{(selectedUser.eventsAsController?.length ?? 0) > 0 ? '✅ Контролёр событий' : '❌ Контролёр событий'}</div>
+                       <div>{(selectedUser.scannedTicketsCount ?? 0) > 0 ? '✅ Кассир (сканы билетов)' : '❌ Кассир'}</div>
+                       <div>{selectedUser.eventOrganizer?.status === 'approved' ? '✅ Организатор мероприятий' : '❌ Организатор мероприятий'}</div>
+                       <div>{selectedUser.tutorProfile?.status === 'approved' ? '✅ Репетитор' : '❌ Репетитор'}</div>
+                       <div>{selectedUser.rcbTariff === 'smart' ? '✅ СМАРТ' : '❌ СМАРТ'}</div>
+                     </div>
+                     <div className="flex flex-wrap gap-2 pt-2 border-t border-white/10 mt-2">
+                       {selectedUser.pendingHousingApplication && (
+                         <button onClick={() => navigate('/admin/housing')} className="px-3 py-1.5 bg-green-600 text-white rounded-lg text-xs font-bold hover:bg-green-700 transition">Одобрить мастера жилья</button>
+                       )}
+                       {selectedUser.housingMasterProfile?.status === 'approved' ? (
+                         <button onClick={() => { setShowRevokeMaster(true); setRevokeReason(''); }} className="px-3 py-1.5 bg-red-500/10 border border-red-500/30 text-red-400 rounded-lg text-xs font-medium hover:bg-red-500/20 transition">Отозвать мастера жилья</button>
+                       ) : (
+                         <button onClick={openAssignMaster} className="px-3 py-1.5 bg-cyan-600 text-white rounded-lg text-xs font-bold hover:bg-cyan-700 transition">Назначить мастером жилья</button>
+                       )}
+                       {(selectedUser.masters?.length ?? 0) > 0 ? (
+                         <button onClick={handleRevokeMasterSTO} className="px-3 py-1.5 bg-red-500/10 border border-red-500/30 text-red-400 rounded-lg text-xs font-medium hover:bg-red-500/20 transition">Отозвать мастера СТО</button>
+                       ) : (
+                         <button onClick={() => setShowAssignMasterSTO(true)} className="px-3 py-1.5 bg-orange-600 text-white rounded-lg text-xs font-bold hover:bg-orange-700 transition">Назначить мастером СТО</button>
+                       )}
+                       {selectedUser.eventOrganizer?.status === 'approved' ? (
+                         <button onClick={handleRevokeOrganizer} className="px-3 py-1.5 bg-red-500/10 border border-red-500/30 text-red-400 rounded-lg text-xs font-medium hover:bg-red-500/20 transition">Отозвать организатора</button>
+                       ) : (
+                         <button onClick={handleAssignOrganizer} className="px-3 py-1.5 bg-pink-600 text-white rounded-lg text-xs font-bold hover:bg-pink-700 transition">Назначить организатором</button>
+                       )}
+                     </div>
+                   </div>
+                   {isSuperAdmin && (
+                     <div className="bg-slate-800/50 border border-white/10 rounded-lg p-4">
+                       <label className="text-sm font-medium text-gray-400 block mb-2">Тариф РЦБ</label>
+                       {currentUser?.userId === selectedUser.id ? (
+                         <div className="text-sm text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-3">
+                           ⚠️ Это ваш собственный аккаунт. Значения заблокированы: <strong>СМАРТ</strong> + абонплата <strong>включена</strong>.
+                         </div>
+                       ) : (
+                         <form onSubmit={handleRcbTariffSubmit} className="flex gap-2">
+                           <select
+                             value={rcbTariffForm}
+                             onChange={(e) => setRcbTariffForm(e.target.value)}
+                             className="flex-1 px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none"
+                           >
+                             <option value="none">none — Не активен</option>
+                             <option value="free">free — Free</option>
+                             <option value="smart">smart — СМАРТ</option>
+                           </select>
+                           <button
+                             type="submit"
+                             disabled={rcbTariffLoading}
+                             className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 font-medium"
+                           >
+                             {rcbTariffLoading ? '...' : 'Сохранить'}
+                           </button>
+                         </form>
+                       )}
+                     </div>
+                   )}
+                   {isSuperAdmin && (
+                     <div className="bg-slate-800/50 border border-white/10 rounded-lg p-4">
+                       <label className="text-sm font-medium text-gray-400 block mb-2">Абонплата</label>
+                       {currentUser?.userId === selectedUser.id ? (
+                         <div className="text-sm text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-3">
+                           ⚠️ Это ваш собственный аккаунт. Значения заблокированы: <strong>СМАРТ</strong> + абонплата <strong>включена</strong>.
+                         </div>
+                       ) : (
+                         <form onSubmit={handleSubscriptionSubmit} className="flex items-center gap-3">
+                           <button
+                             type="button"
+                             onClick={() => setSubscriptionForm(!subscriptionForm)}
+                             className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                               subscriptionForm ? 'bg-green-600' : 'bg-slate-700'
+                             }`}
+                           >
+                             <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                               subscriptionForm ? 'translate-x-6' : 'translate-x-1'
+                             }`} />
+                           </button>
+                           <span className="text-sm text-gray-300">
+                             {subscriptionForm ? '✅ Включена' : '⚪ Выключена'}
+                           </span>
+                           <button
+                             type="submit"
+                             disabled={subscriptionLoading}
+                             className="ml-auto px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 font-medium"
+                           >
+                             {subscriptionLoading ? '...' : 'Сохранить'}
+                           </button>
+                         </form>
+                       )}
+                     </div>
+                   )}
+                   <div><label className="text-sm font-medium text-gray-400">Баланс</label><p className="text-gray-100">{selectedUser.balance} ₽</p></div>
+                   <div><label className="text-sm font-medium text-gray-400">Дата регистрации</label><p className="text-gray-100">{formatDate(selectedUser.createdAt)}</p></div>
+                   <div className="pt-4 border-t border-white/10 grid grid-cols-2 gap-3">
+                     <button onClick={() => setShowAdjustModal(true)} className="py-2 px-4 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition font-medium flex items-center justify-center gap-2">💰 Баланс</button>
+                     <button onClick={() => setShowMoveModal(true)} className="py-2 px-4 bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition font-medium flex items-center justify-center gap-2">🔄 Реферер</button>
+                     <button onClick={() => { setRoleForm({ role: selectedUser.role }); setShowRoleModal(true); }} className="py-2 px-4 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition font-medium flex items-center justify-center gap-2">🛡️ Роль</button>
+                     <button onClick={handleResetPassword} disabled={resetLoading} className="py-2 px-4 bg-red-600 text-white rounded-lg hover:bg-red-700 transition font-medium flex items-center justify-center gap-2 disabled:opacity-50">{resetLoading ? 'Сброс...' : '🔑 Сброс пароля'}</button>
+                   </div>
+                   <div><label className="text-sm font-medium text-gray-400">Текущий пригласитель</label><p className="text-gray-100">{selectedUser.referredBy ? `${selectedUser.referredBy.phone} (ID: ${selectedUser.referredBy.id})` : 'Нет (корневой)'}</p></div>
+                   <div>
+                     <label className="text-sm font-medium text-gray-400 mb-2 block">Рефералы ({selectedUser.referrals.length})</label>
+                     {selectedUser.referrals.length === 0 ? <p className="text-gray-500 text-sm">Нет рефералов</p> : (
+                       <ul className="space-y-2 max-h-40 overflow-y-auto">
+                         {selectedUser.referrals.map((ref) => <li key={ref.id} className="text-sm text-gray-300 bg-slate-800 px-3 py-2 rounded font-mono">{ref.phone} — {formatDate(ref.createdAt)}</li>)}
+                       </ul>
+                     )}
+                   </div>
+                   <div>
+                     <label className="text-sm font-medium text-gray-400 mb-2 block">История транзакций ({selectedUser.transactions.length})</label>
+                     {selectedUser.transactions.length === 0 ? <p className="text-gray-500 text-sm">Нет транзакций</p> : (
+                       <ul className="space-y-2 max-h-40 overflow-y-auto">
+                         {selectedUser.transactions.map((tx) => (
+                           <li key={tx.id} className="text-sm bg-slate-800 px-3 py-2 rounded">
+                             <div className="flex justify-between"><span className="font-medium text-gray-300">{tx.type}</span><span className={tx.amount > 0 ? 'text-green-400' : 'text-red-400'}>{tx.amount > 0 ? '+' : ''}{tx.amount} ₽</span></div>
+                             <div className="text-gray-500 text-xs mt-1">{tx.description}</div>
+                           </li>
+                         ))}
+                       </ul>
+                     )}
+                   </div>
+                 </div>
+               </div>
+             </div>
+           </div>
+         )}
 
-        {selectedUser && (
-          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className="bg-slate-900 border border-white/10 rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-              <div className="p-6">
-                <div className="flex justify-between items-start mb-6">
-                  <h2 className="text-2xl font-bold text-gray-100">Карточка пользователя</h2>
-                  <button onClick={() => { setSelectedUser(null); setShowMoveModal(false); setShowRoleModal(false); setShowResetModal(false); }} className="text-gray-400 hover:text-gray-200 text-2xl">✕</button>
-                </div>
-                <div className="space-y-4">
-                  <div><label className="text-sm font-medium text-gray-400">ID</label><p className="text-gray-100">{selectedUser.id}</p></div>
-                  <div><label className="text-sm font-medium text-gray-400">Телефон</label><p className="text-gray-100 font-mono">{selectedUser.phone}</p></div>
-                  <div><label className="text-sm font-medium text-gray-400">Роль</label>
-                    <p className="text-gray-100">
-                      <span className={`px-2 py-1 text-xs font-semibold rounded-full ${ROLE_BADGE_CLASS[selectedUser.role] || 'bg-gray-500/20 text-gray-300'}`}>
-                        {ROLE_LABELS[selectedUser.role] || selectedUser.role}
-                      </span>
-                    </p>
-                  </div>
-                  <div className="bg-slate-800/50 border border-white/10 rounded-lg p-4 space-y-2">
-                    <label className="text-sm font-medium text-gray-400 block">Модульные роли (по профилям)</label>
-                    <div className="text-sm text-gray-300 space-y-1">
-                      <div>{selectedUser.housingMasterProfile?.status === 'approved' ? '✅ Мастер жилья' : '❌ Мастер жилья'}</div>
-                      <div>{(selectedUser.masters?.length ?? 0) > 0 ? '✅ Мастер СТО' : '❌ Мастер СТО'}</div>
-                      <div>{(selectedUser.eventsAsController?.length ?? 0) > 0 ? '✅ Контролёр событий' : '❌ Контролёр событий'}</div>
-                      <div>{(selectedUser.scannedTicketsCount ?? 0) > 0 ? '✅ Кассир (сканы билетов)' : '❌ Кассир'}</div>
-                      <div>{selectedUser.eventOrganizer?.status === 'approved' ? '✅ Организатор мероприятий' : '❌ Организатор мероприятий'}</div>
-                      <div>{selectedUser.tutorProfile?.status === 'approved' ? '✅ Репетитор' : '❌ Репетитор'}</div>
-                      <div>{selectedUser.rcbTariff === 'smart' ? '✅ СМАРТ' : '❌ СМАРТ'}</div>
-                    </div>
-                    <div className="flex flex-wrap gap-2 pt-2 border-t border-white/10 mt-2">
-                      {selectedUser.pendingHousingApplication && (
-                        <button onClick={() => navigate('/admin/housing')} className="px-3 py-1.5 bg-green-600 text-white rounded-lg text-xs font-bold hover:bg-green-700 transition">Одобрить мастера жилья</button>
-                      )}
-                      {selectedUser.housingMasterProfile?.status === 'approved' ? (
-                        <button onClick={() => { setShowRevokeMaster(true); setRevokeReason(''); }} className="px-3 py-1.5 bg-red-500/10 border border-red-500/30 text-red-400 rounded-lg text-xs font-medium hover:bg-red-500/20 transition">Отозвать мастера жилья</button>
-                      ) : (
-                        <button onClick={openAssignMaster} className="px-3 py-1.5 bg-cyan-600 text-white rounded-lg text-xs font-bold hover:bg-cyan-700 transition">Назначить мастером жилья</button>
-                      )}
-                      {(selectedUser.masters?.length ?? 0) > 0 ? (
-                        <button onClick={handleRevokeMasterSTO} className="px-3 py-1.5 bg-red-500/10 border border-red-500/30 text-red-400 rounded-lg text-xs font-medium hover:bg-red-500/20 transition">Отозвать мастера СТО</button>
-                      ) : (
-                        <button onClick={() => setShowAssignMasterSTO(true)} className="px-3 py-1.5 bg-orange-600 text-white rounded-lg text-xs font-bold hover:bg-orange-700 transition">Назначить мастером СТО</button>
-                      )}
-                      {selectedUser.eventOrganizer?.status === 'approved' ? (
-                        <button onClick={handleRevokeOrganizer} className="px-3 py-1.5 bg-red-500/10 border border-red-500/30 text-red-400 rounded-lg text-xs font-medium hover:bg-red-500/20 transition">Отозвать организатора</button>
-                      ) : (
-                        <button onClick={handleAssignOrganizer} className="px-3 py-1.5 bg-pink-600 text-white rounded-lg text-xs font-bold hover:bg-pink-700 transition">Назначить организатором</button>
-                      )}
-                    </div>
-                  </div>
+         {showAdjustModal && selectedUser && (
+           <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+             <div className="bg-slate-900 border border-white/10 rounded-lg shadow-xl max-w-md w-full p-6">
+               <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-bold text-gray-100">Изменение баланса</h3><button onClick={() => setShowAdjustModal(false)} className="text-gray-400 hover:text-gray-200 text-2xl">✕</button></div>
+               <form onSubmit={handleAdjustSubmit} className="space-y-4">
+                 <div><label className="block text-sm font-medium text-gray-400 mb-1">Сумма</label><input type="number" required value={adjustForm.amount} onChange={(e) => setAdjustForm({ ...adjustForm, amount: e.target.value })} className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none" /></div>
+                 <div><label className="block text-sm font-medium text-gray-400 mb-1">Тип операции</label><select value={adjustForm.type} onChange={(e) => setAdjustForm({ ...adjustForm, type: e.target.value })} className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none"><option value="MANUAL_ADJUSTMENT">Ручная корректировка</option><option value="BONUS">Бонус / Подарок</option><option value="PENALTY">Штраф / Возврат</option></select></div>
+                 <div><label className="block text-sm font-medium text-gray-400 mb-1">Причина (мин. 10 символов)</label><textarea required minLength={10} rows={3} value={adjustForm.description} onChange={(e) => setAdjustForm({ ...adjustForm, description: e.target.value })} className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none" /></div>
+                 <div className="flex gap-3 pt-2"><button type="button" onClick={() => setShowAdjustModal(false)} className="flex-1 py-2 px-4 border border-white/10 text-gray-300 rounded-lg hover:bg-slate-800" disabled={adjustLoading}>Отмена</button><button type="submit" disabled={adjustLoading} className="flex-1 py-2 px-4 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50">{adjustLoading ? 'Сохранение...' : 'Сохранить'}</button></div>
+               </form>
+             </div>
+           </div>
+         )}
 
-                  {isSuperAdmin && (
-                    <div className="bg-slate-800/50 border border-white/10 rounded-lg p-4">
-                      <label className="text-sm font-medium text-gray-400 block mb-2">Тариф РЦБ</label>
-                      {currentUser?.userId === selectedUser.id ? (
-                        <div className="text-sm text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-3">
-                          ⚠️ Это ваш собственный аккаунт. Значения заблокированы: <strong>СМАРТ</strong> + абонплата <strong>включена</strong>.
-                        </div>
-                      ) : (
-                        <form onSubmit={handleRcbTariffSubmit} className="flex gap-2">
-                          <select
-                            value={rcbTariffForm}
-                            onChange={(e) => setRcbTariffForm(e.target.value)}
-                            className="flex-1 px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none"
-                          >
-                            <option value="none">none — Не активен</option>
-                            <option value="free">free — Free</option>
-                            <option value="smart">smart — СМАРТ</option>
-                          </select>
-                          <button
-                            type="submit"
-                            disabled={rcbTariffLoading}
-                            className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 font-medium"
-                          >
-                            {rcbTariffLoading ? '...' : 'Сохранить'}
-                          </button>
-                        </form>
-                      )}
-                    </div>
-                  )}
+         {showMoveModal && selectedUser && (
+           <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+             <div className="bg-slate-900 border border-white/10 rounded-lg shadow-xl max-w-md w-full p-6">
+               <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-bold text-gray-100">Смена реферера</h3><button onClick={() => setShowMoveModal(false)} className="text-gray-400 hover:text-gray-200 text-2xl">✕</button></div>
+               <form onSubmit={handleMoveSubmit} className="space-y-4">
+                 <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3 text-sm text-amber-300"><p>Текущий пригласитель: <strong>{selectedUser.referredBy ? selectedUser.referredBy.phone : 'Нет'}</strong></p><p className="mt-1 text-xs">Это действие будет записано в журнал аудита.</p></div>
+                 <div><label className="block text-sm font-medium text-gray-400 mb-1">ID нового пригласителя (пусто = корневой)</label><input type="number" value={moveForm.newReferredId} onChange={(e) => setMoveForm({ ...moveForm, newReferredId: e.target.value })} className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none" /></div>
+                 <div className="flex gap-3 pt-2"><button type="button" onClick={() => setShowMoveModal(false)} className="flex-1 py-2 px-4 border border-white/10 text-gray-300 rounded-lg hover:bg-slate-800" disabled={moveLoading}>Отмена</button><button type="submit" disabled={moveLoading} className="flex-1 py-2 px-4 bg-amber-600 text-white rounded-lg hover:bg-amber-700 disabled:opacity-50">{moveLoading ? 'Сохранение...' : 'Сохранить'}</button></div>
+               </form>
+             </div>
+           </div>
+         )}
 
-                  {isSuperAdmin && (
-                    <div className="bg-slate-800/50 border border-white/10 rounded-lg p-4">
-                      <label className="text-sm font-medium text-gray-400 block mb-2">Абонплата</label>
-                      {currentUser?.userId === selectedUser.id ? (
-                        <div className="text-sm text-yellow-400 bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-3">
-                          ⚠️ Это ваш собственный аккаунт. Значения заблокированы: <strong>СМАРТ</strong> + абонплата <strong>включена</strong>.
-                        </div>
-                      ) : (
-                        <form onSubmit={handleSubscriptionSubmit} className="flex items-center gap-3">
-                          <button
-                            type="button"
-                            onClick={() => setSubscriptionForm(!subscriptionForm)}
-                            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                              subscriptionForm ? 'bg-green-600' : 'bg-slate-700'
-                            }`}
-                          >
-                            <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                              subscriptionForm ? 'translate-x-6' : 'translate-x-1'
-                            }`} />
-                          </button>
-                          <span className="text-sm text-gray-300">
-                            {subscriptionForm ? '✅ Включена' : '⚪ Выключена'}
-                          </span>
-                          <button
-                            type="submit"
-                            disabled={subscriptionLoading}
-                            className="ml-auto px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 font-medium"
-                          >
-                            {subscriptionLoading ? '...' : 'Сохранить'}
-                          </button>
-                        </form>
-                      )}
-                    </div>
-                  )}
+         {showRoleModal && selectedUser && (
+           <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+             <div className="bg-slate-900 border border-white/10 rounded-lg shadow-xl max-w-md w-full p-6">
+               <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-bold text-gray-100">Смена роли</h3><button onClick={() => setShowRoleModal(false)} className="text-gray-400 hover:text-gray-200 text-2xl">✕</button></div>
+               <form onSubmit={handleRoleSubmit} className="space-y-4">
+                 <div className="bg-purple-500/10 border border-purple-500/30 rounded-lg p-3 text-sm text-purple-300">
+                   <p>Пользователь: <strong>{selectedUser.phone}</strong></p>
+                   <p className="mt-1">Текущая роль: <strong>{ROLE_LABELS[selectedUser.role] || selectedUser.role}</strong></p>
+                 </div>
+                 <div>
+                   <label className="block text-sm font-medium text-gray-400 mb-1">Новая роль</label>
+                   <select value={roleForm.role} onChange={(e) => setRoleForm({ ...roleForm, role: e.target.value })} className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none">
+                     <option value="user">user — Пользователь</option>
+                     <option value="admin">admin — Администратор</option>
+                     <option value="SUPER_ADMIN">SUPER_ADMIN — Супер-админ</option>
+                   </select>
+                 </div>
+                 <div className="flex gap-3 pt-2">
+                   <button type="button" onClick={() => setShowRoleModal(false)} className="flex-1 py-2 px-4 border border-white/10 text-gray-300 rounded-lg hover:bg-slate-800" disabled={roleLoading}>Отмена</button>
+                   <button type="submit" disabled={roleLoading} className="flex-1 py-2 px-4 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50">{roleLoading ? 'Сохранение...' : 'Сохранить'}</button>
+                 </div>
+               </form>
+             </div>
+           </div>
+         )}
 
-                  <div><label className="text-sm font-medium text-gray-400">Баланс</label><p className="text-gray-100">{selectedUser.balance} ₽</p></div>
-                  <div><label className="text-sm font-medium text-gray-400">Дата регистрации</label><p className="text-gray-100">{formatDate(selectedUser.createdAt)}</p></div>
-                  <div className="pt-4 border-t border-white/10 grid grid-cols-2 gap-3">
-                    <button onClick={() => setShowAdjustModal(true)} className="py-2 px-4 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition font-medium flex items-center justify-center gap-2">💰 Баланс</button>
-                    <button onClick={() => setShowMoveModal(true)} className="py-2 px-4 bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition font-medium flex items-center justify-center gap-2">🔄 Реферер</button>
-                    <button onClick={() => { setRoleForm({ role: selectedUser.role }); setShowRoleModal(true); }} className="py-2 px-4 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition font-medium flex items-center justify-center gap-2">🛡️ Роль</button>
-                    <button onClick={handleResetPassword} disabled={resetLoading} className="py-2 px-4 bg-red-600 text-white rounded-lg hover:bg-red-700 transition font-medium flex items-center justify-center gap-2 disabled:opacity-50">{resetLoading ? 'Сброс...' : '🔑 Сброс пароля'}</button>
-                  </div>
-                  <div><label className="text-sm font-medium text-gray-400">Текущий пригласитель</label><p className="text-gray-100">{selectedUser.referredBy ? `${selectedUser.referredBy.phone} (ID: ${selectedUser.referredBy.id})` : 'Нет (корневой)'}</p></div>
-                  <div>
-                    <label className="text-sm font-medium text-gray-400 mb-2 block">Рефералы ({selectedUser.referrals.length})</label>
-                    {selectedUser.referrals.length === 0 ? <p className="text-gray-500 text-sm">Нет рефералов</p> : (
-                      <ul className="space-y-2 max-h-40 overflow-y-auto">
-                        {selectedUser.referrals.map((ref) => <li key={ref.id} className="text-sm text-gray-300 bg-slate-800 px-3 py-2 rounded font-mono">{ref.phone} — {formatDate(ref.createdAt)}</li>)}
-                      </ul>
-                    )}
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium text-gray-400 mb-2 block">История транзакций ({selectedUser.transactions.length})</label>
-                    {selectedUser.transactions.length === 0 ? <p className="text-gray-500 text-sm">Нет транзакций</p> : (
-                      <ul className="space-y-2 max-h-40 overflow-y-auto">
-                        {selectedUser.transactions.map((tx) => (
-                          <li key={tx.id} className="text-sm bg-slate-800 px-3 py-2 rounded">
-                            <div className="flex justify-between"><span className="font-medium text-gray-300">{tx.type}</span><span className={tx.amount > 0 ? 'text-green-400' : 'text-red-400'}>{tx.amount > 0 ? '+' : ''}{tx.amount} ₽</span></div>
-                            <div className="text-gray-500 text-xs mt-1">{tx.description}</div>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+         {showResetModal && selectedUser && (
+           <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+             <div className="bg-slate-900 border border-white/10 rounded-lg shadow-xl max-w-md w-full p-6">
+               <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-bold text-gray-100">Пароль сброшен!</h3><button onClick={() => { setShowResetModal(false); setGeneratedPassword(''); }} className="text-gray-400 hover:text-gray-200 text-2xl">✕</button></div>
+               <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-4 mb-4">
+                 <p className="text-sm text-green-300 mb-2">Новый временный пароль для <strong>{selectedUser.phone}</strong>:</p>
+                 <p className="text-3xl font-bold text-green-400 text-center tracking-widest">{generatedPassword}</p>
+                 <p className="text-xs text-green-400 mt-2 text-center">⚠️ Скопируйте пароль сейчас! Он не будет показан снова.</p>
+               </div>
+               <button onClick={() => { setShowResetModal(false); setGeneratedPassword(''); }} className="w-full py-2 px-4 bg-slate-700 text-gray-300 rounded-lg hover:bg-slate-600">Закрыть</button>
+             </div>
+           </div>
+         )}
 
-        {showAdjustModal && selectedUser && (
-          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className="bg-slate-900 border border-white/10 rounded-lg shadow-xl max-w-md w-full p-6">
-              <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-bold text-gray-100">Изменение баланса</h3><button onClick={() => setShowAdjustModal(false)} className="text-gray-400 hover:text-gray-200 text-2xl">✕</button></div>
-              <form onSubmit={handleAdjustSubmit} className="space-y-4">
-                <div><label className="block text-sm font-medium text-gray-400 mb-1">Сумма</label><input type="number" required value={adjustForm.amount} onChange={(e) => setAdjustForm({ ...adjustForm, amount: e.target.value })} className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none" /></div>
-                <div><label className="block text-sm font-medium text-gray-400 mb-1">Тип операции</label><select value={adjustForm.type} onChange={(e) => setAdjustForm({ ...adjustForm, type: e.target.value })} className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none"><option value="MANUAL_ADJUSTMENT">Ручная корректировка</option><option value="BONUS">Бонус / Подарок</option><option value="PENALTY">Штраф / Возврат</option></select></div>
-                <div><label className="block text-sm font-medium text-gray-400 mb-1">Причина (мин. 10 символов)</label><textarea required minLength={10} rows={3} value={adjustForm.description} onChange={(e) => setAdjustForm({ ...adjustForm, description: e.target.value })} className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none" /></div>
-                <div className="flex gap-3 pt-2"><button type="button" onClick={() => setShowAdjustModal(false)} className="flex-1 py-2 px-4 border border-white/10 text-gray-300 rounded-lg hover:bg-slate-800" disabled={adjustLoading}>Отмена</button><button type="submit" disabled={adjustLoading} className="flex-1 py-2 px-4 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50">{adjustLoading ? 'Сохранение...' : 'Сохранить'}</button></div>
-              </form>
-            </div>
-          </div>
-        )}
+         {showImportModal && (
+           <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+             <div className="bg-slate-900 border border-white/10 rounded-lg shadow-xl max-w-md w-full p-6">
+               <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-bold text-gray-100">Восстановление дерева</h3><button onClick={() => { setShowImportModal(false); if (fileInputRef.current) fileInputRef.current.value = ''; }} className="text-gray-400 hover:text-gray-200 text-2xl">✕</button></div>
+               <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-3 text-sm text-red-300 mb-4"><p className="font-bold">⚠️ ВНИМАНИЕ!</p><p className="mt-1">Это действие полностью перезапишет текущие связи `referredById` и пересчитает счетчики рефералов на основе данных из файла.</p></div>
+               <div className="space-y-4">
+                 <div><label className="block text-sm font-medium text-gray-400 mb-1">Выберите файл backup дерева (.json)</label><input type="file" ref={fileInputRef} accept=".json" onChange={handleImportTree} className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-amber-500/20 file:text-amber-300 hover:file:bg-amber-500/30" /></div>
+                 <div className="flex gap-3 pt-2"><button type="button" onClick={() => { setShowImportModal(false); if (fileInputRef.current) fileInputRef.current.value = ''; }} className="flex-1 py-2 px-4 border border-white/10 text-gray-300 rounded-lg hover:bg-slate-800" disabled={importLoading}>Отмена</button></div>
+               </div>
+             </div>
+           </div>
+         )}
 
-        {showMoveModal && selectedUser && (
-          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className="bg-slate-900 border border-white/10 rounded-lg shadow-xl max-w-md w-full p-6">
-              <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-bold text-gray-100">Смена реферера</h3><button onClick={() => setShowMoveModal(false)} className="text-gray-400 hover:text-gray-200 text-2xl">✕</button></div>
-              <form onSubmit={handleMoveSubmit} className="space-y-4">
-                <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3 text-sm text-amber-300"><p>Текущий пригласитель: <strong>{selectedUser.referredBy ? selectedUser.referredBy.phone : 'Нет'}</strong></p><p className="mt-1 text-xs">Это действие будет записано в журнал аудита.</p></div>
-                <div><label className="block text-sm font-medium text-gray-400 mb-1">ID нового пригласителя (пусто = корневой)</label><input type="number" value={moveForm.newReferredId} onChange={(e) => setMoveForm({ ...moveForm, newReferredId: e.target.value })} className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none" /></div>
-                <div className="flex gap-3 pt-2"><button type="button" onClick={() => setShowMoveModal(false)} className="flex-1 py-2 px-4 border border-white/10 text-gray-300 rounded-lg hover:bg-slate-800" disabled={moveLoading}>Отмена</button><button type="submit" disabled={moveLoading} className="flex-1 py-2 px-4 bg-amber-600 text-white rounded-lg hover:bg-amber-700 disabled:opacity-50">{moveLoading ? 'Сохранение...' : 'Сохранить'}</button></div>
-              </form>
-            </div>
-          </div>
-        )}
+         {showAssignMaster && selectedUser && (
+           <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+             <div className="bg-slate-900 border border-white/10 rounded-lg shadow-xl max-w-md w-full p-6 max-h-[90vh] overflow-y-auto">
+               <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-bold text-gray-100">Назначить мастером жилья</h3><button onClick={() => setShowAssignMaster(false)} className="text-gray-400 hover:text-gray-200 text-2xl">✕</button></div>
+               <p className="text-sm text-gray-400 mb-3">Пользователь: <strong className="text-gray-200">{selectedUser.phone}</strong>. Профиль создаётся сразу активным (без заявки).</p>
+               <div className="space-y-3">
+                 <div>
+                   <label className="block text-sm font-medium text-gray-400 mb-1">Город</label>
+                   <select value={assignCityId} onChange={(e) => setAssignCityId(e.target.value ? Number(e.target.value) : '')} className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg outline-none">
+                     <option value="">Выберите город</option>
+                     {assignCities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                   </select>
+                 </div>
+                 <div>
+                   <label className="block text-sm font-medium text-gray-400 mb-1">Категории и расценки (≥100 ₽/час)</label>
+                   <div className="space-y-2">
+                     {assignCategories.map((c) => {
+                       const checked = assignCats[c.id] !== undefined;
+                       return (
+                         <div key={c.id} className="bg-slate-800/50 border border-white/10 rounded-lg p-2">
+                           <label className="flex items-center gap-2 cursor-pointer text-sm text-gray-200">
+                             <input type="checkbox" checked={checked} onChange={() => setAssignCats((prev) => { const n = { ...prev }; if (n[c.id] !== undefined) delete n[c.id]; else n[c.id] = ''; return n; })} className="w-4 h-4 accent-cyan-500" />
+                             {c.name}
+                           </label>
+                           {checked && <input type="number" min="100" step="50" value={assignCats[c.id]} onChange={(e) => setAssignCats((prev) => ({ ...prev, [c.id]: e.target.value }))} placeholder="₽/час" className="mt-2 w-full px-3 py-1.5 bg-slate-900 border border-white/10 text-gray-100 rounded outline-none" />}
+                         </div>
+                       );
+                     })}
+                   </div>
+                 </div>
+                 <div>
+                   <label className="block text-sm font-medium text-gray-400 mb-1">Опыт (до 500 символов)</label>
+                   <textarea value={assignExperience} onChange={(e) => setAssignExperience(e.target.value.slice(0, 500))} rows={2} className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg outline-none resize-none" />
+                 </div>
+                 <div className="flex gap-3 pt-2">
+                   <button onClick={() => setShowAssignMaster(false)} className="flex-1 py-2 px-4 border border-white/10 text-gray-300 rounded-lg hover:bg-slate-800" disabled={assignLoading}>Отмена</button>
+                   <button onClick={handleAssignMaster} disabled={assignLoading} className="flex-1 py-2 px-4 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 disabled:opacity-50 font-bold">{assignLoading ? '...' : 'Назначить'}</button>
+                 </div>
+               </div>
+             </div>
+           </div>
+         )}
 
-        {showRoleModal && selectedUser && (
-          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className="bg-slate-900 border border-white/10 rounded-lg shadow-xl max-w-md w-full p-6">
-              <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-bold text-gray-100">Смена роли</h3><button onClick={() => setShowRoleModal(false)} className="text-gray-400 hover:text-gray-200 text-2xl">✕</button></div>
-              <form onSubmit={handleRoleSubmit} className="space-y-4">
-                <div className="bg-purple-500/10 border border-purple-500/30 rounded-lg p-3 text-sm text-purple-300">
-                  <p>Пользователь: <strong>{selectedUser.phone}</strong></p>
-                  <p className="mt-1">Текущая роль: <strong>{ROLE_LABELS[selectedUser.role] || selectedUser.role}</strong></p>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-400 mb-1">Новая роль</label>
-                  <select value={roleForm.role} onChange={(e) => setRoleForm({ ...roleForm, role: e.target.value })} className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none">
-                    <option value="user">user — Пользователь</option>
-                    <option value="admin">admin — Администратор</option>
-                    <option value="SUPER_ADMIN">SUPER_ADMIN — Супер-админ</option>
-                  </select>
-                </div>
-                <div className="flex gap-3 pt-2">
-                  <button type="button" onClick={() => setShowRoleModal(false)} className="flex-1 py-2 px-4 border border-white/10 text-gray-300 rounded-lg hover:bg-slate-800" disabled={roleLoading}>Отмена</button>
-                  <button type="submit" disabled={roleLoading} className="flex-1 py-2 px-4 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50">{roleLoading ? 'Сохранение...' : 'Сохранить'}</button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
+         {showRevokeMaster && selectedUser && (
+           <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+             <div className="bg-slate-900 border border-white/10 rounded-lg shadow-xl max-w-md w-full p-6">
+               <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-bold text-gray-100">Отозвать мастера жилья</h3><button onClick={() => setShowRevokeMaster(false)} className="text-gray-400 hover:text-gray-200 text-2xl">✕</button></div>
+               <p className="text-sm text-gray-400 mb-3">Пользователь: <strong className="text-gray-200">{selectedUser.phone}</strong>. Профиль будет переведён в «отозван».</p>
+               <textarea value={revokeReason} onChange={(e) => setRevokeReason(e.target.value)} rows={3} placeholder="Причина отзыва (минимум 10 символов)" className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg outline-none resize-none mb-3" />
+               <div className="flex gap-3">
+                 <button onClick={() => setShowRevokeMaster(false)} className="flex-1 py-2 px-4 border border-white/10 text-gray-300 rounded-lg hover:bg-slate-800" disabled={revokeLoading}>Отмена</button>
+                 <button onClick={handleRevokeMaster} disabled={revokeLoading} className="flex-1 py-2 px-4 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 font-bold">{revokeLoading ? '...' : 'Отозвать'}</button>
+               </div>
+             </div>
+           </div>
+         )}
 
-        {showResetModal && selectedUser && (
-          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className="bg-slate-900 border border-white/10 rounded-lg shadow-xl max-w-md w-full p-6">
-              <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-bold text-gray-100">Пароль сброшен!</h3><button onClick={() => { setShowResetModal(false); setGeneratedPassword(''); }} className="text-gray-400 hover:text-gray-200 text-2xl">✕</button></div>
-              <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-4 mb-4">
-                <p className="text-sm text-green-300 mb-2">Новый временный пароль для <strong>{selectedUser.phone}</strong>:</p>
-                <p className="text-3xl font-bold text-green-400 text-center tracking-widest">{generatedPassword}</p>
-                <p className="text-xs text-green-400 mt-2 text-center">⚠️ Скопируйте пароль сейчас! Он не будет показан снова.</p>
-              </div>
-              <button onClick={() => { setShowResetModal(false); setGeneratedPassword(''); }} className="w-full py-2 px-4 bg-slate-700 text-gray-300 rounded-lg hover:bg-slate-600">Закрыть</button>
-            </div>
-          </div>
-        )}
-
-        {showImportModal && (
-          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className="bg-slate-900 border border-white/10 rounded-lg shadow-xl max-w-md w-full p-6">
-              <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-bold text-gray-100">Восстановление дерева</h3><button onClick={() => { setShowImportModal(false); if (fileInputRef.current) fileInputRef.current.value = ''; }} className="text-gray-400 hover:text-gray-200 text-2xl">✕</button></div>
-              <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-3 text-sm text-red-300 mb-4"><p className="font-bold">⚠️ ВНИМАНИЕ!</p><p className="mt-1">Это действие полностью перезапишет текущие связи `referredById` и пересчитает счетчики рефералов на основе данных из файла.</p></div>
-              <div className="space-y-4">
-                <div><label className="block text-sm font-medium text-gray-400 mb-1">Выберите файл backup дерева (.json)</label><input type="file" ref={fileInputRef} accept=".json" onChange={handleImportTree} className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-amber-500/20 file:text-amber-300 hover:file:bg-amber-500/30" /></div>
-                <div className="flex gap-3 pt-2"><button type="button" onClick={() => { setShowImportModal(false); if (fileInputRef.current) fileInputRef.current.value = ''; }} className="flex-1 py-2 px-4 border border-white/10 text-gray-300 rounded-lg hover:bg-slate-800" disabled={importLoading}>Отмена</button></div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {showAssignMaster && selectedUser && (
-          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className="bg-slate-900 border border-white/10 rounded-lg shadow-xl max-w-md w-full p-6 max-h-[90vh] overflow-y-auto">
-              <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-bold text-gray-100">Назначить мастером жилья</h3><button onClick={() => setShowAssignMaster(false)} className="text-gray-400 hover:text-gray-200 text-2xl">✕</button></div>
-              <p className="text-sm text-gray-400 mb-3">Пользователь: <strong className="text-gray-200">{selectedUser.phone}</strong>. Профиль создаётся сразу активным (без заявки).</p>
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-sm font-medium text-gray-400 mb-1">Город</label>
-                  <select value={assignCityId} onChange={(e) => setAssignCityId(e.target.value ? Number(e.target.value) : '')} className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg outline-none">
-                    <option value="">Выберите город</option>
-                    {assignCities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-400 mb-1">Категории и расценки (≥100 ₽/час)</label>
-                  <div className="space-y-2">
-                    {assignCategories.map((c) => {
-                      const checked = assignCats[c.id] !== undefined;
-                      return (
-                        <div key={c.id} className="bg-slate-800/50 border border-white/10 rounded-lg p-2">
-                          <label className="flex items-center gap-2 cursor-pointer text-sm text-gray-200">
-                            <input type="checkbox" checked={checked} onChange={() => setAssignCats((prev) => { const n = { ...prev }; if (n[c.id] !== undefined) delete n[c.id]; else n[c.id] = ''; return n; })} className="w-4 h-4 accent-cyan-500" />
-                            {c.name}
-                          </label>
-                          {checked && <input type="number" min="100" step="50" value={assignCats[c.id]} onChange={(e) => setAssignCats((prev) => ({ ...prev, [c.id]: e.target.value }))} placeholder="₽/час" className="mt-2 w-full px-3 py-1.5 bg-slate-900 border border-white/10 text-gray-100 rounded outline-none" />}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-400 mb-1">Опыт (до 500 символов)</label>
-                  <textarea value={assignExperience} onChange={(e) => setAssignExperience(e.target.value.slice(0, 500))} rows={2} className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg outline-none resize-none" />
-                </div>
-                <div className="flex gap-3 pt-2">
-                  <button onClick={() => setShowAssignMaster(false)} className="flex-1 py-2 px-4 border border-white/10 text-gray-300 rounded-lg hover:bg-slate-800" disabled={assignLoading}>Отмена</button>
-                  <button onClick={handleAssignMaster} disabled={assignLoading} className="flex-1 py-2 px-4 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 disabled:opacity-50 font-bold">{assignLoading ? '...' : 'Назначить'}</button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {showRevokeMaster && selectedUser && (
-          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className="bg-slate-900 border border-white/10 rounded-lg shadow-xl max-w-md w-full p-6">
-              <div className="flex justify-between items-center mb-4"><h3 className="text-xl font-bold text-gray-100">Отозвать мастера жилья</h3><button onClick={() => setShowRevokeMaster(false)} className="text-gray-400 hover:text-gray-200 text-2xl">✕</button></div>
-              <p className="text-sm text-gray-400 mb-3">Пользователь: <strong className="text-gray-200">{selectedUser.phone}</strong>. Профиль будет переведён в «отозван».</p>
-              <textarea value={revokeReason} onChange={(e) => setRevokeReason(e.target.value)} rows={3} placeholder="Причина отзыва (минимум 10 символов)" className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg outline-none resize-none mb-3" />
-              <div className="flex gap-3">
-                <button onClick={() => setShowRevokeMaster(false)} className="flex-1 py-2 px-4 border border-white/10 text-gray-300 rounded-lg hover:bg-slate-800" disabled={revokeLoading}>Отмена</button>
-                <button onClick={handleRevokeMaster} disabled={revokeLoading} className="flex-1 py-2 px-4 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 font-bold">{revokeLoading ? '...' : 'Отозвать'}</button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {showAssignMasterSTO && selectedUser && (
-          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className="bg-slate-900 border border-white/10 rounded-lg shadow-xl max-w-md w-full p-6">
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="text-xl font-bold text-gray-100">Назначить мастером СТО</h3>
-                <button onClick={() => setShowAssignMasterSTO(false)} className="text-gray-400 hover:text-gray-200 text-2xl">✕</button>
-              </div>
-              <p className="text-sm text-gray-400 mb-3">Пользователь: <strong className="text-gray-200">{selectedUser.phone}</strong></p>
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-sm font-medium text-gray-400 mb-1">Имя мастера *</label>
-                  <input
-                    type="text"
-                    value={assignMasterSTOForm.name}
-                    onChange={(e) => setAssignMasterSTOForm({ ...assignMasterSTOForm, name: e.target.value })}
-                    placeholder="Например: Иван Петров"
-                    className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-400 mb-1">Контакт (телефон/Telegram)</label>
-                  <input
-                    type="text"
-                    value={assignMasterSTOForm.contact}
-                    onChange={(e) => setAssignMasterSTOForm({ ...assignMasterSTOForm, contact: e.target.value })}
-                    placeholder="Например: +79001234567"
-                    className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg outline-none"
-                  />
-                </div>
-                <div className="flex gap-3 pt-2">
-                  <button onClick={() => setShowAssignMasterSTO(false)} className="flex-1 py-2 px-4 border border-white/10 text-gray-300 rounded-lg hover:bg-slate-800" disabled={assignMasterSTOLoading}>Отмена</button>
-                  <button onClick={handleAssignMasterSTO} disabled={assignMasterSTOLoading} className="flex-1 py-2 px-4 bg-orange-600 text-white rounded-lg hover:bg-orange-700 disabled:opacity-50 font-bold">{assignMasterSTOLoading ? '...' : 'Назначить'}</button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
+         {showAssignMasterSTO && selectedUser && (
+           <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+             <div className="bg-slate-900 border border-white/10 rounded-lg shadow-xl max-w-md w-full p-6">
+               <div className="flex justify-between items-center mb-4">
+                 <h3 className="text-xl font-bold text-gray-100">Назначить мастером СТО</h3>
+                 <button onClick={() => setShowAssignMasterSTO(false)} className="text-gray-400 hover:text-gray-200 text-2xl">✕</button>
+               </div>
+               <p className="text-sm text-gray-400 mb-3">Пользователь: <strong className="text-gray-200">{selectedUser.phone}</strong></p>
+               <div className="space-y-3">
+                 <div>
+                   <label className="block text-sm font-medium text-gray-400 mb-1">Имя мастера *</label>
+                   <input
+                     type="text"
+                     value={assignMasterSTOForm.name}
+                     onChange={(e) => setAssignMasterSTOForm({ ...assignMasterSTOForm, name: e.target.value })}
+                     placeholder="Например: Иван Петров"
+                     className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg outline-none"
+                   />
+                 </div>
+                 <div>
+                   <label className="block text-sm font-medium text-gray-400 mb-1">Контакт (телефон/Telegram)</label>
+                   <input
+                     type="text"
+                     value={assignMasterSTOForm.contact}
+                     onChange={(e) => setAssignMasterSTOForm({ ...assignMasterSTOForm, contact: e.target.value })}
+                     placeholder="Например: +79001234567"
+                     className="w-full px-3 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg outline-none"
+                   />
+                 </div>
+                 <div className="flex gap-3 pt-2">
+                   <button onClick={() => setShowAssignMasterSTO(false)} className="flex-1 py-2 px-4 border border-white/10 text-gray-300 rounded-lg hover:bg-slate-800" disabled={assignMasterSTOLoading}>Отмена</button>
+                   <button onClick={handleAssignMasterSTO} disabled={assignMasterSTOLoading} className="flex-1 py-2 px-4 bg-orange-600 text-white rounded-lg hover:bg-orange-700 disabled:opacity-50 font-bold">{assignMasterSTOLoading ? '...' : 'Назначить'}</button>
+                 </div>
+               </div>
+             </div>
+           </div>
+         )}
+       </div>
+     </div>
   );
 }

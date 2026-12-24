@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Home, BarChart3, ScrollText, User, Car, BookOpen, Ticket, Theater, GraduationCap, Compass, Briefcase } from 'lucide-react';
+import { Home, BarChart3, ScrollText, User, Car, BookOpen, Ticket, Theater, GraduationCap, Compass, Briefcase, Building2 } from 'lucide-react';
 import { apiClient } from '../../api/client';
 
 interface BottomNavProps {
@@ -19,6 +19,7 @@ const NAV_CONFIG: Record<string, Tab[]> = {
     { id: 'home', icon: Home, label: 'Главная', path: '/domovoy' },
     { id: 'meters', icon: BarChart3, label: 'Счётчики', path: '/domovoy/meters' },
     { id: 'history', icon: ScrollText, label: 'История', path: '/domovoy/history' },
+    { id: 'house', icon: Building2, label: 'Мой дом', path: '/domovoy/house' },
     { id: 'profile', icon: User, label: 'Профиль', path: '/domovoy/profile' },
   ],
   auto: [
@@ -56,6 +57,7 @@ export function BottomNav({ module }: BottomNavProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const [isTutor, setIsTutor] = useState(false);
+  const [isHouseRepresentative, setIsHouseRepresentative] = useState(false);
 
   useEffect(() => {
     if (module !== 'tutor') return;
@@ -64,7 +66,18 @@ export function BottomNav({ module }: BottomNavProps) {
       .catch(() => setIsTutor(false));
   }, [module, location.pathname]);
 
-  const tabs = module === 'tutor' && isTutor ? NAV_CONFIG.tutorTeacher : (NAV_CONFIG[module] || []);
+  // 🆕 24.docx: вкладка «Мой дом» — только представителям approved-домов
+  useEffect(() => {
+    if (module !== 'domovoy') return;
+    apiClient.get('/api/houses/my-role')
+      .then((res) => setIsHouseRepresentative(!!res.data.isRepresentative))
+      .catch(() => setIsHouseRepresentative(false));
+  }, [module, location.pathname]);
+
+  const baseTabs = module === 'tutor' && isTutor ? NAV_CONFIG.tutorTeacher : (NAV_CONFIG[module] || []);
+  const tabs = module === 'domovoy' && !isHouseRepresentative
+    ? baseTabs.filter((tab) => tab.id !== 'house')
+    : baseTabs;
 
   const activeTab = tabs.find((tab) => {
     if (tab.path === location.pathname) return true;

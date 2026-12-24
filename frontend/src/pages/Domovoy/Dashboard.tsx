@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../api/client';
+import { useToast } from '../../hooks/useToast';
 import {
   Droplets, Zap, Flame, Ruler, Bell, BarChart3, Wrench,
-  ClipboardList, Home, CheckCircle2, AlertCircle, Clock, X,
+  ClipboardList, Home, CheckCircle2, AlertCircle, Clock, X, Building2,
 } from 'lucide-react';
 
 interface Apartment {
@@ -64,6 +65,7 @@ export default function Dashboard({
   onAddMeter: () => void;
 }) {
   const navigate = useNavigate();
+  const { success, error: showError } = useToast();
   const [apartments, setApartments] = useState<Apartment[]>([]);
   const [currentAptIndex, setCurrentAptIndex] = useState(0);
   const [meters, setMeters] = useState<Meter[]>([]);
@@ -239,6 +241,14 @@ export default function Dashboard({
             Хочу стать мастером
           </button>
         )}
+        {/* 🆕 24.docx: вход в «Мой дом» (вкладка видна только approved-представителям) */}
+        <button
+          onClick={() => navigate('/domovoy/house')}
+          className="w-full mt-3 py-3 bg-white/5 border border-dashed border-cyan-500/30 text-cyan-300 rounded-xl font-medium hover:bg-cyan-500/10 transition flex items-center justify-center gap-2 text-sm"
+        >
+          <Building2 className="w-4 h-4" />
+          Мой дом — сбор показаний для ТСЖ
+        </button>
       </div>
 
       {/* Панель мастера — видна всем одобренным мастерам, независимо от квартир */}
@@ -622,6 +632,17 @@ export default function Dashboard({
                       <div className="text-sm text-slate-400">
                         Пред.: {meter.lastReadingT1 ?? meter.initialReading}
                       </div>
+                      <button
+                        onClick={() => {
+                          navigator.clipboard.writeText(meter.serialNumber)
+                            .then(() => success(`Скопировано: ${meter.serialNumber}`))
+                            .catch(() => showError('Не удалось скопировать'));
+                        }}
+                        className="text-xs text-neon-cyan hover:underline"
+                        title="Скопировать серийный номер"
+                      >
+                        № {meter.serialNumber} 📋
+                      </button>
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
