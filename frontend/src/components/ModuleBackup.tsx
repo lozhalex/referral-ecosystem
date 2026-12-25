@@ -4,7 +4,7 @@ import { Download, Upload, AlertTriangle, CheckCircle2 } from 'lucide-react';
 
 // Кнопки бэкапа модуля в стиле ExportImport: экспорт — всем админам,
 // импорт — только SUPER_ADMIN, с тем же подтверждением.
-export default function ModuleBackup({ type, label }: { type: 'tutor' | 'projects'; label: string }) {
+export default function ModuleBackup({ type, label }: { type: 'tutor' | 'projects' | 'rentals'; label: string }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');

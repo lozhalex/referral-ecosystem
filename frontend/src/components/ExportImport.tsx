@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { apiClient } from '../api/client';
-import { CheckCircle2, Download, Upload, AlertTriangle, Users, Car, Ticket, Home, GraduationCap, Rocket } from 'lucide-react';
+import { CheckCircle2, Download, Upload, AlertTriangle, Users, Car, Ticket, Home, GraduationCap, Rocket, Key } from 'lucide-react';
 import ModuleBackup from './ModuleBackup';
 
 export default function ExportImport() {
@@ -223,6 +223,18 @@ export default function ExportImport() {
           Экспорт: проекты, награды, взносы, партнёры, новости, лог модерации, сообщения, ачивки. Импорт требует, чтобы пользователи уже были в базе.
         </p>
         <ModuleBackup type="projects" label="Совместных проектов" />
+      </div>
+
+      {/* 🆕 27_4.docx: бэкап модуля «Аренда и коливинг» */}
+      <div className="bg-slate-900 border border-white/10 rounded-xl p-6">
+        <h2 className="text-xl font-bold text-gray-100 mb-4 flex items-center gap-2">
+          <Key className="w-5 h-5 text-teal-400" />
+          🔑 Аренда и коливинг
+        </h2>
+        <p className="text-sm text-gray-400 mb-4">
+          Экспорт: объявления, договоры, отзывы, баны, избранное. Импорт требует, чтобы пользователи уже были в базе.
+        </p>
+        <ModuleBackup type="rentals" label="Аренды" />
       </div>
     </div>
   );
