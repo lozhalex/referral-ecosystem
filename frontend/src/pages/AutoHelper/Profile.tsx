@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../api/client';
 import {
   User, Trophy, Lock, BarChart3, Users, Gift, Puzzle,
-  Home, Car, Wrench, QrCode, GraduationCap, Rocket
+  Home, Car, Wrench, QrCode, GraduationCap, Rocket, Key
 } from 'lucide-react';
 
 interface Achievement {
@@ -223,6 +223,13 @@ export default function Profile() {
           >
             <Rocket className="w-6 h-6 text-cyan-400 mx-auto mb-1" />
             <div className="text-sm text-white font-medium">Совместные проекты</div>
+          </button>
+          <button
+            onClick={() => navigate('/rentals')}
+            className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-neon-cyan/30 transition text-center"
+          >
+            <Key className="w-6 h-6 text-cyan-400 mx-auto mb-1" />
+            <div className="text-sm text-white font-medium">Аренда и Коливинг</div>
           </button>
         </div>
       </div>

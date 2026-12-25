@@ -22,6 +22,8 @@ import adminPendingCountsRouter from './routes/adminPendingCounts';
 import projectImagesRoutes from './routes/projectImages';
 import clubsRoutes from './routes/clubs';
 import adminClubsRoutes from './routes/adminClubs';
+import rentalsRoutes from './routes/rentals';
+import adminRentalsRoutes from './routes/adminRentals';
 import { sendPushToUser } from './utils/pushSender';
 import supportRoutes from './routes/support';
 import rcbRoutes from './routes/rcb';
@@ -131,6 +133,8 @@ app.use('/api/projects', projectImagesRoutes);
 app.use('/api/admin/projects', adminProjectsRoutes);
 app.use('/api/clubs', clubsRoutes);
 app.use('/api/admin/clubs', adminClubsRoutes);
+app.use('/api/rentals', rentalsRoutes);
+app.use('/api/admin/rentals', adminRentalsRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ success: true, message: 'OK', timestamp: new Date().toISOString() });

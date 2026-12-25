@@ -9,7 +9,7 @@ import {
   Wrench, ChevronDown, ChevronRight, Camera, Square,
   Save, Rocket, ClipboardList, Link, AlertCircle,
   CheckCircle2, Home, Car, Building, Ticket, BookOpen,
-  UserPlus, LogOut, HelpCircle, Headset, CreditCard, Crown
+  UserPlus, LogOut, HelpCircle, Headset, CreditCard, Crown, Key
 } from 'lucide-react';
 
 const Profile: React.FC = () => {
@@ -685,6 +685,15 @@ const Profile: React.FC = () => {
         >
           <div className="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center group-hover:bg-amber-500/20 group-hover:border-amber-500/30 transition">
             <Rocket className="w-7 h-7 text-amber-400" />
+          </div>
+        </button>
+        <button
+          onClick={() => navigate('/rentals')}
+          title="Аренда и Коливинг"
+          className="flex flex-col items-center gap-2 group"
+        >
+          <div className="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center group-hover:bg-teal-500/20 group-hover:border-teal-500/30 transition">
+            <Key className="w-7 h-7 text-teal-400" />
           </div>
         </button>
       </div>

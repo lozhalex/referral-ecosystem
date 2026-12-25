@@ -4,7 +4,7 @@ import {
   Car, Building, Ticket, HardHat, Truck, Users,
   Home as HomeIcon, Calendar, Tent, Globe, Construction, Leaf, Heart,
   Smartphone, Gift, Coins, ChevronDown, ChevronUp,
-  BookOpen, Sparkles, Briefcase, Palette, Map, UtensilsCrossed, Star, Rocket
+  BookOpen, Sparkles, Briefcase, Palette, Map, UtensilsCrossed, Star, Rocket, Key
 } from 'lucide-react';
 import Header from '../components/Header';
 import Skeleton from '../components/Skeleton';
@@ -38,7 +38,7 @@ const MODULE_ICONS: Record<string, any> = {
   daylabor: HardHat,
   carpooling: Users,
   gruzchiki: Truck,
-  housing: HomeIcon,
+  housing: Key,
   booking: Calendar,
   glamping: Tent,
   travel: Globe,
@@ -167,7 +167,10 @@ export default function Home() {
   useEffect(() => {
     apiClient.get('/api/roadmap/top-votes')
       .then(res => {
-        if (res.data.success && res.data.topModules?.length) setTopModules(res.data.topModules);
+        // Запущенные модули (например, Аренда) не показываем в голосовании
+        const voting = (res.data.topModules || []).filter((m: { id: string }) =>
+          projects.find(p => p.id === m.id)?.status === 'development');
+        if (res.data.success && voting.length) setTopModules(voting);
         else throw new Error('no data');
       })
       .catch(() => {

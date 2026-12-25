@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  User, Trophy, Lock, BarChart3, Puzzle, Car, Building, Ticket, GraduationCap,
+  User, Trophy, Lock, BarChart3, Puzzle, Car, Building, Ticket, GraduationCap, Key,
 } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { fmtDate } from './types';
@@ -157,6 +157,13 @@ export default function Profile() {
           >
             <GraduationCap className="w-6 h-6 text-amber-400 mx-auto mb-1" />
             <div className="text-sm text-white font-medium">Репетиторы</div>
+          </button>
+          <button
+            onClick={() => navigate('/rentals')}
+            className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-amber-500/30 transition text-center"
+          >
+            <Key className="w-6 h-6 text-amber-400 mx-auto mb-1" />
+            <div className="text-sm text-white font-medium">Аренда и Коливинг</div>
           </button>
         </div>
       </div>

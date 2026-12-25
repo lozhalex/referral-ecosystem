@@ -71,6 +71,16 @@ model User {
   // 🆕 26.docx: членство в клубах
   clubMembers ClubMember[]
 
+  // 🆕 27.docx: аренда жилья и коливинг
+  rentalListings        RentalListing[]
+  rentalLeasesAsTenant  LeaseAgreement[] @relation("LeaseTenant")
+  rentalLeasesAsLandlord LeaseAgreement[] @relation("LeaseLandlord")
+  rentalReviewsWritten  RentalReview[]   @relation("RentalReviewReviewer")
+  rentalReviewsReceived RentalReview[]   @relation("RentalReviewTarget")
+  rentalBans            RentalBan[]
+  rentalFavorites       RentalFavorite[]
+  rentalsSettings       UserRentalsSettings?
+
   // 🆕 Обслуживание жилья
   housingRequests      HousingServiceRequest[]
   housingResponses     HousingServiceResponse[] @relation("HousingResponses")
@@ -578,6 +588,118 @@ model ClubEvent {
   @@index([date])
 }
 
+// 🆕 27.docx: Аренда жилья и коливинг
+model RentalListing {
+  id             Int      @id @default(autoincrement())
+  authorId       Int
+  type           String // "apartment" | "room" | "coliving"
+  purpose        String   @default("rent_out") // "rent_out" (сдать) | "rent_in" (снять) | "coliving"
+  title          String
+  description    String?
+  price          Int // цена в рублях
+  deposit        Int?
+  cityId         Int
+  address        String
+  rooms          Int?
+  totalArea      Float?
+  floor          Int?
+  floorsTotal    Int?
+  amenities      String   @default("[]") // JSON-массив удобств (SQLite не поддерживает String[])
+  photos         String   @default("[]") // JSON-массив URL фото
+  houseRules     String? // правила дома (обязательны для коливинга)
+  status         String   @default("draft") // "draft" | "active" | "paused" | "closed" | "banned"
+  isSmartOnly    Boolean  @default(false)
+  views          Int      @default(0)
+  isEditedByAdmin Boolean @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  author    User             @relation(fields: [authorId], references: [id])
+  city      City             @relation(fields: [cityId], references: [id])
+  leases    LeaseAgreement[]
+  favorites RentalFavorite[]
+
+  @@index([authorId])
+  @@index([status])
+  @@index([cityId])
+}
+
+model LeaseAgreement {
+  id            Int       @id @default(autoincrement())
+  listingId     Int
+  tenantId      Int
+  landlordId    Int
+  startDate     DateTime
+  endDate       DateTime?
+  monthlyRent   Int
+  depositAmount Int?
+  status        String    @default("active") // "active" | "terminated" | "expired"
+  signedAt      DateTime?
+  contractUrl   String?
+  createdAt     DateTime  @default(now())
+
+  listing  RentalListing  @relation(fields: [listingId], references: [id])
+  tenant   User           @relation("LeaseTenant", fields: [tenantId], references: [id])
+  landlord User           @relation("LeaseLandlord", fields: [landlordId], references: [id])
+  reviews  RentalReview[]
+
+  @@index([tenantId])
+  @@index([landlordId])
+  @@index([listingId])
+}
+
+model RentalReview {
+  id         Int      @id @default(autoincrement())
+  leaseId    Int
+  reviewerId Int
+  targetId   Int
+  rating     Int // 1-5
+  comment    String?
+  role       String // "tenant" | "landlord" — роль targetId в сделке
+  createdAt  DateTime @default(now())
+
+  lease    LeaseAgreement @relation(fields: [leaseId], references: [id])
+  reviewer User           @relation("RentalReviewReviewer", fields: [reviewerId], references: [id])
+  target   User           @relation("RentalReviewTarget", fields: [targetId], references: [id])
+
+  @@unique([leaseId, reviewerId])
+  @@index([targetId])
+}
+
+model RentalBan {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique
+  reason    String
+  bannedBy  Int
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model RentalFavorite {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  listingId Int
+  createdAt DateTime @default(now())
+
+  user    User          @relation(fields: [userId], references: [id])
+  listing RentalListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, listingId])
+  @@index([userId])
+}
+
+// 🆕 27_2.docx: настройки модуля аренды (город-дефолт, push; приватность телефона — в User.phoneShareConsent)
+model UserRentalsSettings {
+  id          Int      @id @default(autoincrement())
+  userId      Int      @unique
+  pushEnabled Boolean  @default(true)
+  cityId      Int?
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
 // 🆕 24.docx: Сбор показаний для дома (приватность: связь через серийник счётчика)
 model House {
   id                Int       @id @default(autoincrement())
@@ -713,6 +835,7 @@ model City {
   projects        Project[]
   events          Event[]
   houses          House[]
+  rentalListings  RentalListing[]
 }
 
 model HousingServiceCategory {

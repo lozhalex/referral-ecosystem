@@ -1469,4 +1469,83 @@ router.put('/users/:id/subscription', requireAdmin, protectSelf, async (req: Req
   }
 });
 
+// ============================================================
+// 🆕 27.docx: Бэкап модуля «Аренда жилья и коливинг»
+// ============================================================
+router.get('/export/rentals', requireAdmin, async (_req: Request, res: Response) => {
+  try {
+    const [rentalListings, leaseAgreements, rentalReviews, rentalBans, rentalFavorites] = await Promise.all([
+      prisma.rentalListing.findMany({ orderBy: { id: 'asc' } }),
+      prisma.leaseAgreement.findMany({ orderBy: { id: 'asc' } }),
+      prisma.rentalReview.findMany({ orderBy: { id: 'asc' } }),
+      prisma.rentalBan.findMany({ orderBy: { id: 'asc' } }),
+      prisma.rentalFavorite.findMany({ orderBy: { id: 'asc' } }),
+    ]);
+    res.json({ success: true, rentalListings, leaseAgreements, rentalReviews, rentalBans, rentalFavorites });
+  } catch (err) {
+    console.error('Export rentals error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
+router.post('/import/rentals', requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const { rentalListings, leaseAgreements, rentalReviews, rentalBans, rentalFavorites } = req.body;
+    if (!Array.isArray(rentalListings)) {
+      return res.status(400).json({ success: false, message: 'Неверная структура бэкапа: отсутствует массив rentalListings' });
+    }
+    for (const [name, arr] of Object.entries({ leaseAgreements, rentalReviews, rentalBans, rentalFavorites })) {
+      if (arr !== undefined && !Array.isArray(arr)) {
+        return res.status(400).json({ success: false, message: `Неверная структура бэкапа: ${name} не массив` });
+      }
+    }
+    const counts = { rentalListings: 0, leaseAgreements: 0, rentalReviews: 0, rentalBans: 0, rentalFavorites: 0 };
+    await prisma.$transaction(async (tx) => {
+      for (const l of rentalListings) {
+        const data = {
+          authorId: l.authorId, type: l.type, purpose: l.purpose || 'rent_out', title: l.title,
+          description: l.description ?? null, price: l.price, deposit: l.deposit ?? null,
+          cityId: l.cityId, address: l.address, rooms: l.rooms ?? null, totalArea: l.totalArea ?? null,
+          floor: l.floor ?? null, floorsTotal: l.floorsTotal ?? null,
+          amenities: l.amenities || '[]', photos: l.photos || '[]', houseRules: l.houseRules ?? null,
+          status: l.status || 'draft', isSmartOnly: l.isSmartOnly ?? false,
+          views: l.views || 0, isEditedByAdmin: l.isEditedByAdmin ?? false,
+        };
+        await tx.rentalListing.upsert({ where: { id: l.id }, update: data, create: { id: l.id, ...data, createdAt: l.createdAt ? new Date(l.createdAt) : undefined } });
+        counts.rentalListings++;
+      }
+      for (const a of leaseAgreements || []) {
+        const data = {
+          listingId: a.listingId, tenantId: a.tenantId, landlordId: a.landlordId,
+          startDate: new Date(a.startDate), endDate: a.endDate ? new Date(a.endDate) : null,
+          monthlyRent: a.monthlyRent, depositAmount: a.depositAmount ?? null,
+          status: a.status || 'active', signedAt: a.signedAt ? new Date(a.signedAt) : null,
+          contractUrl: a.contractUrl ?? null,
+        };
+        await tx.leaseAgreement.upsert({ where: { id: a.id }, update: data, create: { id: a.id, ...data, createdAt: a.createdAt ? new Date(a.createdAt) : undefined } });
+        counts.leaseAgreements++;
+      }
+      for (const r of rentalReviews || []) {
+        const data = { leaseId: r.leaseId, reviewerId: r.reviewerId, targetId: r.targetId, rating: r.rating, comment: r.comment ?? null, role: r.role };
+        await tx.rentalReview.upsert({ where: { id: r.id }, update: data, create: { id: r.id, ...data, createdAt: r.createdAt ? new Date(r.createdAt) : undefined } });
+        counts.rentalReviews++;
+      }
+      for (const b of rentalBans || []) {
+        const data = { userId: b.userId, reason: b.reason, bannedBy: b.bannedBy };
+        await tx.rentalBan.upsert({ where: { id: b.id }, update: data, create: { id: b.id, ...data, createdAt: b.createdAt ? new Date(b.createdAt) : undefined } });
+        counts.rentalBans++;
+      }
+      for (const f of rentalFavorites || []) {
+        const data = { userId: f.userId, listingId: f.listingId };
+        await tx.rentalFavorite.upsert({ where: { id: f.id }, update: data, create: { id: f.id, ...data, createdAt: f.createdAt ? new Date(f.createdAt) : undefined } });
+        counts.rentalFavorites++;
+      }
+    });
+    res.json({ success: true, message: `Импорт Аренды: объявлений ${counts.rentalListings}, договоров ${counts.leaseAgreements}, отзывов ${counts.rentalReviews}, банов ${counts.rentalBans}, избранного ${counts.rentalFavorites}` });
+  } catch (err) {
+    console.error('Import rentals error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера. Проверьте, что пользователи и города импортированы.' });
+  }
+});
+
 export default router;

@@ -1,11 +1,12 @@
 import { useNavigate } from 'react-router-dom';
-import { Car, Building, Ticket, Rocket } from 'lucide-react';
+import { Car, Building, Ticket, Rocket, Key } from 'lucide-react';
 
 const MODULES = [
   { icon: Car, title: 'Автомобилист', desc: 'Прогноз ТО и журнал обслуживания', path: '/auto' },
   { icon: Building, title: 'Домовой', desc: 'Счётчики ЖКХ и заявки на ремонт', path: '/domovoy' },
   { icon: Ticket, title: 'Билеты', desc: 'Закрытые события и кэшбек', path: '/tickets' },
   { icon: Rocket, title: 'Совместные проекты', desc: 'Краудфандинг и поиск партнёров', path: '/projects' },
+  { icon: Key, title: 'Аренда и Коливинг', desc: 'Долгосрочная аренда и поиск соседей', path: '/rentals' },
 ];
 
 export default function TryAlso() {

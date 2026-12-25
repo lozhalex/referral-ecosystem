@@ -215,6 +215,32 @@ export async function checkAndUnlockAchievements(
       }
     }
 
+    // === МОДУЛЬ АРЕНДА И КОЛИВИНГ (27_2.docx) ===
+    if (ach.module === 'rentals') {
+      switch (ach.code) {
+        case 'FIRST_LISTING': {
+          const count = await prisma.rentalListing.count({ where: { authorId: userId } });
+          shouldUnlock = count >= 1;
+          break;
+        }
+        case 'FIRST_LEASE': {
+          const count = await prisma.leaseAgreement.count({ where: { OR: [{ landlordId: userId }, { tenantId: userId }] } });
+          shouldUnlock = count >= 1;
+          break;
+        }
+        case 'FIRST_REVIEW': {
+          const count = await prisma.rentalReview.count({ where: { reviewerId: userId } });
+          shouldUnlock = count >= 1;
+          break;
+        }
+        case 'LANDLORD_3': {
+          const count = await prisma.rentalListing.count({ where: { authorId: userId, status: { in: ['active', 'closed'] } } });
+          shouldUnlock = count >= 3;
+          break;
+        }
+      }
+    }
+
     if (shouldUnlock) {
       await prisma.userAchievement.create({
         data: { userId, achievementId: ach.id },
