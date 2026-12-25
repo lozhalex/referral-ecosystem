@@ -9,7 +9,7 @@ import {
   Wrench, ChevronDown, ChevronRight, Camera, Square,
   Save, Rocket, ClipboardList, Link, AlertCircle,
   CheckCircle2, Home, Car, Building, Ticket, BookOpen,
-  UserPlus, LogOut, HelpCircle, Headset, CreditCard, Crown, Key
+  UserPlus, LogOut, HelpCircle, Headset, CreditCard, Crown, Key, QrCode
 } from 'lucide-react';
 
 const Profile: React.FC = () => {
@@ -44,6 +44,7 @@ const Profile: React.FC = () => {
     comment: ''
   });
   const [showShareModal, setShowShareModal] = useState(false);
+  const [shareInitialTab, setShareInitialTab] = useState<'link' | 'qr'>('link');
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const scannerContainerId = 'qr-scanner-container';
 
@@ -346,7 +347,7 @@ const Profile: React.FC = () => {
             </button>
           )}
           <button
-            onClick={() => setShowShareModal(true)}
+            onClick={() => { setShareInitialTab('link'); setShowShareModal(true); }}
             title="Пригласить друга"
             className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/5 border border-white/10 text-white hover:bg-white/10 transition"
           >
@@ -788,7 +789,7 @@ const Profile: React.FC = () => {
       {/* ===== КНОПКИ УПРАВЛЕНИЯ ===== */}
       <div className="space-y-3">
         <button
-          onClick={() => setShowShareModal(true)}
+          onClick={() => { setShareInitialTab('link'); setShowShareModal(true); }}
           className="w-full py-3 bg-white/5 text-slate-300 rounded-xl font-medium hover:bg-white/10 transition border border-white/5 text-sm flex items-center justify-center gap-2"
         >
           <UserPlus className="w-4 h-4" />
@@ -858,13 +859,23 @@ const Profile: React.FC = () => {
               {getReferralLink()}
             </div>
             <div className="space-y-2">
-              <button
-                onClick={handleCopyLink}
-                className={`w-full py-3 rounded-xl font-bold transition flex items-center justify-center gap-2 ${copied ? 'bg-neon-green text-dark-900' : 'btn-neon'}`}
-              >
-                <ClipboardList className="w-4 h-4" />
-                {copied ? 'Скопировано!' : 'Скопировать ссылку'}
-              </button>
+              <div className="flex gap-2">
+                <button
+                  onClick={handleCopyLink}
+                  className={`flex-1 py-3 rounded-xl font-bold transition flex items-center justify-center gap-2 ${copied ? 'bg-neon-green text-dark-900' : 'btn-neon'}`}
+                >
+                  <ClipboardList className="w-4 h-4" />
+                  {copied ? 'Скопировано!' : 'Скопировать ссылку'}
+                </button>
+                {/* 🆕 28.docx: быстрый доступ к QR-коду приглашения */}
+                <button
+                  onClick={() => { setShowInviteModal(false); setCopied(false); setShareInitialTab('qr'); setShowShareModal(true); }}
+                  className="w-12 shrink-0 py-3 rounded-xl bg-white/5 border border-white/10 text-neon-cyan hover:bg-white/10 transition flex items-center justify-center"
+                  title="Показать QR-код ссылки"
+                >
+                  <QrCode className="w-5 h-5" />
+                </button>
+              </div>
               <button onClick={() => { setShowInviteModal(false); setCopied(false); }} className="w-full py-3 text-slate-400 text-sm hover:text-white transition">
                 Закрыть
               </button>
@@ -889,7 +900,7 @@ const Profile: React.FC = () => {
 
       {/* ===== МОДАЛКА SHARE ===== */}
       {showShareModal && (
-        <ShareModal moduleId="profile" userPhone={userPhoneForShare} onClose={() => setShowShareModal(false)} />
+        <ShareModal moduleId="profile" userPhone={userPhoneForShare} initialTab={shareInitialTab} onClose={() => setShowShareModal(false)} />
       )}
     </div>
   );

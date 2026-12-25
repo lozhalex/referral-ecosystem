@@ -1,21 +1,67 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { QRCodeCanvas } from 'qrcode.react';
 import { getShareTexts, getReferralLink } from '../data/shareTexts';
 import { useToast } from '../hooks/useToast';
-import { BarChart3, MessageCircle, Zap, Copy, Send, X } from 'lucide-react';
+import { BarChart3, MessageCircle, Zap, Copy, Send, X, QrCode, Link as LinkIcon, Download, Share2 } from 'lucide-react';
 
 interface ShareModalProps {
   moduleId: string;
   userPhone: string;
   onClose: () => void;
+  initialTab?: 'link' | 'qr'; // 🆕 28.docx: открыть сразу на вкладке QR
 }
 
-export default function ShareModal({ moduleId, userPhone, onClose }: ShareModalProps) {
+export default function ShareModal({ moduleId, userPhone, onClose, initialTab = 'link' }: ShareModalProps) {
   const { success, error: showError } = useToast();
   const moduleTexts = getShareTexts(moduleId);
   const referralLink = getReferralLink(moduleId, userPhone);
   const [selectedTextId, setSelectedTextId] = useState(moduleTexts?.texts[0]?.id || '');
   const [customText, setCustomText] = useState('');
+  const [tab, setTab] = useState<'link' | 'qr'>(initialTab);
+  const qrWrapRef = useRef<HTMLDivElement>(null);
+
+  // 🆕 28.docx: строгий формат ссылки для QR — с плюсом, без пробелов
+  const qrLink = `https://booomerang.ru/register?ref=${userPhone}`;
+
+  const handleDownloadQr = () => {
+    const canvas = qrWrapRef.current?.querySelector('canvas');
+    if (!canvas) { showError('QR-код ещё не готов'); return; }
+    canvas.toBlob((blob) => {
+      if (!blob) { showError('Не удалось создать PNG'); return; }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `boomerang-ref-${userPhone}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      success('QR-код сохранён как PNG');
+    }, 'image/png');
+  };
+
+  const handleShareQr = async () => {
+    if (!navigator.share) {
+      showError('Ваш браузер не поддерживает нативный шеринг, используйте кнопку Скачать');
+      return;
+    }
+    try {
+      const canvas = qrWrapRef.current?.querySelector('canvas');
+      const blob: Blob | null = canvas ? await new Promise((resolve) => canvas.toBlob(resolve, 'image/png')) : null;
+      const file = blob ? new File([blob], `boomerang-ref-${userPhone}.png`, { type: 'image/png' }) : null;
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'Бумеранг — приглашение', text: qrLink });
+      } else {
+        await navigator.share({ title: 'Бумеранг — приглашение', text: `Присоединяйся к Бумерангу: ${qrLink}`, url: qrLink });
+      }
+    } catch (err) {
+      // Отмена пользователем — не ошибка
+      if ((err as DOMException)?.name !== 'AbortError') {
+        showError('Не удалось поделиться. Используйте кнопку «Скачать PNG»');
+      }
+    }
+  };
 
   if (!moduleTexts) {
     return null;
@@ -67,6 +113,59 @@ export default function ShareModal({ moduleId, userPhone, onClose }: ShareModalP
         </div>
 
         <div className="p-4 space-y-4">
+          {/* 🆕 28.docx: переключатель Ссылка / QR-код */}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={() => setTab('link')}
+              className={`py-2.5 rounded-lg text-sm font-medium transition flex items-center justify-center gap-2 border ${tab === 'link' ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40' : 'bg-white/5 text-gray-400 border-white/10 hover:bg-white/10'}`}
+            >
+              <LinkIcon className="w-4 h-4" /> Ссылка
+            </button>
+            <button
+              onClick={() => setTab('qr')}
+              className={`py-2.5 rounded-lg text-sm font-medium transition flex items-center justify-center gap-2 border ${tab === 'qr' ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40' : 'bg-white/5 text-gray-400 border-white/10 hover:bg-white/10'}`}
+            >
+              <QrCode className="w-4 h-4" /> QR-код
+            </button>
+          </div>
+
+          {tab === 'qr' && (
+            <div className="space-y-4">
+              {/* Светлая карточка для контраста с тёмной темой */}
+              <div className="bg-white rounded-xl p-5 flex flex-col items-center gap-3">
+                <div ref={qrWrapRef}>
+                  <QRCodeCanvas
+                    value={qrLink}
+                    size={220}
+                    bgColor="#ffffff"
+                    fgColor="#000000"
+                    level="M"
+                    marginSize={2}
+                  />
+                </div>
+                <div className="text-xs text-gray-600 font-mono break-all text-center">{qrLink}</div>
+              </div>
+              <p className="text-xs text-gray-400 text-center">
+                Наведите камеру телефона на QR-код — откроется страница регистрации с вашей реферальной ссылкой.
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  onClick={handleDownloadQr}
+                  className="py-3 bg-gradient-to-r from-purple-600 to-cyan-600 text-white rounded-lg font-medium hover:shadow-lg hover:shadow-cyan-500/25 transition flex items-center justify-center gap-2"
+                >
+                  <Download className="w-4 h-4" /> Скачать PNG
+                </button>
+                <button
+                  onClick={handleShareQr}
+                  className="py-3 bg-white/10 text-gray-200 border border-white/15 rounded-lg font-medium hover:bg-white/20 transition flex items-center justify-center gap-2"
+                >
+                  <Share2 className="w-4 h-4" /> Поделиться
+                </button>
+              </div>
+            </div>
+          )}
+
+          {tab === 'link' && (<>
           {/* Выбор текста */}
           <div>
             <label className="text-sm font-medium text-gray-300 mb-2 block">
@@ -156,6 +255,7 @@ export default function ShareModal({ moduleId, userPhone, onClose }: ShareModalP
             <div className="text-xs text-gray-400 mb-1">Ваша реферальная ссылка:</div>
             <div className="text-sm text-cyan-400 font-mono break-all">{referralLink}</div>
           </div>
+          </>)}
         </div>
       </div>
     </div>,

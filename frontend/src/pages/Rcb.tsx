@@ -3,10 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import {
   Crown, Users, TrendingUp, Share2, UserPlus, Badge,
   ExternalLink, Clock, Wallet, CheckCircle2, Zap, Copy, Upload, Hourglass,
-  AlertCircle, Link, Info
+  AlertCircle, Link, Info, QrCode
 } from 'lucide-react';
 import Header from '../components/Header';
 import BoomerangEffect from '../components/BoomerangEffect';
+import ShareModal from '../components/ShareModal';
 import { apiClient } from '../api/client';
 import { useToast } from '../hooks/useToast';
 
@@ -35,6 +36,7 @@ export default function Rcb() {
   const [addCodeError, setAddCodeError] = useState('');
   const [addCodeBusy, setAddCodeBusy] = useState(false);
   const [showSmartInstructionModal, setShowSmartInstructionModal] = useState(false);
+  const [showQrShare, setShowQrShare] = useState(false); // 🆕 28.docx: QR реферальной ссылки
 
   const loadState = useCallback(async () => {
     if (!token) return;
@@ -552,9 +554,20 @@ export default function Rcb() {
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
               {user && tariff === 'smart' ? (
-                <div className="w-full sm:w-auto px-10 py-4 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-xl font-bold text-lg flex items-center justify-center gap-2">
-                  <CheckCircle2 className="w-5 h-5" />
-                  СМАРТ активирован
+                <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
+                  <div className="w-full sm:w-auto px-10 py-4 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-xl font-bold text-lg flex items-center justify-center gap-2">
+                    <CheckCircle2 className="w-5 h-5" />
+                    СМАРТ активирован
+                  </div>
+                  {/* 🆕 28.docx: быстрый доступ к QR-коду реферальной ссылки */}
+                  <button
+                    onClick={() => setShowQrShare(true)}
+                    className="w-full sm:w-auto px-6 py-4 bg-white/5 border border-cyan-500/30 text-cyan-300 rounded-xl font-bold text-lg hover:bg-cyan-500/10 transition flex items-center justify-center gap-2"
+                    title="QR-код вашей реферальной ссылки"
+                  >
+                    <QrCode className="w-5 h-5" />
+                    QR-код ссылки
+                  </button>
                 </div>
               ) : (
                 <button
@@ -747,6 +760,11 @@ export default function Rcb() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* 🆕 28.docx: модалка приглашения сразу на вкладке QR */}
+      {showQrShare && user && (
+        <ShareModal moduleId="home" userPhone={user.phone} initialTab="qr" onClose={() => setShowQrShare(false)} />
       )}
     </div>
   );
