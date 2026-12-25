@@ -13,6 +13,23 @@ interface RewardForm {
   deliveryDate: string;
 }
 
+// 🆕 26.docx: изображения проекта с модерацией
+interface ProjectImage {
+  id: number;
+  url: string;
+  type: string;
+  status: string;
+  rejectReason: string | null;
+}
+
+const IMAGE_STATUS: Record<string, { label: string; cls: string }> = {
+  pending: { label: 'На модерации', cls: 'bg-amber-500/20 text-amber-300 border-amber-500/30' },
+  approved: { label: 'Одобрено', cls: 'bg-green-500/20 text-green-300 border-green-500/30' },
+  rejected: { label: 'Отклонено', cls: 'bg-red-500/20 text-red-300 border-red-500/30' },
+};
+
+const MAX_GALLERY = 3;
+
 const emptyReward = (): RewardForm => ({ title: '', description: '', minContribution: '', quantity: '', deliveryDate: '' });
 
 const inputCls = 'w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-white outline-none focus:border-amber-500 transition text-sm';
@@ -34,6 +51,9 @@ export default function CreateProject({ onBack, editId }: { onBack: () => void; 
   const [rewards, setRewards] = useState<RewardForm[]>([]);
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreview, setCoverPreview] = useState('');
+  const [galleryFiles, setGalleryFiles] = useState<File[]>([]);
+  const [existingImages, setExistingImages] = useState<ProjectImage[]>([]);
+  const [dragOver, setDragOver] = useState<'cover' | 'gallery' | null>(null);
   const [submitAfterSave, setSubmitAfterSave] = useState(false);
   const [isSmart, setIsSmart] = useState(false);
   const [projectsBlocked, setProjectsBlocked] = useState(false);
@@ -80,15 +100,72 @@ export default function CreateProject({ onBack, editId }: { onBack: () => void; 
           quantity: r.quantity != null ? String(r.quantity) : '',
           deliveryDate: r.deliveryDate ? String(r.deliveryDate).slice(0, 10) : '',
         })));
+        apiClient.get(`/api/projects/${editId}/images`)
+          .then((imgRes) => { if (imgRes.data.success) setExistingImages(imgRes.data.images || []); })
+          .catch(() => {});
       }).catch(() => setError('Не удалось загрузить проект')).finally(() => setLoading(false));
     }
   }, [editId, isEdit]);
 
-  const onCoverChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const acceptImage = (file: File): boolean => {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setError('Только JPG, PNG или WebP');
+      return false;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Файл больше 5 МБ');
+      return false;
+    }
+    return true;
+  };
+
+  const setCover = (file: File) => {
+    if (!acceptImage(file)) return;
     setCoverFile(file);
     setCoverPreview(URL.createObjectURL(file));
+  };
+
+  const addGalleryFiles = (files: File[]) => {
+    const valid = files.filter(acceptImage);
+    setGalleryFiles((prev) => {
+      const room = MAX_GALLERY - prev.length - existingImages.filter((i) => i.type === 'gallery' && i.status !== 'rejected').length;
+      if (valid.length > room) setError(`Лимит: не более ${MAX_GALLERY} фото в галерее`);
+      return [...prev, ...valid.slice(0, Math.max(0, room))];
+    });
+  };
+
+  const onCoverChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) setCover(file);
+    e.target.value = '';
+  };
+
+  const onGalleryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    addGalleryFiles(Array.from(e.target.files || []));
+    e.target.value = '';
+  };
+
+  const onDrop = (zone: 'cover' | 'gallery') => (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragOver(null);
+    const files = Array.from(e.dataTransfer.files);
+    if (zone === 'cover') {
+      if (files[0]) setCover(files[0]);
+    } else {
+      addGalleryFiles(files);
+    }
+  };
+
+  const deleteExistingImage = async (imageId: number) => {
+    if (editId == null) return;
+    try {
+      await apiClient.delete(`/api/projects/${editId}/images/${imageId}`);
+      setExistingImages((prev) => prev.filter((i) => i.id !== imageId));
+      toast.success('Изображение удалено');
+    } catch (err) {
+      const e = err as { response?: { data?: { message?: string } } };
+      setError(e.response?.data?.message || 'Ошибка удаления изображения');
+    }
   };
 
   const updateReward = (idx: number, patch: Partial<RewardForm>) => {
@@ -138,13 +215,29 @@ export default function CreateProject({ onBack, editId }: { onBack: () => void; 
         projectId = res.data.project.id;
         toast.success('Проект отправлен на модерацию. После проверки он станет доступен другим пользователям.');
       }
-      if (coverFile && projectId != null) {
-        const fd = new FormData();
-        fd.append('cover', coverFile);
-        const up = await apiClient.post(`/api/projects/${projectId}/cover`, fd, {
-          headers: { 'Content-Type': 'multipart/form-data' },
-        });
-        if (!up.data.success) { setError(up.data.message || 'Ошибка загрузки обложки'); return; }
+      // 🆕 26.docx: загрузка обложки и галереи через модерацию (автор → pending)
+      if (projectId != null) {
+        const uploads: { file: File; type: 'cover' | 'gallery' }[] = [
+          ...(coverFile ? [{ file: coverFile, type: 'cover' as const }] : []),
+          ...galleryFiles.map((file) => ({ file, type: 'gallery' as const })),
+        ];
+        let uploaded = 0;
+        for (const u of uploads) {
+          const fd = new FormData();
+          fd.append('file', u.file);
+          fd.append('type', u.type);
+          try {
+            const up = await apiClient.post(`/api/projects/${projectId}/images`, fd, {
+              headers: { 'Content-Type': 'multipart/form-data' },
+            });
+            if (up.data.success) uploaded++;
+          } catch (err) {
+            const e = err as { response?: { data?: { message?: string } } };
+            setError(e.response?.data?.message || 'Ошибка загрузки изображения');
+            break;
+          }
+        }
+        if (uploaded > 0) toast.success(`Изображения загружены (${uploaded}): отправлены на модерацию`);
       }
       navigate(`/projects/${projectId}`);
     } catch (err) {
@@ -285,20 +378,111 @@ export default function CreateProject({ onBack, editId }: { onBack: () => void; 
         </label>
       </div>
 
-      {/* Обложка */}
+      {/* 🆕 26.docx: обложка + галерея с drag&drop и модерацией */}
       <div>
-        <label className={labelCls}>Обложка</label>
+        <label className={labelCls}>Обложка (1 шт.)</label>
         <label className="block cursor-pointer">
-          <div className="relative h-40 rounded-xl border border-dashed border-white/15 bg-white/5 overflow-hidden flex items-center justify-center hover:border-amber-500/40 transition">
+          <div
+            onDragOver={(e) => { e.preventDefault(); setDragOver('cover'); }}
+            onDragLeave={() => setDragOver(null)}
+            onDrop={onDrop('cover')}
+            className={`relative h-40 rounded-xl border border-dashed bg-white/5 overflow-hidden flex items-center justify-center transition ${dragOver === 'cover' ? 'border-amber-400 bg-amber-500/10' : 'border-white/15 hover:border-amber-500/40'}`}
+          >
             {coverPreview ? (
               <img src={coverPreview} alt="Обложка" className="w-full h-full object-cover" />
             ) : (
-              <span className="text-sm text-slate-500 flex items-center gap-2"><ImagePlus className="w-5 h-5" /> Загрузить фото (JPG, PNG, WebP)</span>
+              <span className="text-sm text-slate-500 flex items-center gap-2"><ImagePlus className="w-5 h-5" /> Перетащите фото или нажмите (JPG, PNG, WebP, до 5 МБ)</span>
+            )}
+            {coverFile && (
+              <span className="absolute bottom-2 left-2 text-[10px] px-2 py-0.5 rounded-full border bg-amber-500/20 text-amber-300 border-amber-500/30">Будет отправлена на модерацию</span>
             )}
           </div>
           <input type="file" accept="image/jpeg,image/png,image/webp" onChange={onCoverChange} className="hidden" />
         </label>
       </div>
+
+      <div>
+        <label className={labelCls}>Галерея (до {MAX_GALLERY} фото)</label>
+        <label className="block cursor-pointer">
+          <div
+            onDragOver={(e) => { e.preventDefault(); setDragOver('gallery'); }}
+            onDragLeave={() => setDragOver(null)}
+            onDrop={onDrop('gallery')}
+            className={`rounded-xl border border-dashed bg-white/5 p-3 transition ${dragOver === 'gallery' ? 'border-amber-400 bg-amber-500/10' : 'border-white/15 hover:border-amber-500/40'}`}
+          >
+            <div className="grid grid-cols-3 gap-2">
+              {galleryFiles.map((file, idx) => (
+                <div key={idx} className="relative h-24 rounded-lg overflow-hidden border border-white/10">
+                  <img src={URL.createObjectURL(file)} alt={`Фото ${idx + 1}`} className="w-full h-full object-cover" />
+                  <button
+                    type="button"
+                    onClick={(e) => { e.preventDefault(); setGalleryFiles((prev) => prev.filter((_, i) => i !== idx)); }}
+                    className="absolute top-1 right-1 w-6 h-6 flex items-center justify-center rounded-full bg-black/60 text-white hover:bg-red-600 transition"
+                    aria-label="Убрать фото"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </div>
+              ))}
+              {galleryFiles.length + existingImages.filter((i) => i.type === 'gallery' && i.status !== 'rejected').length < MAX_GALLERY && (
+                <div className="h-24 rounded-lg border border-dashed border-white/15 flex items-center justify-center text-slate-500">
+                  <ImagePlus className="w-5 h-5" />
+                </div>
+              )}
+            </div>
+            <p className="text-xs text-slate-500 mt-2">Перетащите фото или нажмите для выбора. Изображения проходят модерацию.</p>
+          </div>
+          <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={onGalleryChange} className="hidden" />
+        </label>
+      </div>
+
+      {/* Загруженные ранее изображения (режим редактирования) */}
+      {isEdit && existingImages.length > 0 && (
+        <div>
+          <label className={labelCls}>Загруженные изображения</label>
+          <div className="space-y-2">
+            {existingImages.map((img) => {
+              const st = IMAGE_STATUS[img.status] || IMAGE_STATUS.pending;
+              return (
+                <div key={img.id} className="flex items-center gap-3 bg-white/5 border border-white/10 rounded-lg p-2">
+                  {img.status !== 'rejected' ? (
+                    <img src={img.url} alt="" className="w-16 h-12 object-cover rounded" />
+                  ) : (
+                    <div className="w-16 h-12 rounded bg-white/5 flex items-center justify-center text-slate-600"><ImagePlus className="w-4 h-4" /></div>
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs text-slate-400">{img.type === 'cover' ? 'Обложка' : 'Галерея'}</div>
+                    <span className={`inline-block text-[10px] px-2 py-0.5 rounded-full border mt-0.5 ${st.cls}`}>{st.label}</span>
+                    {img.status === 'rejected' && img.rejectReason && (
+                      <div className="text-xs text-red-400 mt-0.5">Причина: {img.rejectReason}</div>
+                    )}
+                  </div>
+                  {img.status === 'rejected' && (
+                    <label className="text-xs text-amber-400 hover:text-amber-300 cursor-pointer shrink-0 underline underline-offset-2">
+                      Загрузить новую
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          if (img.type === 'cover') setCover(file);
+                          else addGalleryFiles([file]);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                  )}
+                  <button type="button" onClick={() => deleteExistingImage(img.id)} className="text-slate-500 hover:text-red-400 transition shrink-0" aria-label="Удалить изображение">
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Награды */}
       <div>

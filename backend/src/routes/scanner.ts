@@ -23,7 +23,12 @@ router.post('/scan', authenticateToken, requireController, async (req: Request, 
 
     if (!ticket) return res.status(404).json({ success: false, message: 'Билет не найден' });
 
-    const targetEventId = eventId ? Number(eventId) : ticket.eventId;
+    // 🆕 26.docx: билеты на события клубов сканер мероприятий не обслуживает
+    if (!ticket.event) {
+      return res.status(400).json({ success: false, message: 'Это билет на событие клуба — сканер мероприятий его не обслуживает' });
+    }
+
+    const targetEventId = eventId ? Number(eventId) : ticket.event.id;
 
     if (eventId && ticket.eventId !== targetEventId) {
       return res.status(400).json({ success: false, message: 'Этот билет недействителен для данного мероприятия' });
@@ -53,8 +58,9 @@ router.post('/scan', authenticateToken, requireController, async (req: Request, 
       return res.status(403).json({ success: false, message: 'У вас нет доступа к сканированию на этом мероприятии' });
     }
 
-    const cashbackAmount = ticket.event.cashbackAmount;
-    const referrerBonus = ticket.event.referrerBonus;
+    const ticketEvent = ticket.event;
+    const cashbackAmount = ticketEvent.cashbackAmount;
+    const referrerBonus = ticketEvent.referrerBonus;
 
     await prisma.$transaction(async (tx) => {
       await tx.ticket.update({
@@ -70,7 +76,7 @@ router.post('/scan', authenticateToken, requireController, async (req: Request, 
 
       await tx.wallet.update({ where: { id: participantWalletId }, data: { balance: { increment: cashbackAmount } } });
       await tx.transaction.create({
-        data: { walletId: participantWalletId, amount: cashbackAmount, type: 'CASHBACK_TICKET', description: `Кэшбек за посещение: ${ticket.event.title}`, referenceId: `ticket_${ticket.id}` }
+        data: { walletId: participantWalletId, amount: cashbackAmount, type: 'CASHBACK_TICKET', description: `Кэшбек за посещение: ${ticketEvent.title}`, referenceId: `ticket_${ticket.id}` }
       });
     });
 

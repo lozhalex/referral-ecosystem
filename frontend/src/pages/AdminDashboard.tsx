@@ -558,6 +558,12 @@ export default function AdminDashboard() {
                <span className="text-2xl">🎟️</span>
                <span>Мероприятия</span>
              </button>
+
+             {/* 🆕 26.docx: Клубы */}
+             <button onClick={() => navigate('/admin/clubs')} className="flex flex-col items-center justify-center gap-2 p-4 bg-fuchsia-700 text-white rounded-xl shadow-md hover:bg-fuchsia-600 transition font-bold text-base">
+               <span className="text-2xl">👥</span>
+               <span>Клубы</span>
+             </button>
              
              {/* Домовой + БЕЙДЖ */}
              <button onClick={() => navigate('/admin/domovoy')} className="relative flex flex-col items-center justify-center gap-2 p-4 bg-orange-600 text-white rounded-xl shadow-md hover:bg-orange-700 transition font-bold text-base">

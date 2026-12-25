@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Home, BarChart3, ScrollText, User, Car, BookOpen, Ticket, Theater, GraduationCap, Compass, Briefcase, Building2 } from 'lucide-react';
+import { Home, BarChart3, ScrollText, User, Users, Car, BookOpen, Ticket, Theater, GraduationCap, Compass, Briefcase, Building2 } from 'lucide-react';
 import { apiClient } from '../../api/client';
 
 interface BottomNavProps {
@@ -31,6 +31,7 @@ const NAV_CONFIG: Record<string, Tab[]> = {
   tickets: [
     { id: 'home', icon: Home, label: 'Главная', path: '/tickets' },
     { id: 'events', icon: Theater, label: 'Мероприятия', path: '/tickets/events' },
+    { id: 'clubs', icon: Users, label: 'Клубы', path: '/tickets/clubs' },
     { id: 'my', icon: Ticket, label: 'Мои билеты', path: '/tickets/my' },
     { id: 'profile', icon: User, label: 'Профиль', path: '/tickets/profile' },
   ],

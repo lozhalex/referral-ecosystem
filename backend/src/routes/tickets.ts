@@ -111,7 +111,11 @@ router.get('/my', authenticateToken, async (req: Request, res: Response) => {
     const userId = (req as any).user!.userId;
     const tickets = await prisma.ticket.findMany({
       where: { userId },
-      include: { event: { select: { id: true, title: true, eventDate: true, location: true, price: true } } },
+      include: {
+        event: { select: { id: true, title: true, eventDate: true, location: true, price: true } },
+        // 🆕 26.docx: билеты на события клубов
+        clubEvent: { select: { id: true, title: true, date: true, location: true, ticketPrice: true, club: { select: { id: true, name: true } } } },
+      },
       orderBy: { createdAt: 'desc' }
     });
     const wallet = await prisma.wallet.findUnique({ where: { userId } });
@@ -120,14 +124,22 @@ router.get('/my', authenticateToken, async (req: Request, res: Response) => {
       // Сколько бонусов реально потрачено на этот билет (для возврата при отмене)
       let refundBonuses = 0;
       if (wallet) {
+        const referenceId = t.clubEventId != null ? `club_ticket_req_${t.clubEventId}` : `ticket_req_${t.eventId}`;
         const purchase = await prisma.transaction.findFirst({
-          where: { walletId: wallet.id, type: 'TICKET_PURCHASE', referenceId: `ticket_req_${t.eventId}` },
+          where: { walletId: wallet.id, type: 'TICKET_PURCHASE', referenceId },
         });
         refundBonuses = purchase?.paidWithBonuses ?? 0;
       }
+      // Клубный билет отдаётся в той же форме event, чтобы интерфейс «Мои билеты» работал без изменений
+      const eventInfo = t.event ?? (t.clubEvent ? {
+        id: t.clubEvent.id, title: t.clubEvent.title, eventDate: t.clubEvent.date,
+        location: t.clubEvent.location, price: t.clubEvent.ticketPrice,
+      } : null);
       return {
         ...t,
-        isExpired: t.status === 'ACTIVE' && new Date(t.event.eventDate) < now,
+        event: eventInfo,
+        clubName: t.clubEvent?.club.name ?? null,
+        isExpired: t.status === 'ACTIVE' && !!eventInfo && new Date(eventInfo.eventDate) < now,
         refundBonuses,
       };
     }));
@@ -145,7 +157,7 @@ router.post('/:id/cancel', authenticateToken, async (req: Request, res: Response
     const ticketId = Number(req.params.id);
     const ticket = await prisma.ticket.findUnique({
       where: { id: ticketId },
-      include: { event: true },
+      include: { event: true, clubEvent: true },
     });
     if (!ticket) return res.status(404).json({ success: false, message: 'Билет не найден' });
     if (ticket.userId !== userId) {
@@ -157,7 +169,10 @@ router.post('/:id/cancel', authenticateToken, async (req: Request, res: Response
     if (ticket.scannedAt !== null || ticket.status === 'USED') {
       return res.status(400).json({ success: false, message: 'Билет уже использован — отмена невозможна' });
     }
-    if (new Date(ticket.event.eventDate) <= new Date()) {
+    // 🆕 26.docx: билет может быть на событие клуба
+    const eventDate = ticket.event?.eventDate ?? ticket.clubEvent?.date;
+    const eventTitle = ticket.event?.title ?? ticket.clubEvent?.title ?? '';
+    if (!eventDate || new Date(eventDate) <= new Date()) {
       return res.status(400).json({ success: false, message: 'Мероприятие уже началось — отмена невозможна' });
     }
 
@@ -166,8 +181,9 @@ router.post('/:id/cancel', authenticateToken, async (req: Request, res: Response
     await prisma.$transaction(async (tx) => {
       const wallet = await tx.wallet.findUnique({ where: { userId } });
       if (wallet) {
+        const referenceId = ticket.clubEventId != null ? `club_ticket_req_${ticket.clubEventId}` : `ticket_req_${ticket.eventId}`;
         const purchase = await tx.transaction.findFirst({
-          where: { walletId: wallet.id, type: 'TICKET_PURCHASE', referenceId: `ticket_req_${ticket.eventId}` },
+          where: { walletId: wallet.id, type: 'TICKET_PURCHASE', referenceId },
         });
         refunded = purchase?.paidWithBonuses ?? 0;
         if (refunded > 0) {
@@ -175,7 +191,7 @@ router.post('/:id/cancel', authenticateToken, async (req: Request, res: Response
           await tx.transaction.create({
             data: {
               walletId: wallet.id, amount: refunded, type: 'TICKET_REFUND',
-              description: `Возврат бонусов за отмену билета: ${ticket.event.title}`,
+              description: `Возврат бонусов за отмену билета: ${eventTitle}`,
               referenceId: `ticket_cancel_${ticket.id}`,
             },
           });
@@ -184,8 +200,8 @@ router.post('/:id/cancel', authenticateToken, async (req: Request, res: Response
       await tx.ticket.update({ where: { id: ticket.id }, data: { status: 'CANCELLED' } });
     });
 
-    if (ticket.event.organizerId) {
-      await sendPushToUser(ticket.event.organizerId, 'Билеты', `Пользователь отменил билет на ${ticket.event.title}`);
+    if (ticket.event?.organizerId) {
+      await sendPushToUser(ticket.event.organizerId, 'Билеты', `Пользователь отменил билет на ${eventTitle}`);
     }
 
     res.json({ success: true, message: 'Билет отменён, бонусы возвращены', refundedBonuses: refunded });

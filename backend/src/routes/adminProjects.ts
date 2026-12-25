@@ -199,6 +199,71 @@ router.post('/:id/cancel', async (req: Request, res: Response) => {
   }
 });
 
+// 🆕 26.docx: PUT /:id — админ редактирует любые поля проекта (без повторной модерации),
+// автор получает уведомление в ТП, действие логируется
+router.put('/:id', async (req: Request, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    const project = await prisma.project.findUnique({ where: { id } });
+    if (!project) return res.status(404).json({ success: false, message: 'Проект не найден' });
+
+    const { title, description, category, goalAmount, deadline, flexibleGoal, isFree, cityId } = req.body;
+    const data: any = {};
+    if (title !== undefined) {
+      const t = String(title).trim();
+      if (t.length < 3 || t.length > 120) return res.status(400).json({ success: false, message: 'Название: от 3 до 120 символов' });
+      data.title = t;
+    }
+    if (description !== undefined) {
+      const d = String(description).trim();
+      if (d.length < 20) return res.status(400).json({ success: false, message: 'Описание: минимум 20 символов' });
+      data.description = d;
+    }
+    if (category !== undefined) {
+      if (!['business', 'creativity', 'sport', 'prototype', 'other'].includes(category)) {
+        return res.status(400).json({ success: false, message: 'Недопустимая категория' });
+      }
+      data.category = category;
+    }
+    if (goalAmount !== undefined) {
+      const g = Number(goalAmount);
+      if (!Number.isInteger(g) || g <= 0) return res.status(400).json({ success: false, message: 'Цель должна быть целым числом больше 0' });
+      data.goalAmount = g;
+    }
+    if (deadline !== undefined) {
+      const dl = new Date(deadline);
+      if (Number.isNaN(dl.getTime())) return res.status(400).json({ success: false, message: 'Некорректный дедлайн' });
+      data.deadline = dl;
+    }
+    if (flexibleGoal !== undefined) data.flexibleGoal = !!flexibleGoal;
+    if (isFree !== undefined) data.isFree = !!isFree;
+    if (cityId !== undefined) {
+      if (cityId == null || cityId === '') {
+        data.cityId = null;
+      } else {
+        const city = await prisma.city.findUnique({ where: { id: Number(cityId) } });
+        if (!city) return res.status(400).json({ success: false, message: 'Город не найден' });
+        data.cityId = city.id;
+      }
+    }
+    if (Object.keys(data).length === 0) {
+      return res.status(400).json({ success: false, message: 'Нет полей для изменения' });
+    }
+
+    const updated = await prisma.project.update({ where: { id }, data });
+    await log(id, 'admin_edited', (req as any).user.userId, `Изменены поля: ${Object.keys(data).join(', ')}`);
+    const text = `Администратор внес изменения в ваш проект «${project.title}». Проверьте обновления`;
+    await prisma.supportTicket.create({
+      data: { userId: project.authorId, subject: 'other', message: text, adminReply: text, status: 'answered' },
+    });
+    await pushProjects(project.authorId, 'Совместные проекты', text);
+    res.json({ success: true, project: updated, message: 'Проект обновлён, автор уведомлён' });
+  } catch (err) {
+    console.error('Admin edit project error:', err);
+    res.status(500).json({ success: false, message: 'Ошибка сервера' });
+  }
+});
+
 // POST /users/:userId/projects-block — блокировка пользователя в модуле
 router.post('/users/:userId/projects-block', async (req: Request, res: Response) => {
   try {

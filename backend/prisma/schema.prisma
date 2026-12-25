@@ -68,6 +68,9 @@ model User {
   // 🆕 24.docx: представительство дома
   houseRepresentatives HouseRepresentative[]
 
+  // 🆕 26.docx: членство в клубах
+  clubMembers ClubMember[]
+
   // 🆕 Обслуживание жилья
   housingRequests      HousingServiceRequest[]
   housingResponses     HousingServiceResponse[] @relation("HousingResponses")
@@ -173,21 +176,25 @@ model Event {
 model Ticket {
   id          Int       @id @default(autoincrement())
   userId      Int
-  eventId     Int
+  eventId     Int? // 🆕 26.docx: nullable — билет может быть на событие клуба
+  clubEventId Int? // 🆕 26.docx: билет на событие клуба
   qrCode      String    @unique
   status      String    @default("ACTIVE")
   scannedAt   DateTime?
   scannedById Int?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
-  
+
   user        User      @relation("TicketOwner", fields: [userId], references: [id])
-  event       Event     @relation(fields: [eventId], references: [id])
+  event       Event?    @relation(fields: [eventId], references: [id])
+  clubEvent   ClubEvent? @relation(fields: [clubEventId], references: [id])
   scannedBy   User?     @relation("ScannerUser", fields: [scannedById], references: [id])
-  
+
   @@unique([userId, eventId])
+  @@unique([userId, clubEventId])
   @@index([qrCode])
   @@index([eventId, status])
+  @@index([clubEventId])
 }
 
 model EventController {
@@ -520,6 +527,55 @@ model MeterChangeRequest {
   createdAt        DateTime @default(now())
 
   @@index([status])
+}
+
+// 🆕 26.docx: Клубы в модуле «Билеты»
+model Club {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+  coverImage  String? // путь к обложке клуба
+  inviteCode  String?  @unique // код для вступления по приглашению
+  status      String   @default("active") // "active" | "banned"
+  createdBy   Int // ID админа, создавшего клуб
+  createdAt   DateTime @default(now())
+
+  members ClubMember[]
+  events  ClubEvent[]
+
+  @@index([status])
+}
+
+model ClubMember {
+  id       Int      @id @default(autoincrement())
+  clubId   Int
+  userId   Int
+  role     String   @default("member") // "member" | "admin" (управляющий)
+  joinedAt DateTime @default(now())
+
+  club Club @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([clubId, userId])
+  @@index([userId])
+}
+
+model ClubEvent {
+  id          Int      @id @default(autoincrement())
+  clubId      Int
+  title       String
+  description String?
+  date        DateTime
+  location    String?
+  ticketPrice Int      @default(0) // 0 = бесплатно
+  visibility  String   @default("club_only") // "club_only" | "public_teaser" (пока только club_only)
+  createdAt   DateTime @default(now())
+
+  club    Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  tickets Ticket[]
+
+  @@index([clubId])
+  @@index([date])
 }
 
 // 🆕 24.docx: Сбор показаний для дома (приватность: связь через серийник счётчика)
@@ -962,6 +1018,9 @@ model Project {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
+  // 🆕 26.docx: флаг для быстрого поиска проектов с непроверенными картинками
+  hasPendingImages Boolean @default(false)
+
   author   User            @relation("ProjectAuthor", fields: [authorId], references: [id])
   city     City?           @relation(fields: [cityId], references: [id])
   rewards  ProjectReward[]
@@ -970,10 +1029,29 @@ model Project {
   updates  ProjectUpdate[]
   moderationLogs ProjectModerationLog[]
   messages       ProjectMessage[]
+  images         ProjectImage[]
 
   @@index([authorId])
   @@index([status, category])
   @@index([deadline])
+}
+
+// 🆕 26.docx: изображения проектов с модерацией
+model ProjectImage {
+  id           Int      @id @default(autoincrement())
+  projectId    Int
+  url          String // путь к файлу, например /uploads/projects/proj-123-cover.jpg
+  type         String   @default("cover") // "cover" | "gallery"
+  sortOrder    Int      @default(0)
+  status       String   @default("approved") // "pending" | "approved" | "rejected"
+  rejectReason String?
+  uploadedBy   Int? // загрузивший пользователь (для лимита 2 загрузки в сутки)
+  createdAt    DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@index([status])
 }
 
 model ProjectModerationLog {

@@ -20,6 +20,7 @@ import Tutor from './pages/tutor';
 import AdminTutor from './pages/AdminTutor';
 import Projects from './pages/Projects';
 import AdminProjects from './pages/AdminProjects';
+import AdminClubs from './pages/AdminClubs';
 import Tickets from './pages/Tickets';
 import SmartBenefits from './pages/SmartBenefits';
 import Faq from './pages/Faq';
@@ -147,6 +148,7 @@ function App() {
           <Route path="/admin/housing" element={<AdminHousing />} />
           <Route path="/admin/tutor" element={<AdminTutor />} />
           <Route path="/admin/projects" element={<AdminProjects />} />
+          <Route path="/admin/clubs" element={<AdminClubs />} />
           <Route path="/scanner" element={<Scanner />} />
           <Route path="/auto/scanner" element={<AutoScanner />} />
         </Route>

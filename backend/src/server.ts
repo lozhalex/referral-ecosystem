@@ -19,6 +19,9 @@ import adminDomovoyRoutes from './routes/adminDomovoy';
 import housesRoutes from './routes/houses';
 import adminHousesRoutes from './routes/adminHouses';
 import adminPendingCountsRouter from './routes/adminPendingCounts';
+import projectImagesRoutes from './routes/projectImages';
+import clubsRoutes from './routes/clubs';
+import adminClubsRoutes from './routes/adminClubs';
 import { sendPushToUser } from './utils/pushSender';
 import supportRoutes from './routes/support';
 import rcbRoutes from './routes/rcb';
@@ -124,7 +127,10 @@ app.use('/api/tutor', tutorRoutes);
 app.use('/api/tutor', tutorMessagesRoutes);
 app.use('/api/admin/tutor', adminTutorRouter);
 app.use('/api/projects', projectsRoutes);
+app.use('/api/projects', projectImagesRoutes);
 app.use('/api/admin/projects', adminProjectsRoutes);
+app.use('/api/clubs', clubsRoutes);
+app.use('/api/admin/clubs', adminClubsRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ success: true, message: 'OK', timestamp: new Date().toISOString() });

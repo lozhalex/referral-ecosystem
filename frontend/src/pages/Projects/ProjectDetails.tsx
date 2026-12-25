@@ -46,6 +46,20 @@ export default function ProjectDetails({ projectId, onBack }: { projectId: numbe
   const [messageOpen, setMessageOpen] = useState(false);
   const [messageText, setMessageText] = useState('');
 
+  // 🆕 26.docx: галерея проекта (только одобренные изображения)
+  const [gallery, setGallery] = useState<{ id: number; url: string }[]>([]);
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    apiClient.get(`/api/projects/${projectId}/images`)
+      .then((res) => {
+        if (res.data.success) {
+          setGallery((res.data.images || []).filter((i: { type: string; status: string }) => i.type === 'gallery' && i.status === 'approved'));
+        }
+      })
+      .catch(() => {});
+  }, [projectId]);
+
   const load = useCallback(async () => {
     try {
       const res = await apiClient.get(`/api/projects/${projectId}`);
@@ -433,6 +447,28 @@ export default function ProjectDetails({ projectId, onBack }: { projectId: numbe
         <h3 className="text-sm font-bold text-white mb-2">О проекте</h3>
         <p className="text-sm text-slate-300 leading-relaxed whitespace-pre-wrap">{project.description}</p>
       </div>
+
+      {/* 🆕 26.docx: галерея под описанием (только approved) */}
+      {gallery.length > 0 && (
+        <div className="glass rounded-xl p-5 border border-white/5">
+          <h3 className="text-sm font-bold text-white mb-3">Галерея</h3>
+          <div className="grid grid-cols-3 gap-2">
+            {gallery.map((img) => (
+              <button key={img.id} onClick={() => setLightboxUrl(img.url)} className="relative h-24 sm:h-32 rounded-lg overflow-hidden border border-white/10 hover:border-amber-500/40 transition">
+                <img src={img.url} alt="Фото проекта" className="w-full h-full object-cover" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Лайтбокс галереи */}
+      {lightboxUrl && (
+        <div className="fixed inset-0 z-[100] bg-black/90 flex items-center justify-center p-4" onClick={() => setLightboxUrl(null)}>
+          <img src={lightboxUrl} alt="Фото проекта" className="max-w-full max-h-full object-contain rounded-lg" />
+          <button className="absolute top-4 right-4 text-white/70 hover:text-white text-2xl" aria-label="Закрыть">✕</button>
+        </div>
+      )}
 
       {/* Награды */}
       {project.rewards.length > 0 && (
