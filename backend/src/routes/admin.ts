@@ -858,7 +858,21 @@ router.get('/export/events', requireAdmin, async (req: Request, res: Response) =
       },
       orderBy: { eventDate: 'desc' }
     });
-    res.json({ success: true, events });
+    // 🆕 26.docx (бэкап): клубы и клубные билеты (у них eventId=null, в events.tickets не попадают)
+    const [clubs, clubMembers, clubEvents, clubTickets] = await Promise.all([
+      prisma.club.findMany({ orderBy: { id: 'asc' } }),
+      prisma.clubMember.findMany({ orderBy: { id: 'asc' } }),
+      prisma.clubEvent.findMany({ orderBy: { id: 'asc' } }),
+      prisma.ticket.findMany({
+        where: { clubEventId: { not: null } },
+        include: {
+          user: { select: { id: true, phone: true } },
+          scannedBy: { select: { id: true, phone: true } }
+        },
+        orderBy: { id: 'asc' },
+      }),
+    ]);
+    res.json({ success: true, events, clubs, clubMembers, clubEvents, clubTickets });
   } catch (err) {
     console.error('Export events error:', err);
     res.status(500).json({ success: false, message: 'Ошибка сервера' });
@@ -867,17 +881,24 @@ router.get('/export/events', requireAdmin, async (req: Request, res: Response) =
 
 router.get('/export/domovoy', requireAdmin, async (req: Request, res: Response) => {
   try {
-    const [apartments, meters, readings, userAchievements] = await Promise.all([
+    const [apartments, meters, readings, userAchievements, houses, houseRepresentatives, houseApartmentLinks] = await Promise.all([
       prisma.apartment.findMany({ orderBy: { id: 'asc' } }),
       prisma.meter.findMany({ orderBy: { id: 'asc' } }),
       prisma.meterReading.findMany({ orderBy: { id: 'asc' } }),
       prisma.userAchievement.findMany({ where: { achievement: { module: 'zhkh' } }, include: { achievement: true } }),
+      // 🆕 26.docx (бэкап): сбор показаний для дома из 24.docx
+      prisma.house.findMany({ orderBy: { id: 'asc' } }),
+      prisma.houseRepresentative.findMany({ orderBy: { id: 'asc' } }),
+      prisma.houseApartmentLink.findMany({ orderBy: { id: 'asc' } }),
     ]);
     res.json({
       success: true,
       apartments,
       meters,
       readings,
+      houses,
+      houseRepresentatives,
+      houseApartmentLinks,
       achievements: userAchievements.map(ua => ({ userId: ua.userId, code: ua.achievement.code, unlockedAt: ua.unlockedAt })),
     });
   } catch (err) {
@@ -891,14 +912,14 @@ router.post('/import/domovoy', requireAdmin, async (req: Request, res: Response)
     if ((req as any).user!.role !== 'SUPER_ADMIN') {
       return res.status(403).json({ success: false, message: 'Импорт доступен только SUPER_ADMIN' });
     }
-    const { apartments, meters, readings, achievements } = req.body;
+    const { apartments, meters, readings, achievements, houses, houseRepresentatives, houseApartmentLinks } = req.body;
     const ACH_META: Record<string, { title: string; description: string; icon: string }> = {
       FIRST_METER: { title: 'Первый счетчик', description: 'Добавлен первый счетчик', icon: '🥉' },
       FIRST_READING: { title: 'Первые показания', description: 'Внесены первые показания', icon: '📝' },
       RESPONSIBLE_3: { title: 'Ответственный', description: 'Показания 3 месяца подряд', icon: '🔥' },
       REPORT_EXPORTED: { title: 'Аналитик', description: 'Выгружен отчет для УК', icon: '📊' },
     };
-    const counts = { apartments: 0, meters: 0, readings: 0, achievements: 0 };
+    const counts = { apartments: 0, meters: 0, readings: 0, achievements: 0, houses: 0, houseRepresentatives: 0, houseApartmentLinks: 0 };
     await prisma.$transaction(async (tx) => {
       for (const a of apartments || []) {
         const data = { userId: a.userId, comment: a.comment || '', billingDay: a.billingDay || 20, isActive: a.isActive ?? true };
@@ -915,6 +936,26 @@ router.post('/import/domovoy', requireAdmin, async (req: Request, res: Response)
         await tx.meterReading.upsert({ where: { id: r.id }, update: data, create: { id: r.id, ...data } });
         counts.readings++;
       }
+      // 🆕 26.docx (бэкап): дома, представители, привязки счётчиков (необязательные массивы — совместимость со старыми бэкапами)
+      for (const h of houses || []) {
+        const data = {
+          address: h.address, cityId: h.cityId, managementCompany: h.managementCompany ?? null,
+          accountantEmail: h.accountantEmail ?? null, apartmentNumbers: h.apartmentNumbers || '[]',
+          status: h.status || 'pending', lastRemindAt: h.lastRemindAt ? new Date(h.lastRemindAt) : null,
+        };
+        await tx.house.upsert({ where: { id: h.id }, update: data, create: { id: h.id, ...data } });
+        counts.houses++;
+      }
+      for (const hr of houseRepresentatives || []) {
+        const data = { userId: hr.userId, houseId: hr.houseId, status: hr.status || 'pending', reason: hr.reason ?? null, adminComment: hr.adminComment ?? null };
+        await tx.houseRepresentative.upsert({ where: { id: hr.id }, update: data, create: { id: hr.id, ...data } });
+        counts.houseRepresentatives++;
+      }
+      for (const hl of houseApartmentLinks || []) {
+        const data = { houseId: hl.houseId, apartmentNumber: hl.apartmentNumber, meterSerialNumber: hl.meterSerialNumber, accountNumber: hl.accountNumber ?? null };
+        await tx.houseApartmentLink.upsert({ where: { id: hl.id }, update: data, create: { id: hl.id, ...data } });
+        counts.houseApartmentLinks++;
+      }
       for (const ach of achievements || []) {
         const meta = ACH_META[ach.code];
         if (!meta) continue;
@@ -924,7 +965,7 @@ router.post('/import/domovoy', requireAdmin, async (req: Request, res: Response)
       }
       await tx.domovoyAuditLog.create({ data: { adminId: (req as any).user.userId, action: 'import', entityType: 'module', entityId: 0, targetUserId: null, oldData: null, newData: JSON.stringify(counts), justification: 'Импорт данных модуля Домовой' } });
     });
-    res.json({ success: true, message: `Импорт Домового: квартир ${counts.apartments}, счётчиков ${counts.meters}, показаний ${counts.readings}, ачивок ${counts.achievements}` });
+    res.json({ success: true, message: `Импорт Домового: квартир ${counts.apartments}, счётчиков ${counts.meters}, показаний ${counts.readings}, ачивок ${counts.achievements}, домов ${counts.houses}, представителей ${counts.houseRepresentatives}, привязок ${counts.houseApartmentLinks}` });
   } catch (err) {
     console.error('Import domovoy error:', err);
     res.status(500).json({ success: false, message: 'Ошибка сервера (проверьте, что пользователи импортированы)' });
@@ -1037,7 +1078,7 @@ router.post('/import/tutor', requireAdmin, async (req: Request, res: Response) =
 
 router.get('/export/projects', requireAdmin, async (req: Request, res: Response) => {
   try {
-    const [projects, rewards, pledges, partners, updates, moderationLogs, messages, cities, userAchievements] = await Promise.all([
+    const [projects, rewards, pledges, partners, updates, moderationLogs, messages, cities, userAchievements, projectImages] = await Promise.all([
       prisma.project.findMany({ orderBy: { id: 'asc' } }),
       prisma.projectReward.findMany({ orderBy: { id: 'asc' } }),
       prisma.projectPledge.findMany({ orderBy: { id: 'asc' } }),
@@ -1047,10 +1088,12 @@ router.get('/export/projects', requireAdmin, async (req: Request, res: Response)
       prisma.projectMessage.findMany({ orderBy: { id: 'asc' } }),
       prisma.city.findMany({ orderBy: { id: 'asc' } }),
       prisma.userAchievement.findMany({ where: { achievement: { module: 'projects' } }, include: { achievement: true } }),
+      // 🆕 26.docx (бэкап): изображения проектов
+      prisma.projectImage.findMany({ orderBy: { id: 'asc' } }),
     ]);
     res.json({
       success: true,
-      projects, rewards, pledges, partners, updates, moderationLogs, messages, cities,
+      projects, rewards, pledges, partners, updates, moderationLogs, messages, cities, projectImages,
       achievements: userAchievements.map(ua => ({ userId: ua.userId, code: ua.achievement.code, unlockedAt: ua.unlockedAt })),
     });
   } catch (err) {
@@ -1064,9 +1107,13 @@ router.post('/import/projects', requireAdmin, async (req: Request, res: Response
     if ((req as any).user!.role !== 'SUPER_ADMIN') {
       return res.status(403).json({ success: false, message: 'Импорт доступен только SUPER_ADMIN' });
     }
-    const { projects, rewards, pledges, partners, updates, moderationLogs, messages, cities, achievements } = req.body;
+    const { projects, rewards, pledges, partners, updates, moderationLogs, messages, cities, achievements, projectImages } = req.body;
     for (const [name, arr] of Object.entries({ projects, rewards, pledges, partners, updates })) {
       if (!Array.isArray(arr)) return res.status(400).json({ success: false, message: `Неверная структура бэкапа: отсутствует массив ${name}` });
+    }
+    // projectImages — необязательное поле (совместимость со старыми бэкапами)
+    if (projectImages !== undefined && !Array.isArray(projectImages)) {
+      return res.status(400).json({ success: false, message: 'Неверная структура бэкапа: projectImages не массив' });
     }
     const ACH_META: Record<string, { title: string; description: string; icon: string }> = {
       FIRST_PROJECT: { title: 'Первый проект', description: 'Создан 1-й проект', icon: '🚀' },
@@ -1077,7 +1124,7 @@ router.post('/import/projects', requireAdmin, async (req: Request, res: Response
       SERIES_CREATOR: { title: 'Серийный создатель', description: '5 успешных проектов', icon: '🏆' },
     };
     const d = (v: any) => (v ? new Date(v) : null);
-    const counts = { projects: 0, rewards: 0, pledges: 0, partners: 0, updates: 0, moderationLogs: 0, messages: 0, cities: 0, achievements: 0 };
+    const counts = { projects: 0, rewards: 0, pledges: 0, partners: 0, updates: 0, moderationLogs: 0, messages: 0, cities: 0, achievements: 0, projectImages: 0 };
     await prisma.$transaction(async (tx) => {
       for (const c of cities || []) {
         const data = { name: c.name, isActive: c.isActive ?? true };
@@ -1089,7 +1136,7 @@ router.post('/import/projects', requireAdmin, async (req: Request, res: Response
           authorId: p.authorId, title: p.title, description: p.description, category: p.category || 'other',
           goalAmount: p.goalAmount, currentAmount: p.currentAmount || 0, deadline: new Date(p.deadline),
           flexibleGoal: p.flexibleGoal ?? false, status: p.status || 'draft', cityId: p.cityId ?? null,
-          coverImage: p.coverImage ?? null, isFree: p.isFree ?? true,
+          coverImage: p.coverImage ?? null, isFree: p.isFree ?? true, hasPendingImages: p.hasPendingImages ?? false,
           commissionPlatform: p.commissionPlatform || 0, commissionRcb: p.commissionRcb || 0,
           fundedAt: d(p.fundedAt), moderationReason: p.moderationReason ?? null,
           blockedReason: p.blockedReason ?? null, blockedAt: d(p.blockedAt), submittedAt: d(p.submittedAt),
@@ -1127,6 +1174,12 @@ router.post('/import/projects', requireAdmin, async (req: Request, res: Response
         await tx.projectMessage.upsert({ where: { id: m.id }, update: data, create: { id: m.id, ...data, createdAt: m.createdAt ? new Date(m.createdAt) : undefined } });
         counts.messages++;
       }
+      // 🆕 26.docx (бэкап): изображения проектов (файлы картинок лежат в uploads/ и бэкапятся с исходниками)
+      for (const img of projectImages || []) {
+        const data = { projectId: img.projectId, url: img.url, type: img.type || 'cover', sortOrder: img.sortOrder || 0, status: img.status || 'approved', rejectReason: img.rejectReason ?? null, uploadedBy: img.uploadedBy ?? null };
+        await tx.projectImage.upsert({ where: { id: img.id }, update: data, create: { id: img.id, ...data, createdAt: img.createdAt ? new Date(img.createdAt) : undefined } });
+        counts.projectImages++;
+      }
       for (const ach of achievements || []) {
         const meta = ACH_META[ach.code];
         if (!meta) continue;
@@ -1136,7 +1189,7 @@ router.post('/import/projects', requireAdmin, async (req: Request, res: Response
       }
     });
     console.log('[ADMIN] Импорт Совместных проектов:', counts);
-    res.json({ success: true, message: `Импорт Совместных проектов: проектов ${counts.projects}, наград ${counts.rewards}, взносов ${counts.pledges}, партнёров ${counts.partners}, новостей ${counts.updates}, логов ${counts.moderationLogs}, сообщений ${counts.messages}, ачивок ${counts.achievements}` });
+    res.json({ success: true, message: `Импорт Совместных проектов: проектов ${counts.projects}, наград ${counts.rewards}, взносов ${counts.pledges}, партнёров ${counts.partners}, новостей ${counts.updates}, логов ${counts.moderationLogs}, сообщений ${counts.messages}, ачивок ${counts.achievements}, изображений ${counts.projectImages}` });
   } catch (err) {
     console.error('Import projects error:', err);
     res.status(500).json({ success: false, message: 'Ошибка сервера (проверьте, что пользователи уже в базе). Данные не изменены.' });
@@ -1278,12 +1331,19 @@ router.post('/import/events', requireAdmin, async (req: Request, res: Response) 
     if (adminRole !== 'SUPER_ADMIN') {
       return res.status(403).json({ success: false, message: 'Импорт доступен только SUPER_ADMIN' });
     }
-    const { events } = req.body;
+    const { events, clubs, clubMembers, clubEvents, clubTickets } = req.body;
     if (!Array.isArray(events)) {
       return res.status(400).json({ success: false, message: 'Неверный формат данных' });
     }
+    // 🆕 26.docx (бэкап): клубы — необязательные поля (совместимость со старыми бэкапами)
+    for (const [name, arr] of Object.entries({ clubs, clubMembers, clubEvents, clubTickets })) {
+      if (arr !== undefined && !Array.isArray(arr)) {
+        return res.status(400).json({ success: false, message: `Неверная структура бэкапа: ${name} не массив` });
+      }
+    }
     let created = 0;
     let updated = 0;
+    const clubCounts = { clubs: 0, clubEvents: 0, clubMembers: 0, clubTickets: 0 };
     await prisma.$transaction(async (tx) => {
       for (const eventData of events) {
         const existingEvent = await tx.event.findUnique({
@@ -1321,8 +1381,32 @@ router.post('/import/events', requireAdmin, async (req: Request, res: Response) 
           created++;
         }
       }
+      // 🆕 26.docx (бэкап): восстановление клубов, событий, участников и клубных билетов
+      for (const c of clubs || []) {
+        const data = { name: c.name, description: c.description ?? null, coverImage: c.coverImage ?? null, inviteCode: c.inviteCode ?? null, status: c.status || 'active', createdBy: c.createdBy };
+        await tx.club.upsert({ where: { id: c.id }, update: data, create: { id: c.id, ...data, createdAt: c.createdAt ? new Date(c.createdAt) : undefined } });
+        clubCounts.clubs++;
+      }
+      for (const ce of clubEvents || []) {
+        const data = { clubId: ce.clubId, title: ce.title, description: ce.description ?? null, date: new Date(ce.date), location: ce.location ?? null, ticketPrice: ce.ticketPrice || 0, visibility: ce.visibility || 'club_only' };
+        await tx.clubEvent.upsert({ where: { id: ce.id }, update: data, create: { id: ce.id, ...data, createdAt: ce.createdAt ? new Date(ce.createdAt) : undefined } });
+        clubCounts.clubEvents++;
+      }
+      for (const cm of clubMembers || []) {
+        const data = { clubId: cm.clubId, userId: cm.userId, role: cm.role || 'member' };
+        await tx.clubMember.upsert({ where: { id: cm.id }, update: data, create: { id: cm.id, ...data, joinedAt: cm.joinedAt ? new Date(cm.joinedAt) : undefined } });
+        clubCounts.clubMembers++;
+      }
+      for (const t of clubTickets || []) {
+        const data = { userId: t.userId, clubEventId: t.clubEventId, qrCode: t.qrCode, status: t.status || 'ACTIVE', scannedAt: t.scannedAt ? new Date(t.scannedAt) : null, scannedById: t.scannedById ?? null };
+        await tx.ticket.upsert({ where: { id: t.id }, update: data, create: { id: t.id, ...data, createdAt: t.createdAt ? new Date(t.createdAt) : undefined } });
+        clubCounts.clubTickets++;
+      }
     });
-    res.json({ success: true, message: `Импорт завершён: создано ${created}, обновлено ${updated}` });
+    const clubMsg = clubCounts.clubs + clubCounts.clubEvents + clubCounts.clubMembers + clubCounts.clubTickets > 0
+      ? `; клубов ${clubCounts.clubs}, событий клубов ${clubCounts.clubEvents}, участников ${clubCounts.clubMembers}, клубных билетов ${clubCounts.clubTickets}`
+      : '';
+    res.json({ success: true, message: `Импорт завершён: создано ${created}, обновлено ${updated}${clubMsg}` });
   } catch (err) {
     console.error('Import events error:', err);
     res.status(500).json({ success: false, message: 'Ошибка сервера' });

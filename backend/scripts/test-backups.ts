@@ -38,6 +38,20 @@ async function mkUser(phone: string, role = 'user') {
 async function cleanup() {
   const users = await prisma.user.findMany({ where: { phone: { in: Object.values(PHONES) } }, select: { id: true } });
   const ids = users.map((u) => u.id);
+  // 🆕 26.docx (бэкап): клубы и дома
+  await prisma.ticket.deleteMany({ where: { userId: { in: ids } } });
+  const clubs = await prisma.club.findMany({ where: { createdBy: { in: ids } }, select: { id: true } });
+  const clubIds = clubs.map((c) => c.id);
+  await prisma.clubMember.deleteMany({ where: { clubId: { in: clubIds } } });
+  await prisma.clubEvent.deleteMany({ where: { clubId: { in: clubIds } } });
+  await prisma.club.deleteMany({ where: { id: { in: clubIds } } });
+  const houses = await prisma.house.findMany({ where: { representatives: { some: { userId: { in: ids } } } }, select: { id: true } });
+  const houseIds = houses.map((h) => h.id);
+  await prisma.houseApartmentLink.deleteMany({ where: { houseId: { in: houseIds } } });
+  await prisma.houseRepresentative.deleteMany({ where: { userId: { in: ids } } });
+  await prisma.house.deleteMany({ where: { id: { in: houseIds } } });
+  await prisma.city.deleteMany({ where: { name: 'Бэкап-тест-город 26' } });
+  await prisma.domovoyAuditLog.deleteMany({ where: { adminId: { in: ids } } });
   await prisma.tutorMessage.deleteMany({ where: { OR: [{ studentId: { in: ids } }, { tutorUserId: { in: ids } }] } });
   await prisma.projectMessage.deleteMany({ where: { OR: [{ fromUserId: { in: ids } }, { toUserId: { in: ids } }, { project: { authorId: { in: ids } } }] } });
   await prisma.projectModerationLog.deleteMany({ where: { OR: [{ userId: { in: ids } }, { adminId: { in: ids } }, { project: { authorId: { in: ids } } }] } });
@@ -147,6 +161,68 @@ async function main() {
   check('Транзакция: данные не изменены при ошибке', afterBroken?.title === 'Бэкап-проект 16docx', afterBroken?.title);
   const ghostPledge = await prisma.projectPledge.findUnique({ where: { id: 999999 } });
   check('Транзакция: битый взнос не создан', ghostPledge === null);
+
+  // --- 🆕 26.docx (бэкап): новые коллекции домов, изображений проектов и клубов ---
+  const city = await prisma.city.create({ data: { name: 'Бэкап-тест-город 26' } });
+  const house = await prisma.house.create({
+    data: { address: 'ул. Бэкапная, 26', cityId: city.id, apartmentNumbers: '["1","2"]', status: 'approved', managementCompany: 'ТСЖ Бэкап' },
+  });
+  const houseRep = await prisma.houseRepresentative.create({ data: { userId: owner.id, houseId: house.id, status: 'approved' } });
+  const houseLink = await prisma.houseApartmentLink.create({ data: { houseId: house.id, apartmentNumber: '1', meterSerialNumber: 'BK26-0001', accountNumber: '2600000001' } });
+  const projImage = await prisma.projectImage.create({ data: { projectId: project.id, url: '/uploads/projects/test-backup-26.jpg', type: 'gallery', status: 'pending', uploadedBy: owner.id } });
+  await prisma.project.update({ where: { id: project.id }, data: { hasPendingImages: true } });
+  const club = await prisma.club.create({ data: { name: 'Бэкап-клуб 26', createdBy: superAdmin.id, inviteCode: 'BK26CODE', description: 'Клуб для теста бэкапа' } });
+  const clubMember = await prisma.clubMember.create({ data: { clubId: club.id, userId: owner.id, role: 'admin' } });
+  const clubEvent = await prisma.clubEvent.create({ data: { clubId: club.id, title: 'Бэкап-событие клуба', date: new Date(Date.now() + 7 * DAY), ticketPrice: 100 } });
+  const clubTicket = await prisma.ticket.create({ data: { userId: owner.id, clubEventId: clubEvent.id, qrCode: `backup-test-${Date.now()}`, status: 'ACTIVE' } });
+
+  // Домовой: экспорт содержит дома и restore
+  const dExport = await api('GET', '/api/admin/export/domovoy', { token: superAdmin.token });
+  check('GET /export/domovoy — дома/представители/привязки в экспорте',
+    dExport.status === 200 && ['houses', 'houseRepresentatives', 'houseApartmentLinks'].every((k) => Array.isArray(dExport.data?.[k]))
+    && dExport.data.houses.some((h: any) => h.id === house.id)
+    && dExport.data.houseRepresentatives.some((r: any) => r.id === houseRep.id)
+    && dExport.data.houseApartmentLinks.some((l: any) => l.id === houseLink.id), Object.keys(dExport.data || {}));
+  await prisma.house.update({ where: { id: house.id }, data: { address: 'ИСПОРЧЕНО', managementCompany: null } });
+  await prisma.houseApartmentLink.update({ where: { id: houseLink.id }, data: { accountNumber: null } });
+  const dImport = await api('POST', '/api/admin/import/domovoy', { token: superAdmin.token, body: dExport.data });
+  check('POST /import/domovoy — успех с домами', dImport.status === 200 && /домов 1|домов [1-9]/.test(dImport.data?.message || ''), dImport.data);
+  const restoredHouse = await prisma.house.findUnique({ where: { id: house.id } });
+  const restoredLink = await prisma.houseApartmentLink.findUnique({ where: { id: houseLink.id } });
+  check('Restore вернул адрес дома и УК', restoredHouse?.address === 'ул. Бэкапная, 26' && restoredHouse?.managementCompany === 'ТСЖ Бэкап', restoredHouse);
+  check('Restore вернул лицевой счёт привязки', restoredLink?.accountNumber === '2600000001', restoredLink);
+
+  // Проекты: экспорт содержит изображения и restore
+  const pExport2 = await api('GET', '/api/admin/export/projects', { token: superAdmin.token });
+  check('GET /export/projects — projectImages в экспорте', Array.isArray(pExport2.data?.projectImages) && pExport2.data.projectImages.some((i: any) => i.id === projImage.id), Object.keys(pExport2.data || {}));
+  await prisma.projectImage.update({ where: { id: projImage.id }, data: { status: 'rejected', rejectReason: 'ИСПОРЧЕНО' } });
+  await prisma.project.update({ where: { id: project.id }, data: { hasPendingImages: false } });
+  const pImport2 = await api('POST', '/api/admin/import/projects', { token: superAdmin.token, body: pExport2.data });
+  check('POST /import/projects — успех с изображениями', pImport2.status === 200 && /изображений [1-9]/.test(pImport2.data?.message || ''), pImport2.data);
+  const restoredImage = await prisma.projectImage.findUnique({ where: { id: projImage.id } });
+  const restoredProj2 = await prisma.project.findUnique({ where: { id: project.id } });
+  check('Restore вернул статус изображения и hasPendingImages', restoredImage?.status === 'pending' && restoredImage?.rejectReason === null && restoredProj2?.hasPendingImages === true, { restoredImage, hasPendingImages: restoredProj2?.hasPendingImages });
+  const pOldBackup = JSON.parse(JSON.stringify(pExport2.data));
+  delete pOldBackup.projectImages;
+  const pCompat = await api('POST', '/api/admin/import/projects', { token: superAdmin.token, body: pOldBackup });
+  check('Старый бэкап без projectImages импортируется (совместимость)', pCompat.status === 200, pCompat.data);
+
+  // Мероприятия: экспорт содержит клубы и клубные билеты, restore
+  const eExport = await api('GET', '/api/admin/export/events', { token: superAdmin.token });
+  check('GET /export/events — клубы/участники/события/билеты в экспорте',
+    eExport.status === 200 && ['clubs', 'clubMembers', 'clubEvents', 'clubTickets'].every((k) => Array.isArray(eExport.data?.[k]))
+    && eExport.data.clubs.some((c: any) => c.id === club.id)
+    && eExport.data.clubTickets.some((t: any) => t.id === clubTicket.id), Object.keys(eExport.data || {}));
+  await prisma.club.update({ where: { id: club.id }, data: { name: 'ИСПОРЧЕНО' } });
+  await prisma.ticket.update({ where: { id: clubTicket.id }, data: { status: 'CANCELLED' } });
+  const eImport = await api('POST', '/api/admin/import/events', { token: superAdmin.token, body: eExport.data });
+  check('POST /import/events — успех с клубами', eImport.status === 200 && /клубов [1-9]/.test(eImport.data?.message || ''), eImport.data);
+  const restoredClub = await prisma.club.findUnique({ where: { id: club.id } });
+  const restoredTicket = await prisma.ticket.findUnique({ where: { id: clubTicket.id } });
+  check('Restore вернул название клуба и статус билета', restoredClub?.name === 'Бэкап-клуб 26' && restoredTicket?.status === 'ACTIVE', { restoredClub: restoredClub?.name, ticket: restoredTicket?.status });
+  const eOldBackup = { events: eExport.data.events };
+  const eCompat = await api('POST', '/api/admin/import/events', { token: superAdmin.token, body: eOldBackup });
+  check('Старый бэкап без клубов импортируется (совместимость)', eCompat.status === 200, eCompat.data);
 
   await cleanup();
   console.log(`\n=== Итог: ${passed} OK, ${failed} FAIL ===`);
