@@ -21,9 +21,9 @@ export default function TryAlso() {
             onClick={() => navigate(m.path)}
             className="bg-white/5 border border-white/10 rounded-xl p-3 text-center hover:bg-white/10 hover:border-emerald-500/30 transition"
           >
-            <m.icon className="w-6 h-6 mx-auto text-emerald-400 mb-2" />
-            <div className="font-semibold text-white text-xs">{m.title}</div>
-            <div className="text-[10px] text-slate-400 mt-1 leading-tight">{m.desc}</div>
+            <m.icon className="w-6 h-6 mx-auto text-emerald-400 md:mb-2" />
+            <div className="font-semibold text-white text-xs hidden md:block">{m.title}</div>
+            <div className="text-[10px] text-slate-400 mt-1 leading-tight hidden md:block">{m.desc}</div>
           </button>
         ))}
       </div>

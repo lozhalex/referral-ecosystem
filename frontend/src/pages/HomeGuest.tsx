@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Key, Wallet, Users, Car, Ticket, ShieldCheck, Building,
-  ArrowDown, BookOpen
+  ArrowDown, GraduationCap
 } from 'lucide-react';
 import { apiClient } from '../api/client';
 
@@ -149,7 +149,7 @@ export default function HomeGuest() {
                 redirect: '/tickets'
               },
               {
-                icon: BookOpen,
+                icon: GraduationCap,
                 title: 'Репетиторы',
                 desc: 'Найдите репетитора под ваш запрос. Проверенные педагоги, прозрачные цены.',
                 redirect: '/tutor'

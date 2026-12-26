@@ -135,35 +135,35 @@ export default function Profile() {
             className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-amber-500/30 transition text-center"
           >
             <Car className="w-6 h-6 text-amber-400 mx-auto mb-1" />
-            <div className="text-sm text-white font-medium">Автомобилист</div>
+            <div className="text-sm text-white font-medium hidden md:block">Автомобилист</div>
           </button>
           <button
             onClick={() => navigate('/domovoy')}
             className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-amber-500/30 transition text-center"
           >
             <Building className="w-6 h-6 text-amber-400 mx-auto mb-1" />
-            <div className="text-sm text-white font-medium">Домовой</div>
+            <div className="text-sm text-white font-medium hidden md:block">Домовой</div>
           </button>
           <button
             onClick={() => navigate('/tickets')}
             className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-amber-500/30 transition text-center"
           >
             <Ticket className="w-6 h-6 text-amber-400 mx-auto mb-1" />
-            <div className="text-sm text-white font-medium">Билеты</div>
+            <div className="text-sm text-white font-medium hidden md:block">Билеты</div>
           </button>
           <button
             onClick={() => navigate('/tutor')}
             className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-amber-500/30 transition text-center"
           >
             <GraduationCap className="w-6 h-6 text-amber-400 mx-auto mb-1" />
-            <div className="text-sm text-white font-medium">Репетиторы</div>
+            <div className="text-sm text-white font-medium hidden md:block">Репетиторы</div>
           </button>
           <button
             onClick={() => navigate('/rentals')}
             className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-amber-500/30 transition text-center"
           >
             <Key className="w-6 h-6 text-amber-400 mx-auto mb-1" />
-            <div className="text-sm text-white font-medium">Аренда и Коливинг</div>
+            <div className="text-sm text-white font-medium hidden md:block">Аренда и Коливинг</div>
           </button>
         </div>
       </div>

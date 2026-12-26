@@ -1,7 +1,7 @@
 import {
   Car, Building, Ticket, HardHat, Truck, Users,
   Home as HomeIcon, Calendar, Tent, Globe, Construction, Leaf, Heart,
-  BookOpen, Sparkles, Briefcase, Palette, Map, UtensilsCrossed,
+  GraduationCap, Sparkles, Briefcase, Palette, Map, UtensilsCrossed,
 } from 'lucide-react';
 
 export const MODULE_ICONS: Record<string, any> = {
@@ -18,7 +18,7 @@ export const MODULE_ICONS: Record<string, any> = {
   building: Construction,
   eco: Leaf,
   dating: Heart,
-  tutor: BookOpen,
+  tutor: GraduationCap,
   cleaning: Sparkles,
   job: Briefcase,
   clubs: Palette,

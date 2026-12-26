@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { GraduationCap } from 'lucide-react';
 import { apiClient } from '../api/client';
 import AdminRcbApplications from './admin/AdminRcbApplications';
 import AdminRcbEscalations from './admin/AdminRcbEscalations';
@@ -606,7 +607,7 @@ export default function AdminDashboard() {
                    </div>
                  </div>
                )}
-               <span className="text-2xl">📚</span>
+               <GraduationCap className="w-7 h-7" />
                <span>Репетиторы</span>
              </button>
              

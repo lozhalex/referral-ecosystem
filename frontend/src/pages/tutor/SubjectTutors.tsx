@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { GraduationCap, Search, BookOpen } from 'lucide-react';
+import { GraduationCap, Search } from 'lucide-react';
 import { apiClient } from '../../api/client';
 
 interface Tutor {
@@ -44,7 +44,7 @@ export default function SubjectTutors({ subjectId, onBack }: { subjectId: number
       <div className="flex items-center gap-3">
         <button onClick={onBack} className="text-slate-400 hover:text-white text-sm">← Назад</button>
         <h2 className="text-lg font-bold text-white font-display flex items-center gap-2">
-          <BookOpen className="w-5 h-5 text-emerald-400" /> Репетиторы: {subjectName || `предмет #${subjectId}`}
+          <GraduationCap className="w-5 h-5 text-emerald-400" /> Репетиторы: {subjectName || `предмет #${subjectId}`}
         </h2>
       </div>
 

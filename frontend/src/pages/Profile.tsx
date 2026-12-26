@@ -8,7 +8,7 @@ import ShareModal from '../components/ShareModal';
 import {
   Wrench, ChevronDown, ChevronRight, Camera, Square,
   Save, Rocket, ClipboardList, Link, AlertCircle,
-  CheckCircle2, Home, Car, Building, Ticket, BookOpen,
+  CheckCircle2, Home, Car, Building, Ticket, GraduationCap,
   UserPlus, LogOut, HelpCircle, Headset, CreditCard, Crown, Key, QrCode
 } from 'lucide-react';
 
@@ -676,7 +676,7 @@ const Profile: React.FC = () => {
           className="flex flex-col items-center gap-2 group"
         >
           <div className="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center group-hover:bg-emerald-500/20 group-hover:border-emerald-500/30 transition">
-            <BookOpen className="w-7 h-7 text-emerald-400" />
+            <GraduationCap className="w-7 h-7 text-emerald-400" />
           </div>
         </button>
         <button

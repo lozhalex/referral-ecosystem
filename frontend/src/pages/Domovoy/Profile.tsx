@@ -177,35 +177,35 @@ export default function Profile() {
             className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-neon-cyan/30 transition text-center"
           >
             <Car className="w-6 h-6 text-cyan-400 mx-auto mb-1" />
-            <div className="text-sm text-white font-medium">Помощник автомобилиста</div>
+            <div className="text-sm text-white font-medium hidden md:block">Помощник автомобилиста</div>
           </button>
           <button
             onClick={() => navigate('/events')}
             className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-neon-cyan/30 transition text-center"
           >
             <Ticket className="w-6 h-6 text-cyan-400 mx-auto mb-1" />
-            <div className="text-sm text-white font-medium">Афиша</div>
+            <div className="text-sm text-white font-medium hidden md:block">Афиша</div>
           </button>
           <button
             onClick={() => navigate('/tutor')}
             className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-neon-cyan/30 transition text-center"
           >
             <GraduationCap className="w-6 h-6 text-cyan-400 mx-auto mb-1" />
-            <div className="text-sm text-white font-medium">Репетиторы</div>
+            <div className="text-sm text-white font-medium hidden md:block">Репетиторы</div>
           </button>
           <button
             onClick={() => navigate('/projects')}
             className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-neon-cyan/30 transition text-center"
           >
             <Rocket className="w-6 h-6 text-cyan-400 mx-auto mb-1" />
-            <div className="text-sm text-white font-medium">Совместные проекты</div>
+            <div className="text-sm text-white font-medium hidden md:block">Совместные проекты</div>
           </button>
           <button
             onClick={() => navigate('/rentals')}
             className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-neon-cyan/30 transition text-center"
           >
             <Key className="w-6 h-6 text-cyan-400 mx-auto mb-1" />
-            <div className="text-sm text-white font-medium">Аренда и Коливинг</div>
+            <div className="text-sm text-white font-medium hidden md:block">Аренда и Коливинг</div>
           </button>
         </div>
       </div>

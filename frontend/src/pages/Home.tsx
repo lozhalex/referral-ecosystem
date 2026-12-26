@@ -4,7 +4,7 @@ import {
   Car, Building, Ticket, HardHat, Truck, Users,
   Home as HomeIcon, Calendar, Tent, Globe, Construction, Leaf, Heart,
   Smartphone, Gift, Coins, ChevronDown, ChevronUp,
-  BookOpen, Sparkles, Briefcase, Palette, Map, UtensilsCrossed, Star, Rocket, Key
+  Sparkles, Briefcase, Palette, Map, UtensilsCrossed, Star, Rocket, Key, GraduationCap
 } from 'lucide-react';
 import Header from '../components/Header';
 import Skeleton from '../components/Skeleton';
@@ -45,7 +45,7 @@ const MODULE_ICONS: Record<string, any> = {
   building: Construction,
   eco: Leaf,
   dating: Heart,
-  tutor: BookOpen,
+  tutor: GraduationCap,
   projects: Rocket,
   cleaning: Sparkles,
   job: Briefcase,

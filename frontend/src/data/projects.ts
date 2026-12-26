@@ -111,7 +111,7 @@ export const projects: Project[] = [
   },
   {
     id: 'tutor',
-    icon: '📚',
+    icon: '🎓',
     title: 'Репетиторы',
     description: 'Знания, которые возвращаются бумерангом.',
     status: 'available',

@@ -110,23 +110,23 @@ export default function Profile() {
         <div className="grid grid-cols-3 gap-3">
           <button onClick={() => navigate('/auto')} className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-teal-500/30 transition text-center">
             <Car className="w-6 h-6 text-teal-400 mx-auto mb-1" />
-            <div className="text-sm text-white font-medium">Автомобилист</div>
+            <div className="text-sm text-white font-medium hidden md:block">Автомобилист</div>
           </button>
           <button onClick={() => navigate('/domovoy')} className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-teal-500/30 transition text-center">
             <Building className="w-6 h-6 text-teal-400 mx-auto mb-1" />
-            <div className="text-sm text-white font-medium">Домовой</div>
+            <div className="text-sm text-white font-medium hidden md:block">Домовой</div>
           </button>
           <button onClick={() => navigate('/tickets')} className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-teal-500/30 transition text-center">
             <Ticket className="w-6 h-6 text-teal-400 mx-auto mb-1" />
-            <div className="text-sm text-white font-medium">Билеты</div>
+            <div className="text-sm text-white font-medium hidden md:block">Билеты</div>
           </button>
           <button onClick={() => navigate('/tutor')} className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-teal-500/30 transition text-center">
             <GraduationCap className="w-6 h-6 text-teal-400 mx-auto mb-1" />
-            <div className="text-sm text-white font-medium">Репетиторы</div>
+            <div className="text-sm text-white font-medium hidden md:block">Репетиторы</div>
           </button>
           <button onClick={() => navigate('/projects')} className="p-3 rounded-xl bg-white/5 border border-white/10 hover:border-teal-500/30 transition text-center">
             <Rocket className="w-6 h-6 text-teal-400 mx-auto mb-1" />
-            <div className="text-sm text-white font-medium">Проекты</div>
+            <div className="text-sm text-white font-medium hidden md:block">Проекты</div>
           </button>
         </div>
       </div>
