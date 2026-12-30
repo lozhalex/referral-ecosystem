@@ -247,7 +247,7 @@ export default function Events() {
                 ? event.maxTickets - event.ticketsCount
                 : null;
               const priceDisplay = getPriceDisplay(event);
-              const purchaseDisabled = isPurchaseDisabled(event);
+              //const purchaseDisabled = isPurchaseDisabled(event);
 
               return (
                 <div
