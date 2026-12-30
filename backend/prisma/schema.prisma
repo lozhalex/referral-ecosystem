@@ -162,6 +162,7 @@ model Event {
   location       String?
   eventDate      DateTime
   price          Int       @default(1000)
+  priceFrom      Int?      // 🆕 цена "от" (если указана — покупка недоступна, цена уточняется)
   cashbackAmount Int       @default(50)
   referrerBonus  Int       @default(100)
   isActive       Boolean   @default(true)
@@ -171,14 +172,10 @@ model Event {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
   
-  // 🆕 Организатор мероприятия (модульная роль)
   organizerId    Int?
   organizer      User?     @relation("EventAuthor", fields: [organizerId], references: [id])
-
-  // 🆕 Город мероприятия (19.docx)
   cityId         Int?
   city           City?     @relation(fields: [cityId], references: [id])
-
   tickets        Ticket[]
   controllers    EventController[]
 }

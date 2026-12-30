@@ -20,20 +20,17 @@ const router = Router();
 const prisma = new PrismaClient();
 router.use(authenticateToken);
 // GET /api/events — список мероприятий
-// Админ → все активные; Организатор → только свои (organizerId === userId)
 router.get('/', async (req: Request, res: Response) => {
   try {
     const role = (req as any).user?.role;
     const userId = (req as any).user?.userId;
     const isAdmin = role === 'admin' || role === 'SUPER_ADMIN';
-    // Проверяем, является ли пользователь организатором
     let isOrganizer = false;
     if (!isAdmin) {
       const organizer = await prisma.eventOrganizer.findUnique({ where: { userId } });
       isOrganizer = organizer?.status === 'approved';
     }
     const where: any = { isActive: true };
-    // Организатор (не админ) видит только свои мероприятия
     if (!isAdmin && isOrganizer) {
       where.organizerId = userId;
     }
@@ -59,6 +56,7 @@ router.get('/', async (req: Request, res: Response) => {
       city: e.city,
       eventDate: e.eventDate,
       price: e.price,
+      priceFrom: e.priceFrom,
       cashbackAmount: e.cashbackAmount,
       referrerBonus: e.referrerBonus,
       isActive: e.isActive,
@@ -76,16 +74,14 @@ router.get('/', async (req: Request, res: Response) => {
   }
 });
 // POST /api/events — создание мероприятия
-// Админ → создаёт без organizerId (или может указать); Организатор → organizerId = userId автоматически
 router.post('/', requireEventsAdmin, async (req: Request, res: Response) => {
   try {
     const role = (req as any).user?.role;
     const userId = (req as any).user?.userId;
-    const { title, description, location, cityId, eventDate, price, cashbackAmount, referrerBonus, posterUrl, isFree, maxTickets } = req.body;
+    const { title, description, location, cityId, eventDate, price, priceFrom, cashbackAmount, referrerBonus, posterUrl, isFree, maxTickets } = req.body;
     if (!title || !eventDate) {
       return res.status(400).json({ success: false, message: 'Название и дата обязательны' });
     }
-    // Город из справочника City (19.docx)
     let cityIdNum: number | null = null;
     if (cityId !== undefined && cityId !== null && cityId !== '') {
       cityIdNum = Number(cityId);
@@ -93,7 +89,6 @@ router.post('/', requireEventsAdmin, async (req: Request, res: Response) => {
       if (!city) return res.status(400).json({ success: false, message: 'Город не найден' });
     }
     const isAdmin = role === 'admin' || role === 'SUPER_ADMIN';
-    // Организатор автоматически становится owner мероприятия
     const organizerId = isAdmin ? null : userId;
     const event = await prisma.event.create({
       data: {
@@ -103,6 +98,7 @@ router.post('/', requireEventsAdmin, async (req: Request, res: Response) => {
         cityId: cityIdNum,
         eventDate: new Date(eventDate),
         price: price !== undefined ? Number(price) : 1000,
+        priceFrom: priceFrom !== undefined && priceFrom !== null && priceFrom !== '' ? Number(priceFrom) : null,
         cashbackAmount: cashbackAmount !== undefined ? Number(cashbackAmount) : 50,
         referrerBonus: referrerBonus !== undefined ? Number(referrerBonus) : 100,
         posterUrl: posterUrl || null,
@@ -117,11 +113,11 @@ router.post('/', requireEventsAdmin, async (req: Request, res: Response) => {
     res.status(500).json({ success: false, message: 'Ошибка сервера при создании мероприятия' });
   }
 });
-// PUT /api/events/:id — редактирование (только владелец или админ)
+// PUT /api/events/:id — редактирование
 router.put('/:id', requireEventOwner, async (req: Request, res: Response) => {
   try {
     const eventId = Number(req.params.id);
-    const { title, description, location, cityId, eventDate, price, cashbackAmount, referrerBonus, posterUrl, isFree, maxTickets } = req.body;
+    const { title, description, location, cityId, eventDate, price, priceFrom, cashbackAmount, referrerBonus, posterUrl, isFree, maxTickets } = req.body;
     let cityIdUpdate: number | null | undefined = undefined;
     if (cityId !== undefined) {
       if (cityId === null || cityId === '') {
@@ -141,6 +137,7 @@ router.put('/:id', requireEventOwner, async (req: Request, res: Response) => {
         cityId: cityIdUpdate,
         eventDate: eventDate ? new Date(eventDate) : undefined,
         price: price !== undefined ? Number(price) : undefined,
+        priceFrom: priceFrom !== undefined ? (priceFrom === '' || priceFrom === null ? null : Number(priceFrom)) : undefined,
         cashbackAmount: cashbackAmount !== undefined ? Number(cashbackAmount) : undefined,
         referrerBonus: referrerBonus !== undefined ? Number(referrerBonus) : undefined,
         posterUrl: posterUrl !== undefined ? posterUrl : undefined,
@@ -154,7 +151,7 @@ router.put('/:id', requireEventOwner, async (req: Request, res: Response) => {
     res.status(500).json({ success: false, message: 'Ошибка сервера при редактировании мероприятия' });
   }
 });
-// POST /api/events/:id/controllers — назначение контролёра (только владелец или админ)
+// POST /api/events/:id/controllers — назначение контролёра
 router.post('/:id/controllers', requireEventOwner, async (req: Request, res: Response) => {
   try {
     const eventId = Number(req.params.id);
@@ -182,7 +179,7 @@ router.post('/:id/controllers', requireEventOwner, async (req: Request, res: Res
     res.status(500).json({ success: false, message: 'Ошибка сервера' });
   }
 });
-// DELETE /api/events/:eventId/controllers/:userId — удаление контролёра (только владелец или админ)
+// DELETE /api/events/:eventId/controllers/:userId — удаление контролёра
 router.delete('/:eventId/controllers/:userId', requireEventOwner, async (req: Request, res: Response) => {
   try {
     const eventId = Number(req.params.eventId);
@@ -201,7 +198,7 @@ router.delete('/:eventId/controllers/:userId', requireEventOwner, async (req: Re
     res.status(500).json({ success: false, message: 'Ошибка сервера' });
   }
 });
-// POST /api/events/:id/poster — загрузка афиши (только владелец или админ)
+// POST /api/events/:id/poster — загрузка афиши
 router.post('/:id/poster', requireEventOwner, upload.single('poster'), async (req: Request, res: Response) => {
   try {
     const eventId = Number(req.params.id);
@@ -239,7 +236,7 @@ router.post('/:id/poster', requireEventOwner, upload.single('poster'), async (re
     res.status(500).json({ success: false, message: 'Ошибка загрузки картинки' });
   }
 });
-// DELETE /api/events/:id/poster — удаление афиши (только владелец или админ)
+// DELETE /api/events/:id/poster — удаление афиши
 router.delete('/:id/poster', requireEventOwner, async (req: Request, res: Response) => {
   try {
     const eventId = Number(req.params.id);
@@ -259,7 +256,7 @@ router.delete('/:id/poster', requireEventOwner, async (req: Request, res: Respon
     res.status(500).json({ success: false, message: 'Ошибка удаления картинки' });
   }
 });
-// GET /api/events/users — список пользователей для назначения контролёров (только admin/organizer)
+// GET /api/events/users — список пользователей для назначения контролёров
 router.get('/users', requireEventsAdmin, async (req: Request, res: Response) => {
   try {
     const users = await prisma.user.findMany({

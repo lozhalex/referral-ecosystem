@@ -3,8 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../../api/client';
 import ShareModal from '../../components/ShareModal';
 import {
-  Ticket, MapPin, Calendar, XCircle, Coins, Gift, X, Wallet, Camera
+  Ticket, MapPin, Calendar, XCircle, Coins, Gift, X, Wallet, Camera, Phone
 } from 'lucide-react';
+
 interface Event {
   id: number;
   title: string;
@@ -14,6 +15,7 @@ interface Event {
   city: { id: number; name: string } | null;
   eventDate: string;
   price: number;
+  priceFrom: number | null;
   cashbackAmount: number;
   referrerBonus: number;
   posterUrl: string | null;
@@ -21,6 +23,7 @@ interface Event {
   maxTickets: number | null;
   ticketsCount: number;
 }
+
 export default function Events() {
   const navigate = useNavigate();
   const [events, setEvents] = useState<Event[]>([]);
@@ -29,14 +32,13 @@ export default function Events() {
   const [gettingTicket, setGettingTicket] = useState<number | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
   const [showShareModal, setShowShareModal] = useState(false);
-  // 🆕 Состояния для бонусов
   const [balance, setBalance] = useState(0);
   const [bonusAmount, setBonusAmount] = useState(0);
   const [bonusError, setBonusError] = useState('');
-  // 🆕 Город: по умолчанию — город пользователя из настроек Билетов (19.docx)
   const [cities, setCities] = useState<{ id: number; name: string }[]>([]);
   const [userCityId, setUserCityId] = useState<number | null>(null);
   const [cityFilter, setCityFilter] = useState<string>('my');
+
   const userPhone = (() => {
     try {
       const user = JSON.parse(localStorage.getItem('user') || '{}');
@@ -45,11 +47,13 @@ export default function Events() {
       return '';
     }
   })();
+
   useEffect(() => {
     loadEvents();
     loadBalance();
     loadCityContext();
   }, []);
+
   const loadEvents = async () => {
     try {
       const response = await apiClient.get('/api/events');
@@ -66,6 +70,7 @@ export default function Events() {
       setLoading(false);
     }
   };
+
   const loadCityContext = async () => {
     try {
       const [settingsRes, citiesRes] = await Promise.all([
@@ -80,12 +85,12 @@ export default function Events() {
       if (citiesRes.data.success) setCities(citiesRes.data.cities || []);
     } catch { /* ignore */ }
   };
-  // Фильтр по городу: «мой город» / все / конкретный; мероприятия без города видны всегда
+
   const effectiveCityId = cityFilter === 'all' ? null : cityFilter === 'my' ? userCityId : Number(cityFilter);
   const visibleEvents = events
     .filter((e) => effectiveCityId == null || e.cityId === effectiveCityId || e.cityId == null)
     .slice(0, 8);
-  // 🆕 Загрузка баланса
+
   const loadBalance = async () => {
     try {
       const meRes = await apiClient.get('/api/auth/me');
@@ -96,20 +101,20 @@ export default function Events() {
       console.error('Ошибка загрузки баланса:', err);
     }
   };
-  // 🆕 Сброс бонусов при закрытии модалки
+
   const closeEventModal = () => {
     setSelectedEvent(null);
     setBonusAmount(0);
     setBonusError('');
   };
-  // 🆕 Максимум бонусов
+
   const handleMaxBonus = () => {
     if (!selectedEvent) return;
     const max = Math.min(balance, selectedEvent.cashbackAmount);
     setBonusAmount(max);
     setBonusError('');
   };
-  // 🆕 Валидация бонусов
+
   const validateBonus = (value: number): boolean => {
     if (!selectedEvent) return false;
     if (value < 0) {
@@ -127,6 +132,7 @@ export default function Events() {
     setBonusError('');
     return true;
   };
+
   const handleBonusChange = (value: string) => {
     const num = Number(value);
     if (value === '') {
@@ -138,6 +144,7 @@ export default function Events() {
     setBonusAmount(num);
     validateBonus(num);
   };
+
   const handleGetTicket = async (eventId: number) => {
     if (bonusError) {
       setError('Исправьте ошибку в поле бонусов');
@@ -161,6 +168,7 @@ export default function Events() {
       setGettingTicket(null);
     }
   };
+
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('ru-RU', {
       day: '2-digit',
@@ -170,6 +178,19 @@ export default function Events() {
       minute: '2-digit'
     });
   };
+
+  // Определение типа цены для отображения
+  const getPriceDisplay = (event: Event) => {
+    if (event.isFree) return { type: 'free', text: 'Бесплатно' };
+    if (event.priceFrom && event.priceFrom > 0) return { type: 'from', text: `от ${event.priceFrom} ₽` };
+    return { type: 'fixed', text: `${event.price} ₽` };
+  };
+
+  // Кнопка покупки активна только если не isFree и нет priceFrom
+  const isPurchaseDisabled = (event: Event) => {
+    return !event.isFree && event.priceFrom !== null && event.priceFrom > 0;
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center">
@@ -177,6 +198,7 @@ export default function Events() {
       </div>
     );
   }
+
   return (
     <div className="min-h-screen bg-slate-950">
       <div className="max-w-6xl mx-auto px-4 py-8">
@@ -188,7 +210,8 @@ export default function Events() {
             </button>
           </div>
         )}
-        {/* Фильтр по городу (19.docx) */}
+
+        {/* Фильтр по городу */}
         <div className="flex items-center gap-2 mb-6">
           <MapPin className="w-4 h-4 text-cyan-400" />
           <select
@@ -203,6 +226,7 @@ export default function Events() {
             ))}
           </select>
         </div>
+
         {visibleEvents.length === 0 ? (
           <div className="text-center py-12">
             <p className="text-gray-400 text-lg mb-4">
@@ -222,11 +246,16 @@ export default function Events() {
               const remaining = event.maxTickets !== null && event.maxTickets !== undefined && event.maxTickets > 0
                 ? event.maxTickets - event.ticketsCount
                 : null;
+              const priceDisplay = getPriceDisplay(event);
+              const purchaseDisabled = isPurchaseDisabled(event);
+
               return (
                 <div
                   key={event.id}
-                  onClick={() => !isSoldOut && setSelectedEvent(event)}
-                  className={`bg-slate-900 border border-white/10 rounded-xl overflow-hidden transition-all group flex flex-col relative ${isSoldOut ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer hover:border-cyan-500/30'}`}
+                  onClick={() => !isSoldOut && !purchaseDisabled && setSelectedEvent(event)}
+                  className={`bg-slate-900 border border-white/10 rounded-xl overflow-hidden transition-all group flex flex-col relative ${
+                    isSoldOut || purchaseDisabled ? 'opacity-90 cursor-not-allowed' : 'cursor-pointer hover:border-cyan-500/30'
+                  }`}
                 >
                   {isSoldOut && (
                     <div className="absolute top-2 left-2 z-10 px-2 py-1 bg-red-500/80 text-white text-xs font-bold rounded-lg border border-red-400/50">
@@ -262,11 +291,25 @@ export default function Events() {
                       <Calendar className="w-3 h-3" />
                       {formatDate(event.eventDate)}
                     </p>
-                    {!event.isFree && (
-                      <p className="text-xs text-green-400 font-semibold mb-2">
-                        💰 {event.price} ₽
+
+                    {/* Цена */}
+                    {priceDisplay.type === 'free' && (
+                      <p className="text-xs text-green-400 flex items-center gap-1 mb-2">
+                        <Gift className="w-3 h-3" />
+                        Бесплатно
                       </p>
                     )}
+                    {priceDisplay.type === 'from' && (
+                      <p className="text-xs text-yellow-400 font-semibold mb-2">
+                        💰 {priceDisplay.text}
+                      </p>
+                    )}
+                    {priceDisplay.type === 'fixed' && (
+                      <p className="text-xs text-green-400 font-semibold mb-2">
+                        💰 {priceDisplay.text}
+                      </p>
+                    )}
+
                     {remaining !== null && (
                       <p className={`text-xs font-medium flex items-center gap-1 ${isSoldOut ? 'text-red-400' : 'text-green-400'}`}>
                         {isSoldOut ? (
@@ -282,12 +325,6 @@ export default function Events() {
                         )}
                       </p>
                     )}
-                    {event.isFree && (
-                      <p className="text-xs text-green-400 flex items-center gap-1">
-                        <Gift className="w-3 h-3" />
-                        Бесплатно
-                      </p>
-                    )}
                   </div>
                 </div>
               );
@@ -295,6 +332,7 @@ export default function Events() {
           </div>
         )}
       </div>
+
       {/* Модалка детального просмотра */}
       {selectedEvent && (
         <div
@@ -330,8 +368,10 @@ export default function Events() {
                 <X className="w-4 h-4" />
               </button>
             </div>
+
             <div className="p-6 space-y-4">
               <h2 className="text-2xl font-bold text-gray-100">{selectedEvent.title}</h2>
+
               <div className="space-y-2 text-sm">
                 {(selectedEvent.location || selectedEvent.city) && (
                   <p className="text-gray-300 flex items-center gap-2">
@@ -344,13 +384,31 @@ export default function Events() {
                   {formatDate(selectedEvent.eventDate)}
                 </p>
               </div>
-              {!selectedEvent.isFree && (
+
+              {/* Блок цены */}
+              {selectedEvent.isFree && (
+                <div className="p-3 rounded-lg bg-green-500/10 border border-green-500/30">
+                  <p className="text-sm font-medium text-green-400 flex items-center gap-2">
+                    <Gift className="w-4 h-4" />
+                    Бесплатное мероприятие
+                  </p>
+                </div>
+              )}
+              {selectedEvent.priceFrom && selectedEvent.priceFrom > 0 && (
+                <div className="p-3 rounded-lg bg-yellow-500/10 border border-yellow-500/30">
+                  <p className="text-sm font-bold text-yellow-400 flex items-center gap-2">
+                    💰 Цена от: {selectedEvent.priceFrom} ₽
+                  </p>
+                </div>
+              )}
+              {!selectedEvent.isFree && (!selectedEvent.priceFrom || selectedEvent.priceFrom === 0) && (
                 <div className="p-3 rounded-lg bg-green-500/10 border border-green-500/30">
                   <p className="text-sm font-bold text-green-400 flex items-center gap-2">
                     💰 Цена билета: {selectedEvent.price} ₽
                   </p>
                 </div>
               )}
+
               {selectedEvent.maxTickets !== null && selectedEvent.maxTickets !== undefined && selectedEvent.maxTickets > 0 && (
                 <div className={`p-3 rounded-lg border ${selectedEvent.ticketsCount >= selectedEvent.maxTickets ? 'bg-red-500/10 border-red-500/30' : 'bg-cyan-500/10 border-cyan-500/30'}`}>
                   <p className={`text-sm font-medium flex items-center gap-2 ${selectedEvent.ticketsCount >= selectedEvent.maxTickets ? 'text-red-400' : 'text-cyan-400'}`}>
@@ -368,14 +426,7 @@ export default function Events() {
                   </p>
                 </div>
               )}
-              {selectedEvent.isFree && (
-                <div className="p-3 rounded-lg bg-green-500/10 border border-green-500/30">
-                  <p className="text-sm font-medium text-green-400 flex items-center gap-2">
-                    <Gift className="w-4 h-4" />
-                    Бесплатное мероприятие
-                  </p>
-                </div>
-              )}
+
               {selectedEvent.description && (
                 <div className="bg-slate-800/50 border border-white/10 rounded-lg p-4">
                   <p className="text-gray-300 text-sm leading-relaxed whitespace-pre-wrap">
@@ -383,6 +434,7 @@ export default function Events() {
                   </p>
                 </div>
               )}
+
               <div className="bg-slate-800/50 border border-white/10 rounded-lg p-4 space-y-2">
                 <div className="flex justify-between text-sm items-center">
                   <span className="text-gray-400 flex items-center gap-2">
@@ -399,8 +451,9 @@ export default function Events() {
                   <span className="font-bold text-cyan-400">{selectedEvent.referrerBonus} ₽</span>
                 </div>
               </div>
-              {/* 🆕 Блок оплаты бонусами */}
-              {!selectedEvent.isFree && (
+
+              {/* Блок оплаты бонусами (только если покупка доступна) */}
+              {!selectedEvent.isFree && (!selectedEvent.priceFrom || selectedEvent.priceFrom === 0) && (
                 <div className="bg-slate-800/50 border border-white/10 rounded-lg p-4 space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
@@ -447,6 +500,8 @@ export default function Events() {
                   </div>
                 </div>
               )}
+
+              {/* Кнопка получения билета */}
               {selectedEvent.maxTickets !== null && selectedEvent.maxTickets !== undefined && selectedEvent.maxTickets > 0 && selectedEvent.ticketsCount >= selectedEvent.maxTickets ? (
                 <button
                   disabled
@@ -455,11 +510,23 @@ export default function Events() {
                   <XCircle className="w-4 h-4" />
                   Места закончились
                 </button>
+              ) : isPurchaseDisabled(selectedEvent) ? (
+                <button
+                  disabled
+                  className="w-full py-3 bg-slate-700 text-gray-400 rounded-lg font-semibold cursor-not-allowed border border-white/10 flex items-center justify-center gap-2"
+                >
+                  <Phone className="w-4 h-4" />
+                  Цена устанавливается организатором при бронировании по телефону
+                </button>
               ) : (
                 <button
                   onClick={() => handleGetTicket(selectedEvent.id)}
                   disabled={gettingTicket === selectedEvent.id}
-                  className={`w-full py-3 rounded-lg font-semibold transition flex items-center justify-center gap-2 ${gettingTicket === selectedEvent.id ? 'bg-slate-700 text-gray-500 cursor-not-allowed border border-white/10' : 'bg-gradient-to-r from-purple-600 to-cyan-600 text-white hover:shadow-lg hover:shadow-purple-500/25'}`}
+                  className={`w-full py-3 rounded-lg font-semibold transition flex items-center justify-center gap-2 ${
+                    gettingTicket === selectedEvent.id
+                      ? 'bg-slate-700 text-gray-500 cursor-not-allowed border border-white/10'
+                      : 'bg-gradient-to-r from-purple-600 to-cyan-600 text-white hover:shadow-lg hover:shadow-purple-500/25'
+                  }`}
                 >
                   {gettingTicket === selectedEvent.id ? 'Получение...' : 'Получить билет'}
                 </button>
@@ -468,6 +535,7 @@ export default function Events() {
           </div>
         </div>
       )}
+
       {showShareModal && (
         <ShareModal
           moduleId="tickets"
