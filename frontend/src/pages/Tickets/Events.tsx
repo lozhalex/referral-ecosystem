@@ -252,10 +252,10 @@ export default function Events() {
               return (
                 <div
                   key={event.id}
-                  onClick={() => !isSoldOut && !purchaseDisabled && setSelectedEvent(event)}
+                  onClick={() => !isSoldOut && setSelectedEvent(event)}
                   className={`bg-slate-900 border border-white/10 rounded-xl overflow-hidden transition-all group flex flex-col relative ${
-                    isSoldOut || purchaseDisabled ? 'opacity-90 cursor-not-allowed' : 'cursor-pointer hover:border-cyan-500/30'
-                  }`}
+  isSoldOut ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer hover:border-cyan-500/30'
+}`}
                 >
                   {isSoldOut && (
                     <div className="absolute top-2 left-2 z-10 px-2 py-1 bg-red-500/80 text-white text-xs font-bold rounded-lg border border-red-400/50">
