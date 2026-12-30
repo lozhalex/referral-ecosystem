@@ -3,6 +3,7 @@ set -e # Останавливаем выполнение при любой ош�
 
 echo "🛑 Остановка PM2 (освобождаем RAM)..."
 pm2 stop refpro-backend || true
+pm2 delete refpro-backend 2>/dev/null || true
 
 echo "📥 Обновление кода..."
 cd /root/referral-ecosystem
@@ -28,8 +29,11 @@ sudo chown -R www-data:www-data /var/www/refpro
 sudo chown -R www-data:www-data /var/www/uploads
 
 echo "🚀 Запуск бэкенда и Nginx..."
-pm2 start dist/server.js --name refpro-backend
+pm2 start backend/dist/server.js --name refpro-backend
 sudo systemctl restart nginx
+
+echo "📊 Свободная память:"
+free -h
 
 echo "✅ Деплой успешно завершён!"
 pm2 logs refpro-backend --lines 20
