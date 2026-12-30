@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../api/client';
+import { Camera } from 'lucide-react';
 interface Event {
   id: number;
   title: string;
@@ -9,6 +10,7 @@ interface Event {
   cityId: number | null;
   city: { id: number; name: string } | null;
   eventDate: string;
+  price: number;
   cashbackAmount: number;
   referrerBonus: number;
   isActive: boolean;
@@ -56,6 +58,7 @@ export default function AdminEvents() {
     location: '',
     cityId: '',
     eventDate: '',
+    price: 1000,
     cashbackAmount: 0,
     referrerBonus: 0,
     posterUrl: '',
@@ -96,6 +99,7 @@ export default function AdminEvents() {
       location: '',
       cityId: '',
       eventDate: '',
+      price: 1000,
       cashbackAmount: 0,
       referrerBonus: 0,
       posterUrl: '',
@@ -112,6 +116,7 @@ export default function AdminEvents() {
       location: event.location || '',
       cityId: event.cityId != null ? String(event.cityId) : '',
       eventDate: toDatetimeLocal(event.eventDate),
+      price: event.price,
       cashbackAmount: event.cashbackAmount,
       referrerBonus: event.referrerBonus,
       posterUrl: event.posterUrl || '',
@@ -129,6 +134,7 @@ export default function AdminEvents() {
         ...formData,
         cityId: formData.cityId === '' ? null : Number(formData.cityId),
         eventDate: formData.eventDate ? new Date(formData.eventDate).toISOString() : formData.eventDate,
+        price: Number(formData.price),
         cashbackAmount: Number(formData.cashbackAmount),
         referrerBonus: Number(formData.referrerBonus),
         maxTickets: formData.maxTickets === '' ? null : Number(formData.maxTickets)
@@ -268,6 +274,7 @@ export default function AdminEvents() {
     setFormData({
       ...formData,
       isFree: checked,
+      price: checked ? 0 : formData.price,
       cashbackAmount: checked ? 0 : formData.cashbackAmount,
       referrerBonus: checked ? 0 : formData.referrerBonus
     });
@@ -394,6 +401,16 @@ export default function AdminEvents() {
                   />
                 </div>
                 <div>
+                  <label className="block text-sm font-medium text-gray-400 mb-1">Цена билета (₽)</label>
+                  <input
+                    type="number"
+                    value={formData.price}
+                    onChange={(e) => setFormData({ ...formData, price: Number(e.target.value) })}
+                    className="w-full px-4 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none"
+                    min="0"
+                  />
+                </div>
+                <div>
                   <label className="block text-sm font-medium text-gray-400 mb-1">Кэшбек (₽)</label>
                   <input
                     type="number"
@@ -403,6 +420,8 @@ export default function AdminEvents() {
                     min="0"
                   />
                 </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-400 mb-1">Бонус рефереру (₽)</label>
                   <input
@@ -412,20 +431,6 @@ export default function AdminEvents() {
                     className="w-full px-4 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none"
                     min="0"
                   />
-                </div>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-800/30 border border-white/5 rounded-lg p-4">
-                <div className="flex items-center gap-3">
-                  <input
-                    type="checkbox"
-                    id="isFree"
-                    checked={formData.isFree}
-                    onChange={(e) => handleIsFreeChange(e.target.checked)}
-                    className="w-5 h-5 accent-purple-600"
-                  />
-                  <label htmlFor="isFree" className="text-sm font-medium text-gray-300 cursor-pointer">
-                    🆓 Бесплатное мероприятие
-                  </label>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-400 mb-1">
@@ -440,6 +445,18 @@ export default function AdminEvents() {
                     min="0"
                   />
                 </div>
+              </div>
+              <div className="flex items-center gap-3 bg-slate-800/30 border border-white/5 rounded-lg p-4">
+                <input
+                  type="checkbox"
+                  id="isFree"
+                  checked={formData.isFree}
+                  onChange={(e) => handleIsFreeChange(e.target.checked)}
+                  className="w-5 h-5 accent-purple-600"
+                />
+                <label htmlFor="isFree" className="text-sm font-medium text-gray-300 cursor-pointer">
+                  🆓 Бесплатное мероприятие
+                </label>
               </div>
               <div className="bg-slate-800/30 border border-white/5 rounded-lg p-4">
                 <label className="block text-sm font-medium text-gray-400 mb-2">Афиша мероприятия</label>
@@ -521,7 +538,7 @@ export default function AdminEvents() {
                       SOLD OUT
                     </div>
                   )}
-                  <div className="w-full relative bg-gradient-to-br from-slate-800 to-slate-900">
+                  <div className="w-full relative bg-slate-800">
                     {event.posterUrl ? (
                       <img
                         src={event.posterUrl}
@@ -534,9 +551,12 @@ export default function AdminEvents() {
                       />
                     ) : null}
                     <div
-                      className={`absolute inset-0 flex items-center justify-center bg-gradient-to-br from-purple-600 to-cyan-600 ${event.posterUrl ? 'hidden' : ''}`}
+                      className={`absolute inset-0 flex flex-col items-center justify-center bg-slate-800 ${
+                        event.posterUrl ? 'hidden' : ''
+                      }`}
                     >
-                      <span className="text-white font-bold text-center px-2 text-sm">{event.title}</span>
+                      <Camera className="w-12 h-12 text-gray-500 mb-2" />
+                      <span className="text-gray-400 font-bold text-center px-2 text-sm">{event.title}</span>
                     </div>
                     <button
                       onClick={() => openEditForm(event)}
@@ -550,6 +570,11 @@ export default function AdminEvents() {
                     <h3 className="font-bold text-gray-100 text-sm mb-1 line-clamp-2">{event.title}</h3>
                     <p className="text-xs text-gray-400 mb-1">📍 {event.city ? `${event.city.name} · ` : ''}{event.location || 'Не указано'}</p>
                     <p className="text-xs text-cyan-400 mb-2">📅 {formatDate(event.eventDate)}</p>
+                    {!event.isFree && (
+                      <p className="text-xs text-green-400 font-semibold mb-2">
+                        💰 {event.price} ₽
+                      </p>
+                    )}
                     {remaining !== null && (
                       <p className={`text-xs mb-2 font-medium ${isSoldOut ? 'text-red-400' : 'text-green-400'}`}>
                         {isSoldOut ? '❌ Мест нет' : `🎫 Осталось: ${remaining}`}
@@ -731,11 +756,7 @@ export default function AdminEvents() {
                       <div className="flex items-center gap-2">
                         <span
                           className={`text-xs px-2 py-1 rounded-full ${
-                            ticket.status === 'ACTIVE'
-                              ? 'bg-green-500/20 text-green-300'
-                              : ticket.status === 'USED'
-                              ? 'bg-gray-500/20 text-gray-400'
-                              : 'bg-red-500/20 text-red-300'
+                            ticket.status === 'ACTIVE' ? 'bg-green-500/20 text-green-300' : ticket.status === 'USED' ? 'bg-gray-500/20 text-gray-400' : 'bg-red-500/20 text-red-300'
                           }`}
                         >
                           {ticket.status === 'ACTIVE' ? 'Активен' : ticket.status === 'USED' ? 'Использован' : ticket.status}

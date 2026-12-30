@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from "../../api/client";
-
+import { Camera } from 'lucide-react';
 interface Event {
   id: number;
   title: string;
@@ -10,6 +10,7 @@ interface Event {
   cityId: number | null;
   city: { id: number; name: string } | null;
   eventDate: string;
+  price: number;
   cashbackAmount: number;
   referrerBonus: number;
   isActive: boolean;
@@ -23,13 +24,11 @@ interface Event {
     user: { id: number; phone: string; role: string };
   }[];
 }
-
 interface User {
   id: number;
   phone: string;
   role: string;
 }
-
 export default function EventsManager() {
   const navigate = useNavigate();
   const toDatetimeLocal = (iso: string) => {
@@ -37,7 +36,6 @@ export default function EventsManager() {
     const pad = (n: number) => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   };
-
   const [activeTab, setActiveTab] = useState<'active' | 'completed'>('active');
   const [events, setEvents] = useState<Event[]>([]);
   const [users, setUsers] = useState<User[]>([]);
@@ -52,6 +50,7 @@ export default function EventsManager() {
     location: '',
     cityId: '',
     eventDate: '',
+    price: 1000,
     cashbackAmount: 0,
     referrerBonus: 0,
     posterUrl: '',
@@ -62,11 +61,9 @@ export default function EventsManager() {
   const [selectedEventId, setSelectedEventId] = useState<number | null>(null);
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
   const [posterUploadLoading, setPosterUploadLoading] = useState(false);
-
   useEffect(() => {
     loadData();
   }, []);
-
   const loadData = async () => {
     try {
       const [eventsRes, usersRes, citiesRes] = await Promise.all([
@@ -83,7 +80,6 @@ export default function EventsManager() {
       setLoading(false);
     }
   };
-
   const openCreateForm = () => {
     setEditingEvent(null);
     setFormData({
@@ -92,6 +88,7 @@ export default function EventsManager() {
       location: '',
       cityId: '',
       eventDate: '',
+      price: 1000,
       cashbackAmount: 0,
       referrerBonus: 0,
       posterUrl: '',
@@ -100,7 +97,6 @@ export default function EventsManager() {
     });
     setShowForm(true);
   };
-
   const openEditForm = (event: Event) => {
     setEditingEvent(event);
     setFormData({
@@ -109,6 +105,7 @@ export default function EventsManager() {
       location: event.location || '',
       cityId: event.cityId != null ? String(event.cityId) : '',
       eventDate: toDatetimeLocal(event.eventDate),
+      price: event.price,
       cashbackAmount: event.cashbackAmount,
       referrerBonus: event.referrerBonus,
       posterUrl: event.posterUrl || '',
@@ -117,7 +114,6 @@ export default function EventsManager() {
     });
     setShowForm(true);
   };
-
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -127,6 +123,7 @@ export default function EventsManager() {
         ...formData,
         cityId: formData.cityId === '' ? null : Number(formData.cityId),
         eventDate: formData.eventDate ? new Date(formData.eventDate).toISOString() : formData.eventDate,
+        price: Number(formData.price),
         cashbackAmount: Number(formData.cashbackAmount),
         referrerBonus: Number(formData.referrerBonus),
         maxTickets: formData.maxTickets === '' ? null : Number(formData.maxTickets)
@@ -150,7 +147,6 @@ export default function EventsManager() {
       setError(err.response?.data?.message || 'Ошибка при сохранении');
     }
   };
-
   const handlePosterUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !editingEvent) return;
@@ -174,7 +170,6 @@ export default function EventsManager() {
       if (e.target) e.target.value = '';
     }
   };
-
   const handlePosterDelete = async () => {
     if (!editingEvent) return;
     if (!confirm('Удалить картинку мероприятия?')) return;
@@ -189,7 +184,6 @@ export default function EventsManager() {
       setError(err.response?.data?.message || 'Ошибка удаления картинки');
     }
   };
-
   const handleAssignController = async () => {
     if (!selectedEventId || !selectedUserId) {
       setError('Выберите мероприятие и пользователя');
@@ -207,7 +201,6 @@ export default function EventsManager() {
       setError(err.response?.data?.message || 'Ошибка при назначении контролёра');
     }
   };
-
   const handleRemoveController = async (eventId: number, userId: number) => {
     if (!confirm('Убрать этого контролёра с мероприятия?')) return;
     try {
@@ -220,7 +213,6 @@ export default function EventsManager() {
       setError(err.response?.data?.message || 'Ошибка при удалении контролёра');
     }
   };
-
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('ru-RU', {
       day: '2-digit',
@@ -230,22 +222,19 @@ export default function EventsManager() {
       minute: '2-digit'
     });
   };
-
   const isCompleted = (dateString: string) => new Date(dateString) < new Date();
-
   const filteredEvents = events
     .filter(e => activeTab === 'active' ? !isCompleted(e.eventDate) : isCompleted(e.eventDate))
     .sort((a, b) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime());
-
   const handleIsFreeChange = (checked: boolean) => {
     setFormData({
       ...formData,
       isFree: checked,
+      price: checked ? 0 : formData.price,
       cashbackAmount: checked ? 0 : formData.cashbackAmount,
       referrerBonus: checked ? 0 : formData.referrerBonus
     });
   };
-
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center">
@@ -253,7 +242,6 @@ export default function EventsManager() {
       </div>
     );
   }
-
   return (
     <div className="min-h-screen bg-slate-950">
       <div className="bg-slate-900/60 border-b border-white/10">
@@ -265,7 +253,6 @@ export default function EventsManager() {
           <div className="w-32"></div>
         </div>
       </div>
-
       <div className="max-w-6xl mx-auto px-4 py-8">
         {error && (
           <div className="bg-red-500/10 border border-red-500/30 text-red-400 px-4 py-3 rounded-lg mb-6 flex justify-between">
@@ -279,7 +266,6 @@ export default function EventsManager() {
             <button onClick={() => setSuccess('')} className="text-green-400 hover:text-green-300">✕</button>
           </div>
         )}
-
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
           <div className="flex border-b border-white/10">
             <button
@@ -310,7 +296,6 @@ export default function EventsManager() {
             + Создать мероприятие
           </button>
         </div>
-
         {showForm && (
           <div className="bg-slate-900 border border-white/10 rounded-xl p-6 mb-6">
             <h2 className="text-lg font-bold text-gray-100 mb-4">
@@ -372,6 +357,16 @@ export default function EventsManager() {
                   />
                 </div>
                 <div>
+                  <label className="block text-sm font-medium text-gray-400 mb-1">Цена билета (₽)</label>
+                  <input
+                    type="number"
+                    value={formData.price}
+                    onChange={(e) => setFormData({ ...formData, price: Number(e.target.value) })}
+                    className="w-full px-4 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none"
+                    min="0"
+                  />
+                </div>
+                <div>
                   <label className="block text-sm font-medium text-gray-400 mb-1">Кэшбек (₽)</label>
                   <input
                     type="number"
@@ -381,6 +376,8 @@ export default function EventsManager() {
                     min="0"
                   />
                 </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-400 mb-1">Бонус рефереру (₽)</label>
                   <input
@@ -390,20 +387,6 @@ export default function EventsManager() {
                     className="w-full px-4 py-2 bg-slate-800/50 border border-white/10 text-gray-100 rounded-lg focus:ring-2 focus:ring-cyan-500/50 outline-none"
                     min="0"
                   />
-                </div>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-800/30 border border-white/5 rounded-lg p-4">
-                <div className="flex items-center gap-3">
-                  <input
-                    type="checkbox"
-                    id="isFree"
-                    checked={formData.isFree}
-                    onChange={(e) => handleIsFreeChange(e.target.checked)}
-                    className="w-5 h-5 accent-purple-600"
-                  />
-                  <label htmlFor="isFree" className="text-sm font-medium text-gray-300 cursor-pointer">
-                    🆓 Бесплатное мероприятие
-                  </label>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-400 mb-1">
@@ -418,6 +401,18 @@ export default function EventsManager() {
                     min="0"
                   />
                 </div>
+              </div>
+              <div className="flex items-center gap-3 bg-slate-800/30 border border-white/5 rounded-lg p-4">
+                <input
+                  type="checkbox"
+                  id="isFree"
+                  checked={formData.isFree}
+                  onChange={(e) => handleIsFreeChange(e.target.checked)}
+                  className="w-5 h-5 accent-purple-600"
+                />
+                <label htmlFor="isFree" className="text-sm font-medium text-gray-300 cursor-pointer">
+                  🆓 Бесплатное мероприятие
+                </label>
               </div>
               <div className="bg-slate-800/30 border border-white/5 rounded-lg p-4">
                 <label className="block text-sm font-medium text-gray-400 mb-2">Афиша мероприятия</label>
@@ -478,7 +473,6 @@ export default function EventsManager() {
             </form>
           </div>
         )}
-
         {filteredEvents.length === 0 ? (
           <div className="bg-slate-900 border border-white/10 rounded-xl p-8 text-center">
             <p className="text-gray-400">У вас пока нет мероприятий</p>
@@ -506,7 +500,7 @@ export default function EventsManager() {
                       SOLD OUT
                     </div>
                   )}
-                  <div className="w-full relative bg-gradient-to-br from-slate-800 to-slate-900">
+                  <div className="w-full relative bg-slate-800">
                     {event.posterUrl ? (
                       <img
                         src={event.posterUrl}
@@ -519,11 +513,12 @@ export default function EventsManager() {
                       />
                     ) : null}
                     <div
-                      className={`absolute inset-0 flex items-center justify-center bg-gradient-to-br from-purple-600 to-cyan-600 ${
+                      className={`absolute inset-0 flex flex-col items-center justify-center bg-slate-800 ${
                         event.posterUrl ? 'hidden' : ''
                       }`}
                     >
-                      <span className="text-white font-bold text-center px-2 text-sm">{event.title}</span>
+                      <Camera className="w-12 h-12 text-gray-500 mb-2" />
+                      <span className="text-gray-400 font-bold text-center px-2 text-sm">{event.title}</span>
                     </div>
                     <button
                       onClick={() => openEditForm(event)}
@@ -537,6 +532,11 @@ export default function EventsManager() {
                     <h3 className="font-bold text-gray-100 text-sm mb-1 line-clamp-2">{event.title}</h3>
                     <p className="text-xs text-gray-400 mb-1">📍 {event.city ? `${event.city.name} · ` : ''}{event.location || 'Не указано'}</p>
                     <p className="text-xs text-cyan-400 mb-2">📅 {formatDate(event.eventDate)}</p>
+                    {!event.isFree && (
+                      <p className="text-xs text-green-400 font-semibold mb-2">
+                        💰 {event.price} ₽
+                      </p>
+                    )}
                     {remaining !== null && (
                       <p className={`text-xs mb-2 font-medium ${isSoldOut ? 'text-red-400' : 'text-green-400'}`}>
                         {isSoldOut ? '❌ Мест нет' : `🎫 Осталось: ${remaining}`}
@@ -560,7 +560,6 @@ export default function EventsManager() {
           </div>
         )}
       </div>
-
       {selectedEventId !== null && (
         <div
           className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4"
